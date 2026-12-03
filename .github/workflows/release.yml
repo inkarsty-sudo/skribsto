@@ -1,8 +1,9 @@
 name: release
 
 # Cut a release by tagging: `git tag v0.2.0 && git push origin v0.2.0`.
-# The job builds the Linux bundles (.deb, .rpm, .AppImage) and attaches them
-# to a draft GitHub release for a human to review and publish.
+# The job builds the Linux bundles (.deb, .rpm, .AppImage) and publishes
+# them on a public release — install.sh resolves releases/latest, which
+# never returns drafts.
 
 on:
   push:
