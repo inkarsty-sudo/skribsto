@@ -6,30 +6,51 @@
 #                                  when your distro has one, AppImage otherwise
 #   bash install.sh --appimage     force the portable AppImage (no sudo)
 #   bash install.sh --version v0.2.0
+#   bash install.sh --uninstall    remove whatever a previous run installed
 #   bash install.sh --help
 #
 # Reads the public GitHub releases API; export GITHUB_TOKEN if the repository
 # is private. Nothing is compiled: this only downloads and installs a bundle
-# that CI already built.
+# that CI already built. Safe to pipe: curl -fsSL <url>/install.sh | bash
 
 set -euo pipefail
 
 REPO="inkarsty-sudo/skribsto"
 BIN_NAME="skribsto"
+BIN_DIR="${SKRIBSTO_BIN_DIR:-${HOME}/.local/bin}"
+DESKTOP_FILE="${HOME}/.local/share/applications/${BIN_NAME}.desktop"
 
 die() { printf 'install: %s\n' "$*" >&2; exit 1; }
 info() { printf 'install: %s\n' "$*"; }
 
 FORCE_APPIMAGE=0
+UNINSTALL=0
 VERSION=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --appimage) FORCE_APPIMAGE=1 ;;
+    --uninstall) UNINSTALL=1 ;;
     --version)
       VERSION="${2:?--version needs a tag, e.g. v0.2.0}"
       shift
       ;;
-    --help | -h) sed -n '3,12p' "$0"; exit 0 ;;
+    --help | -h)
+      cat <<'USAGE'
+Skribsto — universal Linux installer.
+
+  bash install.sh                newest release; .deb/.rpm when your distro
+                                 has one, portable AppImage otherwise
+  bash install.sh --appimage     force the portable AppImage (no sudo)
+  bash install.sh --version vX   install a specific release tag
+  bash install.sh --uninstall    remove a previous install
+  bash install.sh --help         this text
+
+Environment:
+  GITHUB_TOKEN      required when the repository is private
+  SKRIBSTO_BIN_DIR  where the AppImage lands (default ~/.local/bin)
+USAGE
+      exit 0
+      ;;
     *) die "unknown option $1 (try --help)" ;;
   esac
   shift
@@ -37,7 +58,43 @@ done
 
 command -v curl >/dev/null 2>&1 || die "curl is required"
 
-# --- which release, which asset -------------------------------------------
+sudo=""
+if [ "$(id -u)" -ne 0 ] && command -v sudo >/dev/null 2>&1; then
+  sudo="sudo"
+fi
+
+# --- uninstall: the mirror image of everything this script can install -----
+if [ "$UNINSTALL" -eq 1 ]; then
+  removed=0
+  if [ -e "${BIN_DIR}/${BIN_NAME}" ]; then
+    rm -f "${BIN_DIR}/${BIN_NAME}"
+    removed=1
+  fi
+  if [ -e "$DESKTOP_FILE" ]; then
+    rm -f "$DESKTOP_FILE"
+    removed=1
+  fi
+  if command -v dpkg >/dev/null 2>&1 && dpkg -s "$BIN_NAME" >/dev/null 2>&1; then
+    [ -n "$sudo" ] || die "removing the package needs root"
+    $sudo apt-get remove -y "$BIN_NAME"
+    removed=1
+  elif command -v rpm >/dev/null 2>&1 && rpm -q "$BIN_NAME" >/dev/null 2>&1; then
+    [ -n "$sudo" ] || die "removing the package needs root"
+    if command -v dnf >/dev/null 2>&1; then
+      $sudo dnf remove -y "$BIN_NAME"
+    else
+      $sudo rpm -e "$BIN_NAME"
+    fi
+    removed=1
+  fi
+  if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database "${HOME}/.local/share/applications" >/dev/null 2>&1 || true
+  fi
+  [ "$removed" -eq 1 ] && info "removed." || die "nothing installed to remove"
+  exit 0
+fi
+
+# --- which release, which asset --------------------------------------------
 if [ -n "$VERSION" ]; then
   url="https://api.github.com/repos/${REPO}/releases/tags/${VERSION}"
 else
@@ -62,7 +119,7 @@ pick() {
     | head -n1 || true
 }
 
-# --- which install path ----------------------------------------------------
+# --- which install path -----------------------------------------------------
 family="appimage"
 if [ "$FORCE_APPIMAGE" -ne 1 ]; then
   if [ -f /etc/debian_version ] || command -v apt-get >/dev/null 2>&1; then
@@ -75,14 +132,9 @@ fi
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
-sudo=""
-if [ "$family" != "appimage" ] && [ "$(id -u)" -ne 0 ]; then
-  command -v sudo >/dev/null 2>&1 || die "system packages need root (or run with sudo)"
-  sudo="sudo"
-fi
-
 case "$family" in
   deb | rpm)
+    [ -n "$sudo" ] || [ "$(id -u)" -eq 0 ] || die "system packages need root (re-run with sudo)"
     asset="$(pick "$family")"
     [ -n "$asset" ] || die "no .${family} asset on ${tag} — retry with --appimage"
     file="${tmp}/$(basename "$asset")"
@@ -95,7 +147,7 @@ case "$family" in
     else
       $sudo zypper install -y "$file"
     fi
-    info "installed ${tag} — launch it as “Skribsto” from your menu, or:"
+    info "installed ${tag} — launch it as “Skribsto” from your menu."
     ;;
   appimage)
     asset="$(pick AppImage)"
@@ -111,29 +163,28 @@ case "$family" in
       info "  Fedora:        sudo dnf install webkit2gtk4.1 gtk3 libappindicator-gtk3"
     fi
 
-    dest_dir="${SKRIBSTO_BIN_DIR:-${HOME}/.local/bin}"
-    mkdir -p "$dest_dir"
-    install -m 0755 "$file" "${dest_dir}/${BIN_NAME}"
+    mkdir -p "$BIN_DIR"
+    install -m 0755 "$file" "${BIN_DIR}/${BIN_NAME}"
 
     # A menu entry, so the AppImage shows up beside packaged apps.
-    desktop_dir="${HOME}/.local/share/applications"
-    mkdir -p "$desktop_dir"
-    cat >"${desktop_dir}/${BIN_NAME}.desktop" <<EOF
+    mkdir -p "$(dirname "$DESKTOP_FILE")"
+    cat >"$DESKTOP_FILE" <<EOF
 [Desktop Entry]
 Type=Application
 Name=Skribsto
 Comment=Local-first novel-writing studio
-Exec=${dest_dir}/${BIN_NAME} %U
+Exec=${BIN_DIR}/${BIN_NAME} %U
 Terminal=false
 Categories=Office;TextEditor;
 EOF
-    command -v update-desktop-database >/dev/null 2>&1 \
-      && update-desktop-database "$desktop_dir" >/dev/null 2>&1 || true
+    if command -v update-desktop-database >/dev/null 2>&1; then
+      update-desktop-database "$(dirname "$DESKTOP_FILE")" >/dev/null 2>&1 || true
+    fi
 
-    info "installed ${tag} to ${dest_dir}/${BIN_NAME} (menu entry written)"
+    info "installed ${tag} to ${BIN_DIR}/${BIN_NAME} (menu entry written)"
     case ":${PATH}:" in
-      *":${dest_dir}:"*) info "launch it with: ${BIN_NAME}" ;;
-      *) info "add ${dest_dir} to your PATH to launch it with: ${BIN_NAME}" ;;
+      *":${BIN_DIR}:"*) info "launch it with: ${BIN_NAME}" ;;
+      *) info "add ${BIN_DIR} to your PATH to launch it with: ${BIN_NAME}" ;;
     esac
     ;;
 esac
