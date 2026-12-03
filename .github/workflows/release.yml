@@ -32,6 +32,6 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: "Skribsto ${{ github.ref_name }}"
-          releaseBody: "Linux bundles: .deb, .rpm, .AppImage. Install whichever your distro prefers."
-          releaseDraft: true
+          releaseBody: "Linux bundles: .deb, .rpm, .AppImage. Install whichever your distro prefers — or run install.sh from the repo root."
+          releaseDraft: false
           prerelease: false

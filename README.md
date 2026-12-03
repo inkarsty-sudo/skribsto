@@ -16,6 +16,40 @@ Skribsto aims to rival Scrivener / Novelcrafter / Ulysses / Sudowrite with:
 
 ---
 
+## Install
+
+Nothing to compile. Every release ships `.deb`, `.rpm`, and a portable
+`.AppImage`; one script picks the right one for your machine:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/inkarsty-sudo/skribsto/main/install.sh | bash
+```
+
+Or run it from a clone, with options:
+
+```bash
+bash install.sh                 # newest release, native package when possible
+bash install.sh --appimage      # portable, no sudo, lands in ~/.local/bin
+bash install.sh --version v0.2.0
+```
+
+What the script does per distro:
+
+| Your system | What happens |
+|---|---|
+| Debian / Ubuntu | downloads the `.deb`, `apt install`s it with dependencies |
+| Fedora / RHEL / SUSE | downloads the `.rpm`, `dnf`/`zypper` installs it |
+| anything else | installs the `.AppImage` to `~/.local/bin/skribsto` + a menu entry |
+
+The AppImage route needs the system webkit runtime (any distro that can run
+GTK apps has it); the script warns with the exact package names if it is
+missing. On a private repo, `export GITHUB_TOKEN=…` before running it.
+
+Building from source instead: see [Linux build dependencies](#linux-build-dependencies)
+below — that path is for contributors, not readers.
+
+---
+
 ## Tech stack
 
 | Layer | Choice |
@@ -104,9 +138,10 @@ release is one command:
 git tag v0.2.0 && git push origin v0.2.0
 ```
 
-The `release` workflow builds all three bundles on `ubuntu-22.04` and attaches
-them to a **draft** GitHub release for a human to review before publishing.
-Locally, `npm run tauri build` produces the same bundles under
+The `release` workflow builds all three bundles on `ubuntu-22.04` and
+**publishes** them on the tag — publishing (rather than drafting) is what
+makes `install.sh` and the `releases/latest` API work. Locally,
+`npm run tauri build` produces the same bundles under
 `src-tauri/target/release/bundle/`.
 
 ## Project layout
