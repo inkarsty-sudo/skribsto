@@ -1,0 +1,171 @@
+//! SQLite layer: XDG path resolution, connection setup, versioned migrations.
+//!
+//! Two kinds of databases exist in Skribsto:
+//! 1. **App database** — `<data_dir>/app.db`: recent projects, global settings.
+//! 2. **Project databases** — `<project>/.codex/index.db`: documents metadata,
+//!    FTS5 search index, Story Bible mirror, snapshots, stats, AI chats.
+//!    The `.md` files remain the source of truth; a project DB can always be
+//!    rebuilt by deleting it and re-indexing (Phase 2 command).
+//!
+//! Both use the same migration set, so `open_db` is safe on any path.
+
+pub mod queries;
+
+use std::path::{Path, PathBuf};
+
+use rusqlite::Connection;
+
+use crate::error::{AppError, AppResult};
+use crate::models::XdgPaths;
+
+/// A single schema migration. `sql` must be idempotent-safe *per version*:
+/// it only ever runs once, when `user_version` is below `version`.
+pub struct Migration {
+    pub version: i64,
+    pub name: &'static str,
+    pub sql: &'static str,
+}
+
+/// Ordered migration list. Append new migrations; never edit shipped ones.
+pub const MIGRATIONS: &[Migration] = &[Migration {
+    version: 1,
+    name: "core_schema",
+    sql: include_str!("migrations/001_core_schema.sql"),
+}];
+
+/// Resolve XDG Base Directory paths per the freedesktop spec, with a
+/// `~/.config|share|cache /skribsto` fallback if the env vars are unset.
+pub fn xdg_paths() -> AppResult<XdgPaths> {
+    let home = dirs::home_dir()
+        .ok_or_else(|| AppError::config("could not resolve the user's home directory"))?;
+
+    let from_env = |var: &std::ffi::OsStr, sub: &str| -> Option<PathBuf> {
+        std::env::var_os(var).map(PathBuf::from)
+    };
+
+    Ok(XdgPaths {
+        config_dir: from_env(std::ffi::OsStr::new("XDG_CONFIG_HOME"), "config")
+            .unwrap_or_else(|| home.join(".config"))
+            .join("skribsto"),
+        data_dir: from_env(std::ffi::OsStr::new("XDG_DATA_HOME"), "data")
+            .unwrap_or_else(|| home.join(".local/share"))
+            .join("skribsto"),
+        cache_dir: from_env(std::ffi::OsStr::new("XDG_CACHE_HOME"), "cache")
+            .unwrap_or_else(|| home.join(".cache"))
+            .join("skribsto"),
+    })
+}
+
+/// Create the XDG directories if missing.
+pub fn init_dirs(paths: &XdgPaths) -> AppResult<()> {
+    std::fs::create_dir_all(&paths.config_dir)?;
+    std::fs::create_dir_all(&paths.data_dir)?;
+    std::fs::create_dir_all(&paths.cache_dir)?;
+    Ok(())
+}
+
+/// Open (creating parent dirs as needed) and migrate a Skribsto SQLite
+/// database at `path`. Sets performance-sane pragmas:
+/// - WAL: readers never block the writer (indexing while typing).
+/// - foreign_keys: referential integrity for codex_links / snapshots / chats.
+/// - synchronous=NORMAL: safe under WAL, much faster than FULL.
+pub fn open_db(path: &Path) -> AppResult<Connection> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let conn = Connection::open(path)?;
+    conn.execute_batch(
+        "PRAGMA journal_mode = WAL;
+         PRAGMA synchronous = NORMAL;
+         PRAGMA foreign_keys = ON;",
+    )?;
+    run_migrations(&conn)?;
+    Ok(conn)
+}
+
+/// Apply every migration newer than the database's `PRAGMA user_version`.
+/// Each migration runs inside its own transaction and records itself in
+/// `schema_migrations` for observability.
+pub fn run_migrations(conn: &Connection) -> AppResult<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS schema_migrations (
+             version    INTEGER PRIMARY KEY,
+             name       TEXT NOT NULL,
+             applied_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+         );",
+    )?;
+
+    let current: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+
+    for migration in MIGRATIONS.iter().filter(|m| m.version > current) {
+        let tx = conn.transaction()?;
+        tx.execute_batch(migration.sql)?;
+        tx.execute(
+            "INSERT OR REPLACE INTO schema_migrations (version, name) VALUES (?1, ?2)",
+            rusqlite::params![migration.version, migration.name],
+        )?;
+        tx.pragma_update(None, "user_version", migration.version)?;
+        tx.commit()?;
+    }
+
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn migrations_apply_and_are_idempotent() {
+        let dir = std::env::temp_dir().join(format!("skribsto-test-{}", ulid_suffix()));
+        let db_path = dir.join("index.db");
+        let conn = open_db(&db_path).expect("open");
+
+        let version: i64 = conn
+            .query_row("PRAGMA user_version", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(version, MIGRATIONS.last().unwrap().version);
+
+        // Opening again must be a no-op (no duplicate-table errors).
+        let conn2 = open_db(&db_path).expect("re-open");
+        let count: i64 = conn2
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='documents'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(count, 1);
+
+        // FTS5 must actually be compiled in (bundled-full guarantees it).
+        conn2
+            .execute_batch(
+                "INSERT INTO documents_fts (doc_id, title, synopsis, content)
+                 VALUES ('d1', 'test', 'syn', 'the quick brown fox');
+                 INSERT INTO documents (id, doc_type, title, file_path)
+                 VALUES ('d1', 'scene', 'test', 'manuscript/d1.md');",
+            )
+            .expect("fts insert");
+        let hits: i64 = conn2
+            .query_row(
+                "SELECT COUNT(*) FROM documents_fts WHERE documents_fts MATCH 'fox'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(hits, 1);
+
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    fn ulid_suffix() -> String {
+        format!(
+            "{}-{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0),
+            std::process::id()
+        )
+    }
+}

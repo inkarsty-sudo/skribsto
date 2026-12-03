@@ -1,0 +1,63 @@
+//! Skribsto application library: Tauri wiring, command surface, storage layer.
+//!
+//! Phase 1 scope:
+//! - [`error`] — unified serializable [`AppError`].
+//! - [`models`] — wire-format structs kept 1:1 with `src/types/index.ts`.
+//! - [`db`] — XDG paths, SQLite connections, versioned migrations (FTS5).
+//! - [`commands::system`] — app metadata + storage self-test.
+
+pub mod commands;
+pub mod db;
+pub mod error;
+pub mod models;
+
+use std::path::PathBuf;
+
+pub use error::{AppError, AppResult};
+
+/// State managed by Tauri and injected into commands.
+///
+/// Holds the resolved XDG directories for this user:
+/// - `config_dir` — `~/.config/skribsto` (user-level settings, provider profiles)
+/// - `data_dir`   — `~/.local/share/skribsto` (global app database, recent projects)
+/// - `cache_dir`  — `~/.cache/skribsto` (regenerable caches; safe to delete)
+///
+/// Note: API keys are NEVER stored here or in a project's `project.json`;
+/// they go to the Linux keyring (Phase 6).
+#[derive(Clone)]
+pub struct AppState {
+    pub config_dir: PathBuf,
+    pub data_dir: PathBuf,
+    pub cache_dir: PathBuf,
+}
+
+/// Entry point called by `main.rs`.
+pub fn run() {
+    tauri::Builder::default()
+        .setup(|app| {
+            let paths = db::xdg_paths().map_err(|e| e.to_string())?;
+            db::init_dirs(&paths).map_err(|e| e.to_string())?;
+
+            let state = AppState {
+                config_dir: paths.config_dir.clone(),
+                data_dir: paths.data_dir.clone(),
+                cache_dir: paths.cache_dir.clone(),
+            };
+
+            // Warm up the global app database so first launch is instant and
+            // migration failures surface immediately (rather than on first use).
+            let app_db = state.data_dir.join("app.db");
+            if let Err(err) = db::open_db(&app_db) {
+                eprintln!("[skribsto] WARNING: could not initialize app database at {app_db:?}: {err}");
+            }
+
+            app.manage(state);
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::system::app_info,
+            commands::system::db_self_test,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running Skribsto");
+}

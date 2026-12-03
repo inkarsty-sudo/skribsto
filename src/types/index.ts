@@ -1,0 +1,282 @@
+/**
+ * Shared TypeScript contracts — 1:1 mirror of `src-tauri/src/models.rs`.
+ *
+ * CONTRACT RULE: fields here must match the Rust structs exactly (Rust
+ * snake_case ⇄ TS camelCase via `#[serde(rename_all = "camelCase")]`).
+ * When you change one side, change the other in the same commit.
+ */
+
+// ---------------------------------------------------------------------------
+// Project (project.json)
+// ---------------------------------------------------------------------------
+
+export type Tense = "past" | "present";
+
+export interface WordTargets {
+  dailyWords?: number | null;
+  sceneWords?: number | null;
+  chapterWords?: number | null;
+  bookWords?: number | null;
+}
+
+/** Contents of a project's `project.json`. Never contains API keys. */
+export interface ProjectMeta {
+  title: string;
+  author: string;
+  genre?: string | null;
+  /** Default POV character id for new scenes. */
+  pov?: string | null;
+  tense?: Tense | null;
+  /** Extracted "Style DNA" guide injected into AI prompts (Phase 6). */
+  styleDna?: string | null;
+  targets?: WordTargets | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// ---------------------------------------------------------------------------
+// Documents (Binder tree)
+// ---------------------------------------------------------------------------
+
+export type DocType = "part" | "chapter" | "scene" | "research";
+export type DocStatus = "idea" | "outline" | "draft" | "revised" | "final";
+
+/**
+ * Row of the `documents` table. Named `DocumentNode` in TS to avoid shadowing
+ * the DOM `Document` global; the Rust side calls it `Document`.
+ * Prose lives in the referenced `.md` file — this is metadata/index only.
+ */
+export interface DocumentNode {
+  id: string;
+  parentId: string | null;
+  docType: DocType;
+  title: string;
+  /** Fractional ordering key: inserts never renumber siblings. */
+  sortOrder: number;
+  status: DocStatus;
+  povCharacterId: string | null;
+  synopsis: string;
+  wordCount: number;
+  targetWords: number | null;
+  /** Path relative to the project root, e.g. `manuscript/01J….md`. */
+  filePath: string;
+  updatedAt: string;
+  /** Soft delete → Trash. */
+  deletedAt: string | null;
+}
+
+// ---------------------------------------------------------------------------
+// Story Bible (Codex)
+// ---------------------------------------------------------------------------
+
+export type CodexEntryType =
+  | "character"
+  | "location"
+  | "item"
+  | "faction"
+  | "subplot"
+  | "custom";
+
+/** How an entry participates in AI prompts. */
+export type InjectMode = "always" | "onMention" | "never";
+
+export interface CodexEntry {
+  id: string;
+  entryType: CodexEntryType;
+  name: string;
+  /** JSON array of strings: nicknames, alternate spellings, epithets. */
+  aliasesJson: string;
+  summary: string;
+  /** JSON object of structured traits (key → value). */
+  traitsJson: string;
+  /** Rich notes (TipTap HTML). */
+  notes: string;
+  injectMode: InjectMode;
+  /** Thumbnail/portrait path relative to `codex/assets/`. */
+  imagePath?: string | null;
+  filePath: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CodexLink {
+  sourceId: string;
+  targetId: string;
+  relationLabel: string;
+}
+
+// ---------------------------------------------------------------------------
+// Snapshots, stats, diagnostics
+// ---------------------------------------------------------------------------
+
+export type SnapshotKind = "manual" | "auto" | "preAi";
+
+export interface Snapshot {
+  id: string;
+  documentId: string;
+  label: string;
+  content: string;
+  wordCount: number;
+  kind: SnapshotKind;
+  createdAt: string;
+}
+
+export interface DailyStat {
+  /** Local date, `YYYY-MM-DD`. */
+  date: string;
+  wordsAdded: number;
+  wordsDeleted: number;
+  netWords: number;
+  minutesWritten: number;
+}
+
+export interface IgnoredDiagnostic {
+  id: string;
+  documentId: string;
+  /** e.g. `slop:tapestry`, `passive`, `filter:felt`. */
+  ruleId: string;
+  /** Hash of the flagged text so the ignore survives edits elsewhere. */
+  textHash: string;
+  createdAt: string;
+}
+
+// ---------------------------------------------------------------------------
+// AI chats & provider profiles (user-supplied provider + API key)
+// ---------------------------------------------------------------------------
+
+export type AiChatMode = "book" | "character" | "brainstorm";
+
+export interface AiChat {
+  id: string;
+  documentId: string | null;
+  title: string;
+  mode: AiChatMode;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type AiRole = "system" | "user" | "assistant";
+
+export interface AiMessage {
+  id: string;
+  chatId: string;
+  role: AiRole;
+  content: string;
+  model?: string | null;
+  tokensUsed?: number | null;
+  createdAt: string;
+}
+
+export type AiProviderKind =
+  | "ollama"
+  | "openai"
+  | "anthropic"
+  | "gemini"
+  | "openaiCompatible";
+
+/**
+ * A saved AI profile (e.g. "Fast Local Model", "Smart Cloud Model").
+ * `apiKeyRef` names a Linux-keyring entry — the raw key never touches disk
+ * in the project folder or the database.
+ */
+export interface AiProfile {
+  id: string;
+  name: string;
+  kind: AiProviderKind;
+  /** e.g. `llama3.1:8b`, `gpt-4o`, `claude-sonnet-4-5`. */
+  model: string;
+  /** Required for `openaiCompatible` (LM Studio, vLLM, OpenRouter, ...). */
+  baseUrl?: string | null;
+  /** Keyring entry name holding this profile's API key. */
+  apiKeyRef?: string | null;
+  temperature?: number | null;
+  maxTokens?: number | null;
+  contextWindow?: number | null;
+}
+
+// ---------------------------------------------------------------------------
+// System / diagnostics (used by the Phase 1 storage self-test today)
+// ---------------------------------------------------------------------------
+
+export interface XdgPaths {
+  configDir: string;
+  dataDir: string;
+  cacheDir: string;
+}
+
+export interface PlatformInfo {
+  os: string;
+  osFamily: string;
+  arch: string;
+}
+
+export interface AppInfo {
+  appName: string;
+  version: string;
+  xdg: XdgPaths;
+  platform: PlatformInfo;
+}
+
+export interface MigrationInfo {
+  version: number;
+  name: string;
+  appliedAt: string;
+}
+
+export interface TableInfo {
+  name: string;
+  /** `table` or `view` (FTS5 virtual tables report as `table`). */
+  kind: string;
+  rowCount: number | null;
+}
+
+export interface DbStatus {
+  path: string;
+  sqliteVersion: string;
+  userVersion: number;
+  migrations: MigrationInfo[];
+  tables: TableInfo[];
+}
+
+/** Shape of `AppError` as serialized across the IPC boundary. */
+export interface AppErrorPayload {
+  code: string;
+  message: string;
+}
+
+// ---------------------------------------------------------------------------
+// Frontend-only contracts (landing in Phases 3–7)
+// ---------------------------------------------------------------------------
+
+export type ThemeName = "dark" | "light" | "sepia" | "nord" | "eink";
+
+export type EditorViewMode =
+  | "editor"
+  | "corkboard"
+  | "outliner"
+  | "split"
+  | "scrivenings";
+
+/** Tier-1 local heuristic categories + Tier-2 AI auditor categories. */
+export type DiagnosticCategory =
+  | "slop"
+  | "echo"
+  | "rhythm"
+  | "filter"
+  | "adverb"
+  | "passive"
+  | "ai";
+
+export type DiagnosticSeverity = "low" | "medium" | "high";
+
+export interface Diagnostic {
+  id: string;
+  category: DiagnosticCategory;
+  ruleId: string;
+  /** ProseMirror doc positions. */
+  from: number;
+  to: number;
+  text: string;
+  message: string;
+  severity?: DiagnosticSeverity;
+}

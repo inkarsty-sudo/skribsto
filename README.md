@@ -1,1 +1,151 @@
-# skribsto
+# Skribsto
+
+**Local-first, open-architecture novel-writing studio for Linux.**
+(A.k.a. the "Codex" master prompt — this repo is the implementation.)
+
+Skribsto aims to rival Scrivener / Novelcrafter / Ulysses / Sudowrite with:
+
+1. A rock-solid, distraction-free long-form writing studio (TipTap / ProseMirror).
+2. Instant, zero-latency local prose analysis — the *Unnatural Text Detector*.
+3. Deep AI features for **local LLMs (Ollama / llama.cpp / LM Studio)** *and*
+   **cloud APIs (OpenAI, Anthropic, Gemini, OpenRouter)** — you plug in your own
+   provider and API key; keys live in the Linux keyring, never in your novel folder.
+4. Native Linux performance and full data ownership: manuscripts are plain
+   **Markdown + YAML frontmatter**; metadata/search live in a rebuildable
+   **SQLite (FTS5)** index.
+
+---
+
+## Tech stack
+
+| Layer | Choice |
+|---|---|
+| Desktop shell | Tauri v2 (Rust) |
+| Frontend | React 18 + TypeScript + Vite + Tailwind CSS |
+| Editor engine | TipTap v2 (ProseMirror) with custom decorations |
+| State | Zustand (sliced stores) |
+| UI primitives | Radix UI patterns + lucide-react |
+| Drag & drop | @dnd-kit |
+| Storage | Markdown files (source of truth) + SQLite/FTS5 via `rusqlite` (bundled, FTS5 compiled in) |
+| AI streaming | Rust `reqwest` + SSE → Tauri events (Phase 6) |
+| Secrets | Linux Secret Service via `keyring` (Phase 6) |
+
+## Linux build dependencies
+
+Run the checker (prints what's missing plus the exact install command for your distro):
+
+```bash
+npm run check:deps        # or: bash scripts/check-deps.sh
+```
+
+<details>
+<summary>Ubuntu / Debian</summary>
+
+```bash
+sudo apt update
+sudo apt install -y build-essential curl wget file \
+  libwebkit2gtk-4.1-dev libssl-dev libgtk-3-dev \
+  libayatana-appindicator3-dev librsvg2-dev
+```
+</details>
+
+<details>
+<summary>Fedora</summary>
+
+```bash
+sudo dnf install -y gcc curl wget file openssl-devel \
+  webkit2gtk4.1-devel gtk3-devel libappindicator-gtk3-devel \
+  librsvg2-devel at-spi2-atk
+```
+</details>
+
+<details>
+<summary>Arch</summary>
+
+```bash
+sudo pacman -S --needed base-devel curl wget file openssl \
+  webkit2gtk-4.1 librsvg
+```
+</details>
+
+Rust (if not installed): `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh`
+
+## Quickstart
+
+```bash
+npm install          # frontend dependencies
+npm run tauri dev    # launch the desktop app with hot reload
+```
+
+Other useful commands:
+
+```bash
+npm run typecheck    # TypeScript strict check
+npm run build        # production frontend build (dist/)
+npm run dev          # frontend only, in a browser (preview mode)
+npm run icons        # regenerate placeholder app icons
+cd src-tauri && cargo check    # Rust type-check
+cd src-tauri && cargo test     # run Rust unit tests (migrations, errors)
+npm run tauri build            # bundle .deb / .rpm / .AppImage (Phase 8)
+```
+
+## Project layout
+
+```text
+skribsto/
+├── src/                      # React frontend
+│   ├── App.tsx               # Phase 1 verification shell (→ full app in Phase 3)
+│   ├── lib/tauri.ts          # typed invoke() wrappers
+│   ├── types/index.ts        # TS contracts mirroring src-tauri/src/models.rs
+│   └── styles/
+│       ├── globals.css       # Tailwind layers + editor basics
+│       └── themes.css        # 5 themes + diagnostic underline hooks
+├── src-tauri/                # Rust backend
+│   ├── tauri.conf.json       # window, bundle targets (deb/rpm/AppImage), icons
+│   ├── capabilities/         # Tauri v2 permission capabilities
+│   └── src/
+│       ├── main.rs / lib.rs  # entry + Tauri wiring (XDG init, AppState)
+│       ├── error.rs          # unified serializable AppError { code, message }
+│       ├── models.rs         # wire structs (1:1 with src/types/index.ts)
+│       ├── db/
+│       │   ├── mod.rs        # XDG paths, connections, migration runner
+│       │   ├── queries.rs    # introspection/status queries
+│       │   └── migrations/   # numbered SQL migrations (001_core_schema.sql)
+│       └── commands/         # #[tauri::command] surface (system.rs today)
+└── scripts/
+    ├── check-deps.sh         # Linux dependency checker/installer hints
+    └── gen-icons.mjs         # placeholder icon generator (zero deps)
+```
+
+## Data architecture (per novel)
+
+```text
+MyNovel/
+├── project.json              # title, author, targets, style DNA — NO API keys
+├── manuscript/               # ULID-named .md files with YAML frontmatter
+├── codex/                    # Story Bible entries (.md) + assets/
+├── .codex/
+│   └── index.db              # SQLite: FTS5 search, snapshots, stats, chats
+└── exports/                  # compiled MD/EPUB/DOCX/PDF output
+```
+
+Markdown is the source of truth: delete `index.db` and the app rebuilds the
+index from the files. API keys are stored in the Linux keyring / XDG config,
+so a novel folder is safe to sync via Git/Syncthing/Nextcloud.
+
+## Build roadmap
+
+| Phase | Scope | Status |
+|---|---|---|
+| 1 | Foundation, scaffolding, Linux setup, SQLite migrations | ✅ done |
+| 2 | Local-first storage, projects, Binder CRUD, FTS5 search | ⬜ next |
+| 3 | Literary editor, 3-pane workspace, themes, writing modes | ⬜ |
+| 4 | Corkboard, Outliner, Scrivenings, Story Bible + auto-linking | ⬜ |
+| 5 | Unnatural Text Detector — Tier 1 local heuristics (Web Worker) | ⬜ |
+| 6 | Rust AI engine: providers (yours!), keyring, smart context | ⬜ |
+| 7 | Inline rephrase/diff, continue-writing, Tier 2 AI auditor | ⬜ |
+| 8 | Snapshots + diff viewer, export pipeline, Linux packaging | ⬜ |
+
+## License
+
+TBD by the repo owner.
