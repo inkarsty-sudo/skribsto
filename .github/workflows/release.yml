@@ -77,7 +77,8 @@ jobs:
         shell: bash
         run: |
           npm run tauri build > /tmp/fail.log 2>&1 || true
-          tail -n 60 /tmp/fail.log | sed 's/^/::error title=build-tail::/' | head -n 8
+          # `head` closing the pipe trips pipefail; never let it fail the step.
+          { tail -n 60 /tmp/fail.log | sed 's/^/::error title=build-tail::/' | head -n 8 || true; } || true
           git config user.name "ci-debug"
           git config user.email "ci-debug@users.noreply.github.com"
           git fetch -q origin ci-debug:ci-debug 2>/dev/null || true
@@ -89,4 +90,4 @@ jobs:
           cp /tmp/fail.log .ci-debug.log
           git add .ci-debug.log
           git commit -q -m "ci: failure log for ${GITHUB_SHA}" || true
-          git push -q origin ci-debug
+          git push -q origin ci-debug || echo "::warning::could not push the ci-debug log"
