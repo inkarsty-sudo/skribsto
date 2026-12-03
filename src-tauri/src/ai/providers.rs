@@ -71,7 +71,7 @@ pub fn chat_client() -> AppResult<Client> {
 pub async fn stream_chat(
     client: &Client,
     req: &ChatRequest<'_>,
-    mut on_delta: impl FnMut(&str) -> AppResult<bool>,
+    mut on_delta: impl FnMut(&str) -> AppResult<bool> + Send,
 ) -> AppResult<(String, bool)> {
     match req.kind {
         ProfileKind::Openai | ProfileKind::Custom => {
@@ -141,7 +141,7 @@ fn openai_messages(req: &ChatRequest<'_>) -> Vec<Value> {
 async fn stream_openai_compatible<F>(
     client: &Client,
     req: &ChatRequest<'_>,
-    on_delta: &mut F,
+    mut on_delta: F,
 ) -> AppResult<(String, bool)> {
     let base = effective_base_url(req.kind, req.base_url);
     if base.is_empty() {
@@ -216,7 +216,7 @@ async fn stream_openai_compatible<F>(
 async fn stream_ollama<F>(
     client: &Client,
     req: &ChatRequest<'_>,
-    on_delta: &mut F,
+    mut on_delta: F,
 ) -> AppResult<(String, bool)> {
     let base = effective_base_url(req.kind, req.base_url);
     let url = format!("{base}/api/chat");
@@ -286,7 +286,7 @@ async fn stream_ollama<F>(
 async fn stream_anthropic<F>(
     client: &Client,
     req: &ChatRequest<'_>,
-    on_delta: &mut F,
+    mut on_delta: F,
 ) -> AppResult<(String, bool)> {
     let base = effective_base_url(req.kind, req.base_url);
     let key = req
@@ -371,7 +371,7 @@ async fn stream_anthropic<F>(
 async fn stream_gemini<F>(
     client: &Client,
     req: &ChatRequest<'_>,
-    on_delta: &mut F,
+    mut on_delta: F,
 ) -> AppResult<(String, bool)> {
     let base = effective_base_url(req.kind, req.base_url);
     let key = req
