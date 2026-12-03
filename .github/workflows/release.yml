@@ -22,6 +22,15 @@ jobs:
           node-version: 22
           cache: npm
 
+      # GitHub's ubuntu images ship without a Rust toolchain, and
+      # tauri-action does not install one; without this step `cargo`
+      # is simply missing and the build dies in seconds.
+      - uses: dtolnay/rust-toolchain@stable
+
+      # Registry + target cache: retries and follow-up tags compile in
+      # minutes instead of a cold-start crawl.
+      - uses: Swatinem/rust-cache@v2
+
       - name: Install frontend dependencies
         run: npm ci
 
