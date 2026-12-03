@@ -28,7 +28,7 @@
   "bundle": {
     "active": true,
     "targets": ["deb", "rpm", "appimage"],
-    "category": "Office",
+    "category": "Office;WordProcessor",
     "copyright": "Copyright © 2025 Skribsto contributors",
     "shortDescription": "Local-first novel-writing studio for Linux",
     "longDescription": "Skribsto is a local-first desktop novel-writing studio: distraction-free manuscript editing, instant prose analysis, a Story Bible, and deep AI assistance via local or cloud providers. Manuscripts are plain Markdown; the index is SQLite. Your data stays yours.",

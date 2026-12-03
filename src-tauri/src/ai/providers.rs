@@ -175,7 +175,6 @@ where
     let mut stream = response.bytes_stream();
     let mut buffer = LineBuffer::new();
     let mut full = String::new();
-    let mut cancelled = false;
 
     while let Some(item) = stream.next().await {
         let chunk = item.map_err(network_err)?;
@@ -184,7 +183,7 @@ where
                 continue;
             };
             if payload == "[DONE]" {
-                return Ok((full, cancelled));
+                return Ok((full, false));
             }
             if payload.is_empty() {
                 continue;
@@ -204,12 +203,11 @@ where
             }
             full.push_str(text);
             if on_delta(text)? {
-                cancelled = true;
                 return Ok((full, true));
             }
         }
     }
-    Ok((full, cancelled))
+    Ok((full, false))
 }
 
 // ---------------------------------------------------------------------------

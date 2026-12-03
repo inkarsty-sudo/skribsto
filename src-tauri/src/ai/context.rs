@@ -214,7 +214,7 @@ pub fn build(input: ContextInput) -> AppResult<ContextPreview> {
     }
 
     // 5. Conversation history (reported as a part; sent as real messages).
-    let mut history_tokens = 0usize;
+    let history_tokens;
     if !input.history.is_empty() {
         let rendered = input
             .history
