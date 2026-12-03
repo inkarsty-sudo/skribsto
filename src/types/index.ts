@@ -374,3 +374,28 @@ export type TransformAction =
   | "formal"
   | "plain"
   | "summarize";
+
+/** One row of a scene's version history (payload excluded). */
+export interface SnapshotMeta {
+  id: string;
+  documentId: string;
+  label: string;
+  /** "manual" | "auto" | "preAi" */
+  kind: string;
+  wordCount: number;
+  createdAt: string;
+}
+
+/** A snapshot with its full Markdown body. */
+export interface SnapshotDetail extends SnapshotMeta {
+  content: string;
+}
+
+/** A rendered export awaiting the save dialog. */
+export interface ExportedFile {
+  fileName: string;
+  content: string;
+}
+
+export type ExportScope = "book" | "scene";
+export type ExportFormat = "md" | "txt" | "html";

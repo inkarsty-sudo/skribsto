@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { PanelRight, Search } from "lucide-react";
+import { Download, PanelRight, Search } from "lucide-react";
 import { highlightParts } from "../../lib/highlight";
 import { useEditorStore } from "../../stores/editorStore";
 import { useCodex } from "../../stores/codexStore";
@@ -17,6 +17,7 @@ import { CorkboardView } from "../views/CorkboardView";
 import { OutlinerView } from "../views/OutlinerView";
 import { ScriveningsView } from "../views/ScriveningsView";
 import { SplitView } from "../views/SplitView";
+import { ExportDialog } from "./ExportDialog";
 
 const VIEWS: { id: ViewMode; label: string }[] = [
   { id: "editor", label: "Editor" },
@@ -97,6 +98,7 @@ export function Workspace() {
 
   const [openResults, setOpenResults] = useState(false);
   const [zenCountVisible, setZenCountVisible] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const zenCountTimer = useRef<number | null>(null);
   const searchBoxRef = useRef<HTMLDivElement>(null);
 
@@ -178,6 +180,18 @@ export function Workspace() {
         </nav>
 
         <div className="ml-auto flex items-center gap-4">
+          <button
+            type="button"
+            className="btn-text !px-0 text-xs"
+            title="Export the manuscript as Markdown, plain text, or styled HTML"
+            onClick={() => setExportOpen(true)}
+          >
+            <Download
+              className="mr-1 inline-block h-3 w-3 align-[-1px]"
+              aria-hidden
+            />
+            Export
+          </button>
           <button
             type="button"
             className="btn-text !px-0 text-xs"
@@ -309,6 +323,7 @@ export function Workspace() {
 
       <StatusBar />
       <CommandPalette />
+      <ExportDialog open={exportOpen} onOpenChange={setExportOpen} />
     </div>
   );
 }

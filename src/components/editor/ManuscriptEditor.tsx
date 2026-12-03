@@ -14,6 +14,7 @@ import { useCodex } from "../../stores/codexStore";
 import { useUI } from "../../stores/uiStore";
 import { useAiStore } from "../../stores/aiStore";
 import { useAuditStore, type AuditHit } from "../../stores/auditStore";
+import { snapshotBeforeAiEdit } from "../../stores/snapshotStore";
 import { focusModePlugin } from "./focusPlugin";
 import { codexMentionsPlugin, refreshCodexIndex } from "./codexDecoration";
 import {
@@ -308,6 +309,9 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
             content: [{ type: "text", text: p }],
           }))
         : t.result;
+    // Safety net: the prose the model touched stays recoverable.
+    const root = useProject.getState().current?.root;
+    if (root) snapshotBeforeAiEdit(root, documentId, `before ${t.action}`);
     live.chain().focus().insertContentAt({ from: t.from, to: t.to }, content).run();
     setTransform(null);
   }, [transform]);

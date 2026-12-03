@@ -12,6 +12,8 @@ import {
   type AuditSpan,
 } from "../../stores/auditStore";
 import { useUI } from "../../stores/uiStore";
+import { useProject } from "../../stores/projectStore";
+import { snapshotBeforeAiEdit } from "../../stores/snapshotStore";
 
 const RULES: { rule: ProseRule; label: string }[] = [
   { rule: "slop", label: "AI-isms" },
@@ -334,6 +336,8 @@ function AuditHitRow({
   const span = hit.spans[0];
 
   const apply = (candidate: AuditSpan, suggestion: string) => {
+    const root = useProject.getState().current?.root;
+    if (root && docId) snapshotBeforeAiEdit(root, docId, "before audit suggestion");
     const ok = replacePlainSpan(
       docId,
       candidate.start,

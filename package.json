@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "tauri": "tauri",
-    "icons": "node scripts/gen-icons.mjs",
+    "icons": "tauri icon src-tauri/app-icon.png",
     "check:deps": "bash scripts/check-deps.sh"
   },
   "dependencies": {

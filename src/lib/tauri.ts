@@ -22,6 +22,9 @@ import type {
   DocumentContent,
   DocumentNode,
   DocType,
+  ExportedFile,
+  ExportFormat,
+  ExportScope,
   OllamaStatus,
   ProfileKind,
   ProfileTest,
@@ -30,6 +33,8 @@ import type {
   ReindexReport,
   SaveOutcome,
   SearchHit,
+  SnapshotDetail,
+  SnapshotMeta,
   TransformAction,
 } from "../types";
 
@@ -494,4 +499,56 @@ export async function auditProse(args: {
     request_id: args.requestId,
     channel,
   });
+}
+
+// ---------------------------------------------------------------------------
+// Snapshots and export (Phase 8)
+// ---------------------------------------------------------------------------
+
+export async function createSnapshot(args: {
+  root: string;
+  docId: string;
+  kind: "manual" | "auto" | "preAi";
+  label?: string;
+}): Promise<SnapshotMeta> {
+  return invoke<SnapshotMeta>("create_snapshot", {
+    root: args.root,
+    doc_id: args.docId,
+    kind: args.kind,
+    label: args.label ?? "",
+  });
+}
+
+export async function listSnapshots(root: string, docId: string): Promise<SnapshotMeta[]> {
+  return invoke<SnapshotMeta[]>("list_snapshots", { root, doc_id: docId });
+}
+
+export async function getSnapshot(root: string, id: string): Promise<SnapshotDetail> {
+  return invoke<SnapshotDetail>("get_snapshot", { root, id });
+}
+
+export async function restoreSnapshot(root: string, id: string): Promise<SaveOutcome> {
+  return invoke<SaveOutcome>("restore_snapshot", { root, id });
+}
+
+export async function deleteSnapshot(root: string, id: string): Promise<void> {
+  return invoke<void>("delete_snapshot", { root, id });
+}
+
+export async function exportManuscript(args: {
+  root: string;
+  scope: ExportScope;
+  docId: string | null;
+  format: ExportFormat;
+}): Promise<ExportedFile> {
+  return invoke<ExportedFile>("export_manuscript", {
+    root: args.root,
+    scope: args.scope,
+    doc_id: args.docId,
+    format: args.format,
+  });
+}
+
+export async function saveExport(path: string, content: string): Promise<void> {
+  return invoke<void>("save_export", { path, content });
 }

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { SpellCheck } from "lucide-react";
 import { useProject } from "../../stores/projectStore";
 import { useDetectorStore } from "../../stores/detectorStore";
+import { useEditorStore } from "../../stores/editorStore";
 import type { DocumentNode } from "../../types";
 import { ManuscriptEditor } from "./ManuscriptEditor";
 
@@ -52,6 +53,7 @@ export function ManuscriptPane({ zen = false }: { zen?: boolean }) {
   const current = useProject((s) => s.current)!;
   const selectedId = useProject((s) => s.selectedId);
   const body = useProject((s) => s.body);
+  const epoch = useEditorStore((s) => s.epoch);
   const patchMeta = useProject((s) => s.patchMeta);
   const createDoc = useProject((s) => s.createDoc);
 
@@ -121,7 +123,7 @@ export function ManuscriptPane({ zen = false }: { zen?: boolean }) {
               <p className="text-sm text-faint">Reading the page…</p>
             ) : (
               <ManuscriptEditor
-                key={node.id}
+                key={`${node.id}-${epoch}`}
                 documentId={node.id}
                 body={body}
                 scrollParent={scrollRef}

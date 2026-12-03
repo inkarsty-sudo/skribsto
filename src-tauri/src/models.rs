@@ -550,3 +550,44 @@ pub struct AuditFinding {
     /// 2–3 concrete rewrites the author can apply.
     pub suggestions: Vec<String>,
 }
+
+// ---------------------------------------------------------------------------
+// Snapshots (Phase 8): per-scene version history. `content` is the Markdown
+// body WITHOUT frontmatter — the same string the editor round-trips.
+// ---------------------------------------------------------------------------
+
+/// A history row without its payload (list views).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SnapshotMeta {
+    pub id: String,
+    pub document_id: String,
+    pub label: String,
+    /// "manual" | "auto" | "preAi"
+    pub kind: String,
+    pub word_count: u32,
+    pub created_at: String,
+}
+
+/// One snapshot with its full body (diff viewer, restore).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SnapshotDetail {
+    pub id: String,
+    pub document_id: String,
+    pub label: String,
+    pub kind: String,
+    pub word_count: u32,
+    pub created_at: String,
+    pub content: String,
+}
+
+/// A finished export awaiting the author's save dialog.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportedFile {
+    /// Suggested filename, e.g. `the-long-book.md`.
+    pub file_name: String,
+    /// Fully rendered export body.
+    pub content: String,
+}

@@ -83,11 +83,31 @@ Other useful commands:
 npm run typecheck    # TypeScript strict check
 npm run build        # production frontend build (dist/)
 npm run dev          # frontend only, in a browser (preview mode)
-npm run icons        # regenerate placeholder app icons
+npm run icons        # regenerate the icon set from src-tauri/app-icon.png
 cd src-tauri && cargo check    # Rust type-check
 cd src-tauri && cargo test     # run Rust unit tests (migrations, errors)
-npm run tauri build            # bundle .deb / .rpm / .AppImage (Phase 8)
+npm run tauri build            # bundle .deb / .rpm / .AppImage
 ```
+
+### Packaging & release
+
+The icon pipeline is `src-tauri/app-icon.png` (1024×1024, the pen-and-S mark)
+→ `npm run icons` → the full set in `src-tauri/icons/` (icns, ico, pngs). The
+mark lives at the computer level only — dock, taskbar, window icon — never
+inside the writing surface.
+
+Linux bundles are configured in `src-tauri/tauri.conf.json` (`.deb`, `.rpm`,
+`.AppImage`, with the webkit/GTK runtime dependencies spelled out). Cutting a
+release is one command:
+
+```bash
+git tag v0.2.0 && git push origin v0.2.0
+```
+
+The `release` workflow builds all three bundles on `ubuntu-22.04` and attaches
+them to a **draft** GitHub release for a human to review before publishing.
+Locally, `npm run tauri build` produces the same bundles under
+`src-tauri/target/release/bundle/`.
 
 ## Project layout
 
@@ -152,7 +172,7 @@ so a novel folder is safe to sync via Git/Syncthing/Nextcloud.
 | 5 | Unnatural Text Detector — Tier 1 local heuristics (Web Worker) | ✅ done |
 | 6 | Rust AI engine: providers (yours!), keyring, smart context | ✅ done |
 | 7 | Inline rephrase/diff, continue-writing, Tier 2 AI auditor | ✅ done |
-| 8 | Snapshots + diff viewer, export pipeline, Linux packaging | ⬜ next |
+| 8 | Snapshots + diff viewer, export pipeline, Linux packaging | ✅ done |
 
 ## License
 
