@@ -305,15 +305,16 @@ pub fn reindex_internal(root: &Path) -> AppResult<ReindexReport> {
     let mut rows = conn.prepare(
         "SELECT id, title, synopsis, file_path FROM documents WHERE deleted_at IS NULL",
     )?;
-    while let Some(row) = rows.query_row([], |r| {
+    let fts_rows = rows.query_map([], |r| {
         Ok((
             r.get::<_, String>(0)?,
             r.get::<_, String>(1)?,
             r.get::<_, String>(2)?,
             r.get::<_, String>(3)?,
         ))
-    })? {
-        let (doc_id, title, synopsis, rel_path) = row;
+    })?;
+    for row in fts_rows {
+        let (doc_id, title, synopsis, rel_path) = row?;
         let body = std::fs::read_to_string(root.join(&rel_path)).unwrap_or_default();
         conn.execute(
             "INSERT INTO documents_fts (doc_id, title, synopsis, content)

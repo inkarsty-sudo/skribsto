@@ -91,14 +91,14 @@ pub fn open_db(path: &Path) -> AppResult<Connection> {
          PRAGMA synchronous = NORMAL;
          PRAGMA foreign_keys = ON;",
     )?;
-    run_migrations(&conn)?;
+    run_migrations(&mut conn)?;
     Ok(conn)
 }
 
 /// Apply every migration newer than the database's `PRAGMA user_version`.
 /// Each migration runs inside its own transaction and records itself in
 /// `schema_migrations` for observability.
-pub fn run_migrations(conn: &Connection) -> AppResult<()> {
+pub fn run_migrations(conn: &mut Connection) -> AppResult<()> {
     conn.execute_batch(
         "CREATE TABLE IF NOT EXISTS schema_migrations (
              version    INTEGER PRIMARY KEY,

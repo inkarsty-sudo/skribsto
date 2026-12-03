@@ -40,6 +40,10 @@ impl Frontmatter {
         self.0.is_empty()
     }
 
+    pub fn remove(&mut self, key: &str) {
+        self.0.remove(key);
+    }
+
     pub fn scalar(&self, key: &str) -> Option<&str> {
         match self.0.get(key) {
             Some(FmValue::Scalar(s)) => Some(s.as_str()),
@@ -125,26 +129,11 @@ pub fn split(raw: &str) -> AppResult<(Frontmatter, String)> {
                             break;
                         }
                         if let Some((sub_key, sub_value)) = next_trimmed.split_once(':') {
-                            entries.push((
-                                sub_key.trim().to_string(),
-                                parse_value(sub_value.trim()),
-                            ));
+                            entries.push((sub_key.trim().to_string(), sub_value.trim().to_string()));
                         }
                         index += 1;
                     }
-                    fm.insert(
-                        key.to_string(),
-                        FmValue::Map(
-                            entries
-                                .into_iter()
-                                .map(|(k, v)| match v {
-                                    FmValue::Scalar(s) => (k, s),
-                                    FmValue::List(items) => (k, items.join(", ")),
-                                    _ => (k, String::new()),
-                                })
-                                .collect(),
-                        ),
-                    );
+                    fm.insert(key.to_string(), FmValue::Map(entries));
                     continue;
                 }
                 fm.insert(key.to_string(), parse_value(value.trim()));

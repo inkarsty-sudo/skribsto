@@ -138,10 +138,10 @@ fn openai_messages(req: &ChatRequest<'_>) -> Vec<Value> {
     messages
 }
 
-async fn stream_openai_compatible(
+async fn stream_openai_compatible<F>(
     client: &Client,
     req: &ChatRequest<'_>,
-    on_delta: &mut (FnMut(&str) -> AppResult<bool> + Send),
+    on_delta: &mut F,
 ) -> AppResult<(String, bool)> {
     let base = effective_base_url(req.kind, req.base_url);
     if base.is_empty() {
@@ -213,10 +213,10 @@ async fn stream_openai_compatible(
 // Ollama (NDJSON)
 // ---------------------------------------------------------------------------
 
-async fn stream_ollama(
+async fn stream_ollama<F>(
     client: &Client,
     req: &ChatRequest<'_>,
-    on_delta: &mut (FnMut(&str) -> AppResult<bool> + Send),
+    on_delta: &mut F,
 ) -> AppResult<(String, bool)> {
     let base = effective_base_url(req.kind, req.base_url);
     let url = format!("{base}/api/chat");
@@ -283,10 +283,10 @@ async fn stream_ollama(
 // Anthropic (SSE)
 // ---------------------------------------------------------------------------
 
-async fn stream_anthropic(
+async fn stream_anthropic<F>(
     client: &Client,
     req: &ChatRequest<'_>,
-    on_delta: &mut (FnMut(&str) -> AppResult<bool> + Send),
+    on_delta: &mut F,
 ) -> AppResult<(String, bool)> {
     let base = effective_base_url(req.kind, req.base_url);
     let key = req
@@ -368,10 +368,10 @@ async fn stream_anthropic(
 // Gemini (SSE)
 // ---------------------------------------------------------------------------
 
-async fn stream_gemini(
+async fn stream_gemini<F>(
     client: &Client,
     req: &ChatRequest<'_>,
-    on_delta: &mut (FnMut(&str) -> AppResult<bool> + Send),
+    on_delta: &mut F,
 ) -> AppResult<(String, bool)> {
     let base = effective_base_url(req.kind, req.base_url);
     let key = req

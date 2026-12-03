@@ -42,13 +42,13 @@ fn children_map(docs: &[Document]) -> HashMap<Option<String>, Vec<&Document>> {
 }
 
 /// Depth-first walk of the outline, skipping research notes and deleted rows.
-fn walk(docs: &[Document]) -> Vec<&Document> {
+fn walk<'a>(docs: &'a [Document]) -> Vec<&'a Document> {
     let map = children_map(docs);
     let mut out = Vec::new();
-    fn visit(
-        map: &HashMap<Option<String>, Vec<&Document>>,
+    fn visit<'a>(
+        map: &'a HashMap<Option<String>, Vec<&'a Document>>,
         parent: Option<String>,
-        out: &mut Vec<&Document>,
+        out: &mut Vec<&'a Document>,
     ) {
         for doc in map.get(&parent).into_iter().flatten() {
             if in_outline(doc) {
