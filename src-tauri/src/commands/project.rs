@@ -47,7 +47,7 @@ pub fn read_meta(root: &Path) -> AppResult<ProjectMeta> {
     Ok(serde_json::from_str(&raw)?)
 }
 
-fn write_meta(root: &Path, meta: &ProjectMeta) -> AppResult<()> {
+pub(crate) fn write_meta(root: &Path, meta: &ProjectMeta) -> AppResult<()> {
     let pretty = serde_json::to_string_pretty(meta)?;
     std::fs::write(root.join("project.json"), format!("{pretty}\n"))?;
     Ok(())
@@ -75,7 +75,7 @@ pub fn counts(conn: &Connection) -> AppResult<(u32, u32)> {
     )?)
 }
 
-fn app_conn(state: &State<AppState>) -> AppResult<Connection> {
+pub(crate) fn app_conn(state: &State<AppState>) -> AppResult<Connection> {
     db::open_db(&state.data_dir.join("app.db"))
 }
 

@@ -9,7 +9,7 @@ use crate::models::{DocStatus, DocType, SearchHit};
 /// Build a safe FTS5 MATCH expression: every token becomes a quoted phrase
 /// (prefix-matched when long enough), joined with AND. User input can never
 /// inject query syntax.
-fn build_match(query: &str) -> Option<String> {
+pub(crate) fn build_match(query: &str) -> Option<String> {
     let terms: Vec<String> = query
         .split_whitespace()
         .map(|token| {

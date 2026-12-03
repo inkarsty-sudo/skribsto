@@ -428,3 +428,108 @@ pub struct SearchHit {
     pub snippet: String,
 }
 
+
+// ---------------------------------------------------------------------------
+// AI engine (Phase 6)
+// ---------------------------------------------------------------------------
+
+/// Which wire protocol a profile speaks. `Custom` is any OpenAI-compatible
+/// endpoint with a user-supplied base URL (the "insert your own" path).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ProfileKind {
+    Openai,
+    Anthropic,
+    Gemini,
+    Ollama,
+    Custom,
+}
+
+/// One provider configuration. The API key is *not* part of this struct —
+/// it lives under `id` in the keyring (or the 0600 fallback file).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiProfile {
+    pub id: String,
+    pub name: String,
+    pub kind: ProfileKind,
+    /// Empty means "the built-in default for this kind".
+    pub base_url: String,
+    pub model: String,
+    pub temperature: f64,
+    pub max_tokens: u32,
+    pub is_default: bool,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+/// One persisted chat turn.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiMessage {
+    pub id: String,
+    pub role: String,
+    pub content: String,
+    /// Estimated tokens the assistant had in context when it replied.
+    pub context_tokens: u32,
+    pub created_at: String,
+}
+
+/// Streaming chunks pushed to the frontend over a Tauri Channel.
+#[derive(Debug, Clone, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum AiChunk {
+    Delta { text: String },
+    Done { message_id: String, context_tokens: u32, elapsed_ms: u64 },
+    Error { message: String },
+}
+
+/// One labelled slice of the assembled prompt (for "Inspect prompt").
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ContextPart {
+    /// styleDna | book | codex | passages | history | question
+    pub kind: String,
+    pub label: String,
+    pub chars: usize,
+    /// Estimated tokens (≈ chars / 4).
+    pub tokens: usize,
+}
+
+/// The fully assembled prompt plus its budget breakdown.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ContextPreview {
+    pub system: String,
+    pub question: String,
+    pub parts: Vec<ContextPart>,
+    pub estimated_tokens: usize,
+}
+
+/// Result of probing a profile with a one-token request.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProfileTest {
+    pub ok: bool,
+    pub detail: String,
+    pub latency_ms: u64,
+}
+
+/// Ollama auto-detection result.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OllamaStatus {
+    pub running: bool,
+    pub models: Vec<String>,
+}
+
+/// What `chat_stream` returns once the stream finishes (or is cancelled).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatTurn {
+    pub user_message_id: String,
+    pub assistant_message_id: String,
+    pub context_tokens: u32,
+    pub elapsed_ms: u64,
+    pub aborted: bool,
+}

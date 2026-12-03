@@ -227,6 +227,17 @@ mark {
   text-decoration-color: var(--diag-echo);
 }
 
+/* Streaming caret in the chat panel. */
+.ai-caret {
+  animation: ai-blink 1.1s steps(2, start) infinite;
+  color: var(--accent);
+}
+@keyframes ai-blink {
+  to {
+    visibility: hidden;
+  }
+}
+
 /* --------------------------------------------------------------------------
    Focus mode: only the paragraph under the cursor stays lit.
    -------------------------------------------------------------------------- */

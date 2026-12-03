@@ -141,60 +141,6 @@ export interface IgnoredDiagnostic {
 }
 
 // ---------------------------------------------------------------------------
-// AI chats & provider profiles (user-supplied provider + API key)
-// ---------------------------------------------------------------------------
-
-export type AiChatMode = "book" | "character" | "brainstorm";
-
-export interface AiChat {
-  id: string;
-  documentId: string | null;
-  title: string;
-  mode: AiChatMode;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export type AiRole = "system" | "user" | "assistant";
-
-export interface AiMessage {
-  id: string;
-  chatId: string;
-  role: AiRole;
-  content: string;
-  model?: string | null;
-  tokensUsed?: number | null;
-  createdAt: string;
-}
-
-export type AiProviderKind =
-  | "ollama"
-  | "openai"
-  | "anthropic"
-  | "gemini"
-  | "openaiCompatible";
-
-/**
- * A saved AI profile (e.g. "Fast Local Model", "Smart Cloud Model").
- * `apiKeyRef` names a Linux-keyring entry — the raw key never touches disk
- * in the project folder or the database.
- */
-export interface AiProfile {
-  id: string;
-  name: string;
-  kind: AiProviderKind;
-  /** e.g. `llama3.1:8b`, `gpt-4o`, `claude-sonnet-4-5`. */
-  model: string;
-  /** Required for `openaiCompatible` (LM Studio, vLLM, OpenRouter, ...). */
-  baseUrl?: string | null;
-  /** Keyring entry name holding this profile's API key. */
-  apiKeyRef?: string | null;
-  temperature?: number | null;
-  maxTokens?: number | null;
-  contextWindow?: number | null;
-}
-
-// ---------------------------------------------------------------------------
 // System / diagnostics (used by the Phase 1 storage self-test today)
 // ---------------------------------------------------------------------------
 
@@ -338,4 +284,71 @@ export interface Diagnostic {
   text: string;
   message: string;
   severity?: DiagnosticSeverity;
+}
+
+// ---------------------------------------------------------------------------
+// AI engine (Phase 6)
+// ---------------------------------------------------------------------------
+
+export type ProfileKind = "openai" | "anthropic" | "gemini" | "ollama" | "custom";
+
+export interface AiProfile {
+  id: string;
+  name: string;
+  kind: ProfileKind;
+  /** Empty means the built-in default for this kind. */
+  baseUrl: string;
+  model: string;
+  temperature: number;
+  maxTokens: number;
+  isDefault: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AiMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  /** Estimated tokens in context when the assistant replied. */
+  contextTokens: number;
+  createdAt: string;
+}
+
+export type AiChunk =
+  | { kind: "delta"; text: string }
+  | { kind: "done"; messageId: string; contextTokens: number; elapsedMs: number }
+  | { kind: "error"; message: string };
+
+export interface ContextPart {
+  kind: string;
+  label: string;
+  chars: number;
+  tokens: number;
+}
+
+export interface ContextPreview {
+  system: string;
+  question: string;
+  parts: ContextPart[];
+  estimatedTokens: number;
+}
+
+export interface ProfileTest {
+  ok: boolean;
+  detail: string;
+  latencyMs: number;
+}
+
+export interface OllamaStatus {
+  running: boolean;
+  models: string[];
+}
+
+export interface ChatTurn {
+  userMessageId: string;
+  assistantMessageId: string;
+  contextTokens: number;
+  elapsedMs: number;
+  aborted: boolean;
 }

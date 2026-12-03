@@ -5,17 +5,25 @@
  * Argument keys are passed in the Rust (snake_case) spelling verbatim, so the
  * wire format never depends on Tauri's casing conventions.
  */
-import { invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
 import type {
+  AiChunk,
+  AiMessage,
+  AiProfile,
   AppErrorPayload,
   AppInfo,
+  ChatTurn,
   CodexEntry,
   CodexLink,
+  ContextPreview,
   DailyStat,
   DbStatus,
   DocumentContent,
   DocumentNode,
   DocType,
+  OllamaStatus,
+  ProfileKind,
+  ProfileTest,
   ProjectSummary,
   RecentProject,
   ReindexReport,
@@ -315,4 +323,116 @@ export async function setCustomSlopWords(
   words: string[],
 ): Promise<void> {
   return invoke<void>("set_custom_slop_words", { root, words });
+}
+
+// ---------------------------------------------------------------------------
+// AI engine
+// ---------------------------------------------------------------------------
+
+export async function listAiProfiles(): Promise<AiProfile[]> {
+  return invoke<AiProfile[]>("list_ai_profiles");
+}
+
+export async function saveAiProfile(args: {
+  id?: string | null;
+  name: string;
+  kind: ProfileKind;
+  baseUrl: string;
+  model: string;
+  temperature: number;
+  maxTokens: number;
+}): Promise<AiProfile> {
+  return invoke<AiProfile>("save_ai_profile", {
+    id: args.id ?? null,
+    name: args.name,
+    kind: args.kind,
+    base_url: args.baseUrl,
+    model: args.model,
+    temperature: args.temperature,
+    max_tokens: args.maxTokens,
+  });
+}
+
+export async function deleteAiProfile(id: string): Promise<void> {
+  return invoke<void>("delete_ai_profile", { id });
+}
+
+export async function setDefaultAiProfile(id: string): Promise<void> {
+  return invoke<void>("set_default_ai_profile", { id });
+}
+
+/** Keys are write-only across IPC: the frontend can never read one back. */
+export async function setAiKey(profileId: string, key: string): Promise<void> {
+  return invoke<void>("set_ai_key", { profileId, key });
+}
+
+export async function hasAiKey(profileId: string): Promise<boolean> {
+  return invoke<boolean>("has_ai_key", { profileId });
+}
+
+export async function clearAiKey(profileId: string): Promise<void> {
+  return invoke<void>("clear_ai_key", { profileId });
+}
+
+/** "keyring" or "file (0600)" — surfaced so users know where secrets live. */
+export async function keyBackend(profileId: string): Promise<string> {
+  return invoke<string>("key_backend", { profileId });
+}
+
+export async function testAiProfile(id: string): Promise<ProfileTest> {
+  return invoke<ProfileTest>("test_ai_profile", { id });
+}
+
+export async function detectOllama(): Promise<OllamaStatus> {
+  return invoke<OllamaStatus>("detect_ollama");
+}
+
+export async function listChatMessages(root: string): Promise<AiMessage[]> {
+  return invoke<AiMessage[]>("list_chat_messages", { root });
+}
+
+export async function clearChat(root: string): Promise<void> {
+  return invoke<void>("clear_chat", { root });
+}
+
+export async function previewContext(
+  root: string,
+  question: string,
+): Promise<ContextPreview> {
+  return invoke<ContextPreview>("preview_context", { root, question });
+}
+
+export async function cancelChatStream(requestId: string): Promise<void> {
+  return invoke<void>("cancel_chat_stream", { requestId });
+}
+
+/**
+ * Stream one chat turn. Deltas arrive over the Tauri Channel; the promise
+ * resolves with the persisted turn (or rejects — partial text is kept
+ * server-side either way).
+ */
+export async function chatStream(args: {
+  root: string;
+  profileId: string | null;
+  requestId: string;
+  content: string;
+  onChunk: (chunk: AiChunk) => void;
+}): Promise<ChatTurn> {
+  // The channel cleans itself up when Rust drops it at the end of the turn.
+  const channel = new Channel<AiChunk>(args.onChunk);
+  return invoke<ChatTurn>("chat_stream", {
+    root: args.root,
+    profile_id: args.profileId,
+    request_id: args.requestId,
+    content: args.content,
+    channel,
+  });
+}
+
+export async function getStyleDna(root: string): Promise<string> {
+  return invoke<string>("get_style_dna", { root });
+}
+
+export async function setStyleDna(root: string, dna: string): Promise<void> {
+  return invoke<void>("set_style_dna", { root, dna });
 }

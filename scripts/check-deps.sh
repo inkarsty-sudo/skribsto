@@ -52,22 +52,22 @@ DISTRO_ID="$(. /etc/os-release 2>/dev/null && echo "${ID:-unknown}")"
 
 case "$DISTRO_ID" in
   ubuntu|debian|pop|linuxmint|elementary|zorin)
-    PKGS="build-essential curl wget file libwebkit2gtk-4.1-dev libssl-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev"
+    PKGS="build-essential curl wget file libwebkit2gtk-4.1-dev libssl-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev"
     INSTALL_CMD="sudo apt update && sudo apt install -y $PKGS"
     DISTRO_LABEL="Debian/Ubuntu"
     ;;
   fedora|rhel|centos|rocky|alma)
-    PKGS="gcc curl wget file openssl-devel webkit2gtk4.1-devel gtk3-devel libappindicator-gtk3-devel librsvg2-devel at-spi2-atk"
+    PKGS="gcc curl wget file openssl-devel webkit2gtk4.1-devel gtk3-devel libappindicator-gtk3-devel librsvg2-devel at-spi2-atk dbus-libs-devel"
     INSTALL_CMD="sudo dnf install -y $PKGS"
     DISTRO_LABEL="Fedora/RHEL"
     ;;
   arch|manjaro|endeavouros|steamdeck)
-    PKGS="base-devel curl wget file openssl webkit2gtk-4.1 librsvg"
+    PKGS="base-devel curl wget file openssl webkit2gtk-4.1 librsvg dbus"
     INSTALL_CMD="sudo pacman -S --needed $PKGS"
     DISTRO_LABEL="Arch"
     ;;
   opensuse-leap|opensuse-tumbleweed|suse)
-    PKGS="gcc curl wget file openssl-devel libwebkit2gtk-4_1-devel gtk3-devel libappindicator3-devel librsvg-devel"
+    PKGS="gcc curl wget file openssl-devel libwebkit2gtk-4_1-devel gtk3-devel libappindicator3-devel librsvg-devel libdbus-1-3-devel"
     INSTALL_CMD="sudo zypper install -t pattern devel_basis && sudo zypper install $PKGS"
     DISTRO_LABEL="openSUSE"
     ;;

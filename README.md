@@ -27,8 +27,8 @@ Skribsto aims to rival Scrivener / Novelcrafter / Ulysses / Sudowrite with:
 | UI primitives | Radix UI patterns + lucide-react |
 | Drag & drop | @dnd-kit |
 | Storage | Markdown files (source of truth) + SQLite/FTS5 via `rusqlite` (bundled, FTS5 compiled in) |
-| AI streaming | Rust `reqwest` + SSE → Tauri events (Phase 6) |
-| Secrets | Linux Secret Service via `keyring` (Phase 6) |
+| AI streaming | Rust `reqwest` + SSE/NDJSON → Tauri Channel |
+| Secrets | Linux Secret Service via `keyring`, 0600 XDG-file fallback |
 
 ## Linux build dependencies
 
@@ -150,8 +150,8 @@ so a novel folder is safe to sync via Git/Syncthing/Nextcloud.
 | 3 | Literary editor, 3-pane workspace, themes, writing modes | ✅ done |
 | 4 | Corkboard, Outliner, Scrivenings, Story Bible + auto-linking | ✅ done |
 | 5 | Unnatural Text Detector — Tier 1 local heuristics (Web Worker) | ✅ done |
-| 6 | Rust AI engine: providers (yours!), keyring, smart context | ⬜ next |
-| 7 | Inline rephrase/diff, continue-writing, Tier 2 AI auditor | ⬜ |
+| 6 | Rust AI engine: providers (yours!), keyring, smart context | ✅ done |
+| 7 | Inline rephrase/diff, continue-writing, Tier 2 AI auditor | ⬜ next |
 | 8 | Snapshots + diff viewer, export pipeline, Linux packaging | ⬜ |
 
 ## License

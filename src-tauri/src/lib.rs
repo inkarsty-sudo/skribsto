@@ -6,6 +6,7 @@
 //! - [`db`] — XDG paths, SQLite connections, versioned migrations (FTS5).
 //! - [`commands::system`] — app metadata + storage self-test.
 
+pub mod ai;
 pub mod commands;
 pub mod db;
 pub mod error;
@@ -88,6 +89,23 @@ pub fn run() {
             commands::codex::list_codex_links,
             commands::codex::link_codex,
             commands::codex::unlink_codex,
+            commands::ai::list_ai_profiles,
+            commands::ai::save_ai_profile,
+            commands::ai::delete_ai_profile,
+            commands::ai::set_default_ai_profile,
+            commands::ai::set_ai_key,
+            commands::ai::has_ai_key,
+            commands::ai::clear_ai_key,
+            commands::ai::key_backend,
+            commands::ai::test_ai_profile,
+            commands::ai::detect_ollama,
+            commands::ai::cancel_chat_stream,
+            commands::ai::list_chat_messages,
+            commands::ai::clear_chat,
+            commands::ai::preview_context,
+            commands::ai::chat_stream,
+            commands::ai::get_style_dna,
+            commands::ai::set_style_dna,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Skribsto");

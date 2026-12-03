@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import * as Tabs from "@radix-ui/react-tabs";
 import { useProject } from "../../stores/projectStore";
 import { ProsePanel } from "./ProsePanel";
+import { ChatPanel } from "../ai/ChatPanel";
 import type { DocStatus } from "../../types";
 
 const STATUSES: { value: DocStatus; label: string }[] = [
@@ -60,6 +61,9 @@ export function InspectorPane() {
           </Tabs.Trigger>
           <Tabs.Trigger className={TABS} value="prose">
             Prose
+          </Tabs.Trigger>
+          <Tabs.Trigger className={TABS} value="chat">
+            Chat
           </Tabs.Trigger>
         </Tabs.List>
 
@@ -219,6 +223,10 @@ export function InspectorPane() {
 
         <Tabs.Content value="prose" className={PANEL + " min-h-0 flex-1 overflow-y-auto"}>
           <ProsePanel />
+        </Tabs.Content>
+
+        <Tabs.Content value="chat" className="min-h-0 flex-1">
+          <ChatPanel />
         </Tabs.Content>
       </Tabs.Root>
     </aside>

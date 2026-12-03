@@ -28,6 +28,12 @@ ulid = "1"
 rusqlite = { version = "0.32", features = ["bundled-full"] }
 # XDG Base Directory resolution (~/.config, ~/.local/share, ~/.cache)
 dirs = "5"
+# AI providers: HTTP + streaming. rustls keeps the build free of system TLS.
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "stream"] }
+futures-util = "0.3"
+# API keys live in the Linux keyring (Secret Service); a 0600 XDG file is the
+# headless fallback. Keys never touch project.json or the project DB.
+keyring = "2"
 
 [profile.release]
 panic = "abort"
