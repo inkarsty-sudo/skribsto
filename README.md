@@ -117,6 +117,14 @@ skribsto/
     └── gen-icons.mjs         # placeholder icon generator (zero deps)
 ```
 
+## Design direction
+
+The interface is deliberately **not** a dashboard. It reads like a well-set
+book: a title-page shelf instead of a project grid, hairline rules instead of
+boxed cards, serif display type for prose and titles, and copy with a human
+voice ("The shelf is empty." / "Nothing in the manuscript answers to that.").
+Themes swap live via CSS custom properties; nothing is hardcoded per theme.
+
 ## Data architecture (per novel)
 
 ```text
@@ -138,8 +146,8 @@ so a novel folder is safe to sync via Git/Syncthing/Nextcloud.
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Foundation, scaffolding, Linux setup, SQLite migrations | ✅ done |
-| 2 | Local-first storage, projects, Binder CRUD, FTS5 search | ⬜ next |
-| 3 | Literary editor, 3-pane workspace, themes, writing modes | ⬜ |
+| 2 | Local-first storage, projects, Binder CRUD, FTS5 search | ✅ done |
+| 3 | Literary editor, 3-pane workspace, themes, writing modes | ⬜ next |
 | 4 | Corkboard, Outliner, Scrivenings, Story Bible + auto-linking | ⬜ |
 | 5 | Unnatural Text Detector — Tier 1 local heuristics (Web Worker) | ⬜ |
 | 6 | Rust AI engine: providers (yours!), keyring, smart context | ⬜ |

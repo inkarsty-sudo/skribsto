@@ -9,6 +9,7 @@
 pub mod commands;
 pub mod db;
 pub mod error;
+pub mod fs;
 pub mod models;
 
 use std::path::PathBuf;
@@ -54,9 +55,26 @@ pub fn run() {
             app.manage(state);
             Ok(())
         })
+        .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             commands::system::app_info,
             commands::system::db_self_test,
+            commands::project::create_project,
+            commands::project::open_project,
+            commands::project::list_recents,
+            commands::project::forget_project,
+            commands::project::reindex_project,
+            commands::document::list_documents,
+            commands::document::get_document,
+            commands::document::create_document,
+            commands::document::update_document_meta,
+            commands::document::set_document_content,
+            commands::document::reorder_document,
+            commands::document::rebalance_folder,
+            commands::document::delete_document,
+            commands::document::restore_document,
+            commands::document::purge_document,
+            commands::search::search_project,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Skribsto");

@@ -43,8 +43,12 @@
     @apply rounded-panel border border-edge bg-layer shadow-panel;
   }
 
-  .chip {
-    @apply inline-flex items-center gap-1.5 rounded-full border border-edge bg-layer-2 px-2.5 py-0.5 text-xs text-muted;
+  .label-caps {
+    @apply text-[11px] font-medium uppercase tracking-[0.16em] text-faint;
+  }
+
+  .btn-text {
+    @apply inline-flex items-center gap-1 text-sm text-muted underline decoration-edge underline-offset-4 transition-colors hover:text-ink hover:decoration-accent disabled:opacity-50;
   }
 
   .btn {
@@ -58,6 +62,11 @@
   .btn-ghost {
     @apply inline-flex items-center justify-center gap-2 rounded-lg border border-edge bg-transparent px-3.5 py-2 text-sm font-medium text-ink transition-colors hover:bg-layer-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50;
   }
+}
+
+/* Search hits and diagnostics never use raw markup: parts are React nodes. */
+mark {
+  @apply rounded-sm bg-accent-soft px-0.5 text-inherit;
 }
 
 /* --------------------------------------------------------------------------

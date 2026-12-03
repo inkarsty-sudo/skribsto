@@ -1,0 +1,132 @@
+import { useEffect, useRef, useState } from "react";
+import { Search } from "lucide-react";
+import { highlightParts } from "../../lib/highlight";
+import { useProject } from "../../stores/projectStore";
+import { BinderTree } from "../binder/BinderTree";
+import { DocumentPane } from "./DocumentPane";
+
+function Highlighted({ text, query }: { text: string; query: string }) {
+  return (
+    <>
+      {highlightParts(text, query).map((part, index) =>
+        part.hit ? <mark key={index}>{part.text}</mark> : <span key={index}>{part.text}</span>,
+      )}
+    </>
+  );
+}
+
+/** Phase 2 workspace: shelf button, search, binder, page. */
+export function Workspace() {
+  const current = useProject((s) => s.current)!;
+  const close = useProject((s) => s.close);
+  const select = useProject((s) => s.select);
+  const query = useProject((s) => s.query);
+  const results = useProject((s) => s.results);
+  const search = useProject((s) => s.search);
+  const clearSearch = useProject((s) => s.clearSearch);
+  const reindex = useProject((s) => s.reindex);
+
+  const [openResults, setOpenResults] = useState(false);
+  const searchBoxRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onPointerDown = (event: MouseEvent) => {
+      if (!searchBoxRef.current?.contains(event.target as Node)) {
+        setOpenResults(false);
+      }
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    return () => document.removeEventListener("mousedown", onPointerDown);
+  }, []);
+
+  return (
+    <div className="flex h-screen flex-col">
+      <header className="flex h-12 shrink-0 items-center gap-3 border-b border-edge px-4">
+        <button type="button" className="btn-text !px-0" onClick={close}>
+          Shelf
+        </button>
+        <span aria-hidden className="h-4 w-px bg-edge" />
+        <h1 className="truncate font-serif text-base">{current.meta.title}</h1>
+        {current.meta.author && (
+          <span className="hidden truncate text-xs text-faint sm:inline">
+            {current.meta.author}
+          </span>
+        )}
+
+        <div className="ml-auto flex items-center gap-4">
+          <button
+            type="button"
+            className="btn-text !px-0 text-xs"
+            title="Rebuild the index from the Markdown on disk"
+            onClick={() => void reindex()}
+          >
+            Re-index
+          </button>
+
+          <div ref={searchBoxRef} className="relative">
+            <Search
+              aria-hidden
+              className="pointer-events-none absolute left-0 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-faint"
+            />
+            <input
+              value={query}
+              onChange={(e) => void search(e.target.value)}
+              onFocus={() => setOpenResults(true)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  clearSearch();
+                  setOpenResults(false);
+                  (e.target as HTMLInputElement).blur();
+                }
+              }}
+              placeholder="Search the manuscript…"
+              aria-label="Search the manuscript"
+              className="w-64 border-b border-edge bg-transparent py-1 pl-5 text-sm placeholder:text-faint focus:border-accent focus:outline-none md:w-80"
+            />
+
+            {openResults && results !== null && (
+              <div className="panel absolute right-0 top-full z-30 mt-2 max-h-96 w-full min-w-80 overflow-y-auto p-1">
+                {results.length === 0 ? (
+                  <p className="px-3 py-4 font-serif text-sm italic text-faint">
+                    Nothing in the manuscript answers to that.
+                  </p>
+                ) : (
+                  results.map((hit) => (
+                    <button
+                      key={hit.documentId}
+                      type="button"
+                      className="block w-full rounded px-2.5 py-2 text-left hover:bg-layer-2"
+                      onClick={() => {
+                        void select(hit.documentId);
+                        setOpenResults(false);
+                      }}
+                    >
+                      <span className="flex items-baseline gap-2">
+                        <span className="min-w-0 flex-1 truncate text-sm">
+                          <Highlighted text={hit.title} query={query} />
+                        </span>
+                        <span className="shrink-0 text-[10px] uppercase tracking-wider text-faint">
+                          {hit.docType}
+                        </span>
+                      </span>
+                      {hit.snippet.trim() && (
+                        <span className="mt-0.5 block truncate text-xs text-muted">
+                          <Highlighted text={hit.snippet} query={query} />
+                        </span>
+                      )}
+                    </button>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <div className="flex min-h-0 flex-1">
+        <BinderTree />
+        <DocumentPane />
+      </div>
+    </div>
+  );
+}

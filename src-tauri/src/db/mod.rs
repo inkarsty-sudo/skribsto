@@ -27,11 +27,18 @@ pub struct Migration {
 }
 
 /// Ordered migration list. Append new migrations; never edit shipped ones.
-pub const MIGRATIONS: &[Migration] = &[Migration {
-    version: 1,
-    name: "core_schema",
-    sql: include_str!("migrations/001_core_schema.sql"),
-}];
+pub const MIGRATIONS: &[Migration] = &[
+    Migration {
+        version: 1,
+        name: "core_schema",
+        sql: include_str!("migrations/001_core_schema.sql"),
+    },
+    Migration {
+        version: 2,
+        name: "recent_projects",
+        sql: include_str!("migrations/002_recent_projects.sql"),
+    },
+];
 
 /// Resolve XDG Base Directory paths per the freedesktop spec, with a
 /// `~/.config|share|cache /skribsto` fallback if the env vars are unset.

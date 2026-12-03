@@ -245,6 +245,62 @@ export interface AppErrorPayload {
 }
 
 // ---------------------------------------------------------------------------
+// Projects & shelf (Phase 2)
+// ---------------------------------------------------------------------------
+
+export interface RecentProject {
+  path: string;
+  title: string;
+  author: string;
+  lastOpenedAt: string;
+  /** False when the folder vanished (moved, unmounted, deleted). */
+  exists: boolean;
+  /** Live counts from the project's own index (null when unreachable). */
+  documents: number | null;
+  words: number | null;
+}
+
+export interface ProjectSummary {
+  root: string;
+  meta: ProjectMeta;
+  documents: number;
+  words: number;
+}
+
+export interface ReindexReport {
+  documents: number;
+  codex: number;
+  words: number;
+}
+
+export interface DocumentContent {
+  node: DocumentNode;
+  body: string;
+}
+
+export interface SaveOutcome {
+  wordCount: number;
+  /** Positive when words were added, negative when cut. */
+  wordDelta: number;
+}
+
+export interface SearchHit {
+  documentId: string;
+  title: string;
+  docType: DocType;
+  status: DocStatus;
+  /** FTS5 snippet of the matching content (plain text, no markup). */
+  snippet: string;
+}
+
+/** What the frontend holds after opening a novel. */
+export interface OpenedProject {
+  root: string;
+  meta: ProjectMeta;
+  nodes: DocumentNode[];
+}
+
+// ---------------------------------------------------------------------------
 // Frontend-only contracts (landing in Phases 3–7)
 // ---------------------------------------------------------------------------
 

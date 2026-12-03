@@ -362,3 +362,69 @@ pub struct DbStatus {
     pub migrations: Vec<MigrationInfo>,
     pub tables: Vec<TableInfo>,
 }
+
+// ---------------------------------------------------------------------------
+// Projects & shelf (Phase 2)
+// ---------------------------------------------------------------------------
+
+/// One row of the app database's `recent_projects` table.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecentProject {
+    pub path: String,
+    pub title: String,
+    pub author: String,
+    pub last_opened_at: String,
+    /// False when the folder vanished (moved, unmounted, deleted).
+    pub exists: bool,
+    /// Live counts from the project's own index (None when unreachable).
+    pub documents: Option<u32>,
+    pub words: Option<u32>,
+}
+
+/// What the frontend gets after create/open: metadata + coarse counts.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectSummary {
+    pub root: String,
+    pub meta: ProjectMeta,
+    pub documents: u32,
+    pub words: u32,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReindexReport {
+    pub documents: u32,
+    pub codex: u32,
+    pub words: u32,
+}
+
+/// A document row plus its prose body (read from the `.md` file).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentContent {
+    pub node: Document,
+    pub body: String,
+}
+
+/// Result of writing prose back to disk.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SaveOutcome {
+    pub word_count: u32,
+    /// Positive when words were added, negative when cut.
+    pub word_delta: i32,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchHit {
+    pub document_id: String,
+    pub title: String,
+    pub doc_type: DocType,
+    pub status: DocStatus,
+    /// FTS5 snippet of the matching content (plain text, no markup).
+    pub snippet: String,
+}
+

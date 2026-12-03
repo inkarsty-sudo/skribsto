@@ -1,27 +1,28 @@
 /**
  * Typed wrappers around Tauri's `invoke` — the single place the frontend
- * talks to Rust. Command names match the Rust `#[tauri::command]` functions
- * (snake_case on the wire).
+ * talks to Rust. Command names match the Rust `#[tauri::command]` functions.
+ *
+ * Argument keys are passed in the Rust (snake_case) spelling verbatim, so the
+ * wire format never depends on Tauri's casing conventions.
  */
 import { invoke } from "@tauri-apps/api/core";
-import type { AppErrorPayload, AppInfo, DbStatus } from "../types";
+import type {
+  AppErrorPayload,
+  AppInfo,
+  DbStatus,
+  DocumentContent,
+  DocumentNode,
+  DocType,
+  ProjectSummary,
+  RecentProject,
+  ReindexReport,
+  SaveOutcome,
+  SearchHit,
+} from "../types";
 
 /** True when running inside the Tauri webview (false in a plain browser). */
 export function isTauri(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
-}
-
-/** App metadata + resolved XDG directories + platform info. */
-export async function appInfo(): Promise<AppInfo> {
-  return invoke<AppInfo>("app_info");
-}
-
-/**
- * Create/open + migrate the global app database and report its schema.
- * Proves SQLite, FTS5 and the migration runner work on this machine.
- */
-export async function dbSelfTest(): Promise<DbStatus> {
-  return invoke<DbStatus>("db_self_test");
 }
 
 /** Normalize whatever the IPC layer rejects with into a readable string. */
@@ -32,4 +33,155 @@ export function formatTauriError(err: unknown): string {
     return payload.code ? `[${payload.code}] ${payload.message}` : String(payload.message);
   }
   return String(err);
+}
+
+// ---------------------------------------------------------------------------
+// System
+// ---------------------------------------------------------------------------
+
+export async function appInfo(): Promise<AppInfo> {
+  return invoke<AppInfo>("app_info");
+}
+
+export async function dbSelfTest(): Promise<DbStatus> {
+  return invoke<DbStatus>("db_self_test");
+}
+
+// ---------------------------------------------------------------------------
+// Projects & shelf
+// ---------------------------------------------------------------------------
+
+export async function createProject(
+  root: string,
+  title: string,
+  author: string,
+): Promise<ProjectSummary> {
+  return invoke<ProjectSummary>("create_project", { root, title, author });
+}
+
+export async function openProject(root: string): Promise<ProjectSummary> {
+  return invoke<ProjectSummary>("open_project", { root });
+}
+
+export async function listRecents(): Promise<RecentProject[]> {
+  return invoke<RecentProject[]>("list_recents");
+}
+
+export async function forgetProject(root: string): Promise<void> {
+  return invoke<void>("forget_project", { root });
+}
+
+export async function reindexProject(root: string): Promise<ReindexReport> {
+  return invoke<ReindexReport>("reindex_project", { root });
+}
+
+// ---------------------------------------------------------------------------
+// Documents
+// ---------------------------------------------------------------------------
+
+export async function listDocuments(root: string): Promise<DocumentNode[]> {
+  return invoke<DocumentNode[]>("list_documents", { root });
+}
+
+export async function getDocument(
+  root: string,
+  id: string,
+): Promise<DocumentContent> {
+  return invoke<DocumentContent>("get_document", { root, id });
+}
+
+export async function createDocument(
+  root: string,
+  parentId: string | null,
+  docType: DocType,
+  title: string,
+): Promise<DocumentNode> {
+  return invoke<DocumentNode>("create_document", {
+    root,
+    parent_id: parentId,
+    doc_type: docType,
+    title,
+  });
+}
+
+export async function updateDocumentMeta(
+  root: string,
+  id: string,
+  title?: string,
+  status?: string,
+  synopsis?: string,
+): Promise<DocumentNode> {
+  return invoke<DocumentNode>("update_document_meta", {
+    root,
+    id,
+    title,
+    status,
+    synopsis,
+  });
+}
+
+export async function updateDocumentContent(
+  root: string,
+  id: string,
+  content: string,
+): Promise<SaveOutcome> {
+  return invoke<SaveOutcome>("set_document_content", { root, id, content });
+}
+
+export async function reorderDocument(
+  root: string,
+  id: string,
+  parentId: string | null,
+  sortOrder: number,
+): Promise<DocumentNode[]> {
+  return invoke<DocumentNode[]>("reorder_document", {
+    root,
+    id,
+    parent_id: parentId,
+    sort_order: sortOrder,
+  });
+}
+
+export async function rebalanceFolder(
+  root: string,
+  parentId: string | null,
+): Promise<DocumentNode[]> {
+  return invoke<DocumentNode[]>("rebalance_folder", {
+    root,
+    parent_id: parentId,
+  });
+}
+
+export async function deleteDocument(root: string, id: string): Promise<void> {
+  return invoke<void>("delete_document", { root, id });
+}
+
+export async function restoreDocument(
+  root: string,
+  id: string,
+): Promise<DocumentNode[]> {
+  return invoke<DocumentNode[]>("restore_document", { root, id });
+}
+
+export async function purgeDocument(
+  root: string,
+  id: string,
+): Promise<DocumentNode[]> {
+  return invoke<DocumentNode[]>("purge_document", { root, id });
+}
+
+// ---------------------------------------------------------------------------
+// Search
+// ---------------------------------------------------------------------------
+
+export async function searchProject(
+  root: string,
+  query: string,
+  limit?: number,
+): Promise<SearchHit[]> {
+  return invoke<SearchHit[]>("search_project", {
+    root,
+    query,
+    limit: limit ?? null,
+  });
 }
