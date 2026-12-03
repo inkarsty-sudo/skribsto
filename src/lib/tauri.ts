@@ -301,3 +301,18 @@ export async function searchProject(
     limit: limit ?? null,
   });
 }
+
+// ---------------------------------------------------------------------------
+// Custom slop words (Tier 1 detector dictionary, per project)
+// ---------------------------------------------------------------------------
+
+export async function getCustomSlopWords(root: string): Promise<string[]> {
+  return invoke<string[]>("get_custom_slop_words", { root });
+}
+
+export async function setCustomSlopWords(
+  root: string,
+  words: string[],
+): Promise<void> {
+  return invoke<void>("set_custom_slop_words", { root, words });
+}

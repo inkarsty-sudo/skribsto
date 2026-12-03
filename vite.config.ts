@@ -8,6 +8,8 @@ import react from "@vitejs/plugin-react";
 // sandboxed browser previews; the Tauri webview always talks to localhost.
 export default defineConfig({
   plugins: [react()],
+  // The prose detector worker is an ES module (loaded with `type: "module"`).
+  worker: { format: "es" },
   // Tauri expects a fixed port; fail loudly instead of drifting.
   server: {
     port: 1420,

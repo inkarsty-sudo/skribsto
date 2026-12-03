@@ -6,5 +6,6 @@ pub mod document;
 pub mod project;
 pub mod search;
 pub mod settings;
+pub mod slop;
 pub mod stats;
 pub mod system;

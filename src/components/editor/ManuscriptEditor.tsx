@@ -11,7 +11,16 @@ import { useCodex } from "../../stores/codexStore";
 import { useUI } from "../../stores/uiStore";
 import { focusModePlugin } from "./focusPlugin";
 import { codexMentionsPlugin, refreshCodexIndex } from "./codexDecoration";
+import {
+  createProseExtension,
+  extractPlain,
+  type ProseDecorationHandle,
+} from "./proseDecoration";
+import { registerView, unregisterView } from "./viewRegistry";
+import { useDetectorStore } from "../../stores/detectorStore";
 import { CodexHoverCard } from "../codex/CodexHoverCard";
+
+const NO_FINDINGS: never[] = [];
 
 interface Props {
   documentId: string;
@@ -62,6 +71,13 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
   const typewriter = useUI((s) => s.typewriter);
   const entries = useCodex((s) => s.entries);
   const highlight = useCodex((s) => s.highlight);
+  const decorationsOn = useDetectorStore((s) => s.decorationsOn);
+  const detectorFindings = useDetectorStore((s) =>
+    s.docId === documentId ? s.findings : NO_FINDINGS,
+  );
+  // One detector extension per editor instance, so split/scrivenings views
+  // never share decoration state.
+  const [prose] = useState<ProseDecorationHandle>(() => createProseExtension());
 
   const timerRef = useRef<number | null>(null);
   const editorRef = useRef<Editor | null>(null);
@@ -91,6 +107,7 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
         Placeholder.configure({ placeholder: "Begin…" }),
         focusModePlugin,
         codexMentionsPlugin,
+        prose.extension,
       ],
       content: mdToHtml(body),
       editorProps: {
@@ -101,6 +118,11 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
         setLiveWords(
           countWords(live.state.doc.textBetween(0, live.state.doc.content.size, " ")),
         );
+        // Tier 1 detector: debounced (300 ms) inside the store; the text is
+        // pulled lazily so typing costs nothing but a timer reset.
+        useDetectorStore
+          .getState()
+          .schedule(documentId, () => extractPlain(live.state.doc).text);
         if (timerRef.current !== null) window.clearTimeout(timerRef.current);
         timerRef.current = window.setTimeout(() => flush(live, documentId), AUTOSAVE_MS);
       },
@@ -118,6 +140,28 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
   useEffect(() => {
     editorRef.current = editor;
   }, [editor]);
+
+  // Register this editor for detector jumps, run the first analysis of the
+  // page, and clean up when we leave (only our own findings).
+  useEffect(() => {
+    if (!editor) return;
+    const view = editor.view;
+    registerView(documentId, view);
+    useDetectorStore
+      .getState()
+      .schedule(documentId, () => extractPlain(view.state.doc).text);
+    return () => {
+      unregisterView(documentId, view);
+      useDetectorStore.getState().clearFor(documentId);
+    };
+  }, [editor, documentId]);
+
+  // Push detector findings into this editor's decorations.
+  useEffect(() => {
+    if (!editor) return;
+    prose.refresh(decorationsOn ? detectorFindings : NO_FINDINGS);
+    editor.view.dispatch(editor.state.tr);
+  }, [editor, prose, decorationsOn, detectorFindings]);
 
   // Keep the mention index in sync with the Story Bible, then nudge the
   // editor so decorations rebuild even without a document change.

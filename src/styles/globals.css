@@ -183,6 +183,51 @@ mark {
 }
 
 /* --------------------------------------------------------------------------
+   Prose detector: one underline language, colored per rule. Severity picks
+   the stroke — wavy for "reword this", dotted for "worth a look". The
+   --diag-* variables exist in every theme.
+   -------------------------------------------------------------------------- */
+.pm-prose {
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  cursor: help;
+}
+.pm-prose[data-prose-severity="high"],
+.pm-prose[data-prose-severity="medium"] {
+  text-decoration-style: wavy;
+}
+.pm-prose[data-prose-severity="low"] {
+  text-decoration-style: dotted;
+}
+.pm-prose:hover {
+  background: var(--layer-2);
+}
+
+.pm-prose-slop {
+  text-decoration-color: var(--diag-slop);
+}
+.pm-prose-custom {
+  text-decoration-color: var(--diag-ai);
+}
+.pm-prose-glue {
+  text-decoration-color: var(--diag-rhythm);
+}
+.pm-prose-filter {
+  text-decoration-color: var(--diag-filter);
+}
+.pm-prose-adverb {
+  text-decoration-color: var(--diag-adverb);
+}
+.pm-prose-passive {
+  text-decoration-color: var(--diag-passive);
+}
+.pm-prose-echo-word,
+.pm-prose-echo-starter {
+  text-decoration-color: var(--diag-echo);
+}
+
+/* --------------------------------------------------------------------------
    Focus mode: only the paragraph under the cursor stays lit.
    -------------------------------------------------------------------------- */
 .pm-focus .ProseMirror > * {

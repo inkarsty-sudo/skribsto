@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { SpellCheck } from "lucide-react";
 import { useProject } from "../../stores/projectStore";
+import { useDetectorStore } from "../../stores/detectorStore";
 import type { DocumentNode } from "../../types";
 import { ManuscriptEditor } from "./ManuscriptEditor";
 
@@ -12,6 +14,34 @@ function breadcrumb(nodes: DocumentNode[], node: DocumentNode): string {
     cursor = cursor.parentId ? byId.get(cursor.parentId) : undefined;
   }
   return chain.join("  ·  ");
+}
+
+/** Quiet on/off for the detector underlines; lives beside the breadcrumb. */
+function DetectorToggle() {
+  const decorationsOn = useDetectorStore((s) => s.decorationsOn);
+  const toggle = useDetectorStore((s) => s.toggleDecorations);
+  const findingsCount = useDetectorStore((s) =>
+    s.findings.reduce((total, finding) => total + finding.spans.length, 0),
+  );
+  return (
+    <button
+      type="button"
+      className={
+        "btn-text shrink-0 !px-1 !py-0 text-[11px] " +
+        (decorationsOn ? "text-accent" : "text-faint")
+      }
+      aria-pressed={decorationsOn}
+      title={
+        decorationsOn
+          ? `Prose detector — ${findingsCount} marks. Click to hide.`
+          : "Prose detector is hidden. Click to underline findings."
+      }
+      onClick={toggle}
+    >
+      <SpellCheck size={13} strokeWidth={1.75} className="mr-1 inline-block align-[-2px]" />
+      prose {decorationsOn ? "on" : "off"}
+    </button>
+  );
 }
 
 /**
@@ -66,9 +96,12 @@ export function ManuscriptPane({ zen = false }: { zen?: boolean }) {
           }
         >
           {!zen && (
-            <p className="truncate text-[11px] tracking-wide text-faint">
-              {breadcrumb(current.nodes, node)}
-            </p>
+            <div className="flex items-baseline justify-between gap-3">
+              <p className="truncate text-[11px] tracking-wide text-faint">
+                {breadcrumb(current.nodes, node)}
+              </p>
+              <DetectorToggle />
+            </div>
           )}
 
           <input

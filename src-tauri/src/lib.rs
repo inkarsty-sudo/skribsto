@@ -78,6 +78,8 @@ pub fn run() {
             commands::stats::stats_project,
             commands::settings::get_setting,
             commands::settings::set_setting,
+            commands::slop::get_custom_slop_words,
+            commands::slop::set_custom_slop_words,
             commands::codex::list_codex,
             commands::codex::get_codex,
             commands::codex::create_codex,

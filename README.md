@@ -149,8 +149,8 @@ so a novel folder is safe to sync via Git/Syncthing/Nextcloud.
 | 2 | Local-first storage, projects, Binder CRUD, FTS5 search | ✅ done |
 | 3 | Literary editor, 3-pane workspace, themes, writing modes | ✅ done |
 | 4 | Corkboard, Outliner, Scrivenings, Story Bible + auto-linking | ✅ done |
-| 5 | Unnatural Text Detector — Tier 1 local heuristics (Web Worker) | ⬜ next |
-| 6 | Rust AI engine: providers (yours!), keyring, smart context | ⬜ |
+| 5 | Unnatural Text Detector — Tier 1 local heuristics (Web Worker) | ✅ done |
+| 6 | Rust AI engine: providers (yours!), keyring, smart context | ⬜ next |
 | 7 | Inline rephrase/diff, continue-writing, Tier 2 AI auditor | ⬜ |
 | 8 | Snapshots + diff viewer, export pipeline, Linux packaging | ⬜ |
 
