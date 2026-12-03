@@ -68,27 +68,3 @@ jobs:
           releaseBody: "**Beta.** Linux bundles: .deb, .rpm, .AppImage. Install whichever your distro prefers — or run install.sh from the repo root."
           releaseDraft: false
           prerelease: false
-
-      # Log storage can be unreadable from some networks and annotations are
-      # capped, so a failed build mirrors its whole log into the ci-debug
-      # branch, where it can be fetched and read like any other file.
-      - name: Surface failure tail
-        if: failure()
-        shell: bash
-        run: |
-          # Nothing in this step may fail the step: its only job is to get
-          # the log out of the runner. set +e, then leave explicitly.
-          set +e
-          npm run tauri build > /tmp/fail.log 2>&1
-          tail -n 40 /tmp/fail.log | sed 's/^/::error title=build-tail::/' | head -n 8
-          git config user.name "ci-debug"
-          git config user.email "ci-debug@users.noreply.github.com"
-          git fetch -q origin ci-debug:ci-debug 2>/dev/null
-          git rev-parse --verify -q ci-debug >/dev/null 2>&1 || git checkout -q -b ci-debug
-          git checkout -q ci-debug 2>/dev/null
-          # `.log` is gitignored in this repo; use a name that survives.
-          cp /tmp/fail.log ci-debug-log.txt
-          git add -f ci-debug-log.txt
-          git commit -q -m "ci: failure log for ${GITHUB_SHA}"
-          git push -q origin ci-debug || echo "::warning::could not push the ci-debug log"
-          exit 0
