@@ -142,9 +142,10 @@ async fn stream_openai_compatible<F>(
     client: &Client,
     req: &ChatRequest<'_>,
     mut on_delta: F,
+) -> AppResult<(String, bool)>
 where
     F: FnMut(&str) -> AppResult<bool>,
-) -> AppResult<(String, bool)> {
+{
     let base = effective_base_url(req.kind, req.base_url);
     if base.is_empty() {
         return Err(AppError::validation(
@@ -219,9 +220,10 @@ async fn stream_ollama<F>(
     client: &Client,
     req: &ChatRequest<'_>,
     mut on_delta: F,
+) -> AppResult<(String, bool)>
 where
     F: FnMut(&str) -> AppResult<bool>,
-) -> AppResult<(String, bool)> {
+{
     let base = effective_base_url(req.kind, req.base_url);
     let url = format!("{base}/api/chat");
     let mut messages = Vec::new();
@@ -291,9 +293,10 @@ async fn stream_anthropic<F>(
     client: &Client,
     req: &ChatRequest<'_>,
     mut on_delta: F,
+) -> AppResult<(String, bool)>
 where
     F: FnMut(&str) -> AppResult<bool>,
-) -> AppResult<(String, bool)> {
+{
     let base = effective_base_url(req.kind, req.base_url);
     let key = req
         .api_key
@@ -378,9 +381,10 @@ async fn stream_gemini<F>(
     client: &Client,
     req: &ChatRequest<'_>,
     mut on_delta: F,
+) -> AppResult<(String, bool)>
 where
     F: FnMut(&str) -> AppResult<bool>,
-) -> AppResult<(String, bool)> {
+{
     let base = effective_base_url(req.kind, req.base_url);
     let key = req
         .api_key
