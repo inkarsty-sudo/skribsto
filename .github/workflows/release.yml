@@ -86,8 +86,9 @@ jobs:
           git fetch -q origin ci-debug:ci-debug 2>/dev/null
           git rev-parse --verify -q ci-debug >/dev/null 2>&1 || git checkout -q -b ci-debug
           git checkout -q ci-debug 2>/dev/null
-          cp /tmp/fail.log .ci-debug.log
-          git add .ci-debug.log
+          # `.log` is gitignored in this repo; use a name that survives.
+          cp /tmp/fail.log ci-debug-log.txt
+          git add -f ci-debug-log.txt
           git commit -q -m "ci: failure log for ${GITHUB_SHA}"
           git push -q origin ci-debug || echo "::warning::could not push the ci-debug log"
           exit 0
