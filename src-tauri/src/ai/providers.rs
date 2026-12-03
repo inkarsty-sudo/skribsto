@@ -200,7 +200,7 @@ async fn stream_openai_compatible<F>(
                 continue;
             }
             full.push_str(text);
-            if !(on_delta)(text)? {
+            if on_delta(text)? {
                 cancelled = true;
                 return Ok((full, true));
             }
@@ -267,7 +267,7 @@ async fn stream_ollama<F>(
                 .unwrap_or("");
             if !text.is_empty() {
                 full.push_str(text);
-                if !(on_delta)(text)? {
+                if on_delta(text)? {
                     return Ok((full, true));
                 }
             }
@@ -344,7 +344,7 @@ async fn stream_anthropic<F>(
                         .unwrap_or("");
                     if !text.is_empty() {
                         full.push_str(text);
-                        if !(on_delta)(text)? {
+                        if on_delta(text)? {
                             return Ok((full, true));
                         }
                     }
@@ -444,7 +444,7 @@ async fn stream_gemini<F>(
                     continue;
                 }
                 full.push_str(text);
-                if !(on_delta)(text)? {
+                if on_delta(text)? {
                     return Ok((full, true));
                 }
             }
