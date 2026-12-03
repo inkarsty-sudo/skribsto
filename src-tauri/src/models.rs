@@ -219,9 +219,9 @@ pub struct IgnoredDiagnostic {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct XdgPaths {
-    pub config_dir: String,
-    pub data_dir: String,
-    pub cache_dir: String,
+    pub config_dir: std::path::PathBuf,
+    pub data_dir: std::path::PathBuf,
+    pub cache_dir: std::path::PathBuf,
 }
 
 #[derive(Debug, Clone, Serialize)]

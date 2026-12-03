@@ -141,7 +141,7 @@ fn openai_messages(req: &ChatRequest<'_>) -> Vec<Value> {
 async fn stream_openai_compatible(
     client: &Client,
     req: &ChatRequest<'_>,
-    on_delta: &mut dyn FnMut(&str) -> AppResult<bool>,
+    on_delta: &mut (FnMut(&str) -> AppResult<bool> + Send),
 ) -> AppResult<(String, bool)> {
     let base = effective_base_url(req.kind, req.base_url);
     if base.is_empty() {
@@ -216,7 +216,7 @@ async fn stream_openai_compatible(
 async fn stream_ollama(
     client: &Client,
     req: &ChatRequest<'_>,
-    on_delta: &mut dyn FnMut(&str) -> AppResult<bool>,
+    on_delta: &mut (FnMut(&str) -> AppResult<bool> + Send),
 ) -> AppResult<(String, bool)> {
     let base = effective_base_url(req.kind, req.base_url);
     let url = format!("{base}/api/chat");
@@ -286,7 +286,7 @@ async fn stream_ollama(
 async fn stream_anthropic(
     client: &Client,
     req: &ChatRequest<'_>,
-    on_delta: &mut dyn FnMut(&str) -> AppResult<bool>,
+    on_delta: &mut (FnMut(&str) -> AppResult<bool> + Send),
 ) -> AppResult<(String, bool)> {
     let base = effective_base_url(req.kind, req.base_url);
     let key = req
@@ -371,7 +371,7 @@ async fn stream_anthropic(
 async fn stream_gemini(
     client: &Client,
     req: &ChatRequest<'_>,
-    on_delta: &mut dyn FnMut(&str) -> AppResult<bool>,
+    on_delta: &mut (FnMut(&str) -> AppResult<bool> + Send),
 ) -> AppResult<(String, bool)> {
     let base = effective_base_url(req.kind, req.base_url);
     let key = req
@@ -542,8 +542,9 @@ pub async fn test_profile(
                     (true, "reached the API".to_string())
                 }
                 Ok(response) => {
+                    let status = response.status();
                     let detail = error_detail(response).await;
-                    (false, format!("HTTP {}: {detail}", response.status()))
+                    (false, format!("HTTP {status}: {detail}"))
                 }
                 Err(err) => (false, format!("network: {err}")),
             }
@@ -571,8 +572,9 @@ pub async fn test_profile(
                     (true, "reached the API".to_string())
                 }
                 Ok(response) => {
+                    let status = response.status();
                     let detail = error_detail(response).await;
-                    (false, format!("HTTP {}: {detail}", response.status()))
+                    (false, format!("HTTP {status}: {detail}"))
                 }
                 Err(err) => (false, format!("network: {err}")),
             }
@@ -595,8 +597,9 @@ pub async fn test_profile(
                     (true, "reached the API".to_string())
                 }
                 Ok(response) => {
+                    let status = response.status();
                     let detail = error_detail(response).await;
-                    (false, format!("HTTP {}: {detail}", response.status()))
+                    (false, format!("HTTP {status}: {detail}"))
                 }
                 Err(err) => (false, format!("network: {err}")),
             }

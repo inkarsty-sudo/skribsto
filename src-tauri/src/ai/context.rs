@@ -229,7 +229,7 @@ pub fn build(input: ContextInput) -> AppResult<ContextPreview> {
         asm.used += history_tokens;
         asm.parts.push(ContextPart {
             kind: "history".to_string(),
-            label: "Conversation",
+            label: "Conversation".to_string(),
             chars: rendered.chars().count(),
             tokens: history_tokens,
         });

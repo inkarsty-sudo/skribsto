@@ -19,34 +19,52 @@ pub enum FmValue {
 }
 
 /// Ordered (alphabetical) so rendered files are deterministic diffs.
-pub type Frontmatter = BTreeMap<String, FmValue>;
+///
+/// A newtype rather than a bare `BTreeMap` alias: Rust forbids inherent
+/// `impl` blocks for types defined outside the crate, so the accessor
+/// methods below require a local type.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Frontmatter(BTreeMap<String, FmValue>);
 
 impl Frontmatter {
+    pub fn new() -> Self {
+        Self(BTreeMap::new())
+    }
+
+    /// Insert a raw value (used by the parser and tests).
+    pub fn insert(&mut self, key: String, value: FmValue) {
+        self.0.insert(key, value);
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
     pub fn scalar(&self, key: &str) -> Option<&str> {
-        match self.get(key) {
+        match self.0.get(key) {
             Some(FmValue::Scalar(s)) => Some(s.as_str()),
             _ => None,
         }
     }
 
     pub fn list(&self, key: &str) -> Vec<String> {
-        match self.get(key) {
+        match self.0.get(key) {
             Some(FmValue::List(items)) => items.clone(),
             _ => Vec::new(),
         }
     }
 
     pub fn set(&mut self, key: &str, value: impl Into<String>) {
-        self.insert(key.to_string(), FmValue::Scalar(value.into()));
+        self.0.insert(key.to_string(), FmValue::Scalar(value.into()));
     }
 
     pub fn set_list(&mut self, key: &str, items: Vec<String>) {
-        self.insert(key.to_string(), FmValue::List(items));
+        self.0.insert(key.to_string(), FmValue::List(items));
     }
 
     /// Indented `key:` mapping block (used by codex traits).
     pub fn map(&self, key: &str) -> Vec<(String, String)> {
-        match self.get(key) {
+        match self.0.get(key) {
             Some(FmValue::Map(pairs)) => pairs.clone(),
             _ => Vec::new(),
         }
@@ -249,7 +267,7 @@ fn render_value(value: &FmValue) -> String {
 /// verbatim after a single blank line following the closing `---`.
 pub fn render(fm: &Frontmatter, body: &str) -> String {
     let mut out = String::from("---\n");
-    for (key, value) in fm {
+    for (key, value) in &fm.0 {
         match value {
             FmValue::Map(entries) if entries.is_empty() => {}
             FmValue::Map(entries) => {

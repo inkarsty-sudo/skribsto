@@ -51,18 +51,18 @@ pub fn xdg_paths() -> AppResult<XdgPaths> {
     let home = dirs::home_dir()
         .ok_or_else(|| AppError::config("could not resolve the user's home directory"))?;
 
-    let from_env = |var: &std::ffi::OsStr, sub: &str| -> Option<PathBuf> {
+    let from_env = |var: &str| -> Option<PathBuf> {
         std::env::var_os(var).map(PathBuf::from)
     };
 
     Ok(XdgPaths {
-        config_dir: from_env(std::ffi::OsStr::new("XDG_CONFIG_HOME"), "config")
+        config_dir: from_env("XDG_CONFIG_HOME")
             .unwrap_or_else(|| home.join(".config"))
             .join("skribsto"),
-        data_dir: from_env(std::ffi::OsStr::new("XDG_DATA_HOME"), "data")
+        data_dir: from_env("XDG_DATA_HOME")
             .unwrap_or_else(|| home.join(".local/share"))
             .join("skribsto"),
-        cache_dir: from_env(std::ffi::OsStr::new("XDG_CACHE_HOME"), "cache")
+        cache_dir: from_env("XDG_CACHE_HOME")
             .unwrap_or_else(|| home.join(".cache"))
             .join("skribsto"),
     })
