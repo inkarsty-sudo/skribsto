@@ -106,6 +106,9 @@ pub fn run() {
             commands::ai::chat_stream,
             commands::ai::get_style_dna,
             commands::ai::set_style_dna,
+            commands::ai::ai_transform,
+            commands::ai::continue_writing,
+            commands::ai::audit_prose,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Skribsto");

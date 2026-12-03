@@ -1,26 +1,101 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Editor } from "@tiptap/core";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
+import { ScanText, Sparkles } from "lucide-react";
 import type { EditorView } from "@tiptap/pm/view";
+import type { Node as PMNode } from "@tiptap/pm/model";
 import { htmlToMd, mdToHtml } from "../../lib/markdownIO";
+import { aiTransform, cancelChatStream, continueWriting, formatTauriError } from "../../lib/tauri";
 import { useProject } from "../../stores/projectStore";
 import { useEditorStore } from "../../stores/editorStore";
 import { useCodex } from "../../stores/codexStore";
 import { useUI } from "../../stores/uiStore";
+import { useAiStore } from "../../stores/aiStore";
+import { useAuditStore, type AuditHit } from "../../stores/auditStore";
 import { focusModePlugin } from "./focusPlugin";
 import { codexMentionsPlugin, refreshCodexIndex } from "./codexDecoration";
 import {
   createProseExtension,
   extractPlain,
+  type AuditMark,
   type ProseDecorationHandle,
 } from "./proseDecoration";
+import {
+  createGhostExtension,
+  getGhost,
+  hasGhost,
+  setGhost,
+} from "./ghostPlugin";
+import { AiBubbleMenu } from "./AiBubbleMenu";
+import { TransformCard, type TransformUi } from "./TransformCard";
 import { registerView, unregisterView } from "./viewRegistry";
 import { useDetectorStore } from "../../stores/detectorStore";
 import { CodexHoverCard } from "../codex/CodexHoverCard";
+import type { AiChunk, TransformAction } from "../../types";
 
 const NO_FINDINGS: never[] = [];
+const NO_HITS: AuditHit[] = [];
+
+/** Rewrites are bounded so the diff table and the API stay sane. */
+const MAX_TRANSFORM_CHARS = 4000;
+
+function newRequestId(): string {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `req-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+/**
+ * The position just after the text block that contains `pos` (walking up
+ * from the caret, so list items and blockquotes resolve too). Null when
+ * the position sits outside any text block.
+ */
+function blockStop(doc: PMNode, pos: number): number | null {
+  const $pos = doc.resolve(pos);
+  for (let depth = $pos.depth; depth > 0; depth -= 1) {
+    const node = $pos.node(depth);
+    if (node.type.isTextblock) {
+      return $pos.before(depth) + node.nodeSize;
+    }
+  }
+  return null;
+}
+
+/**
+ * Take the tail of `text` without ever splitting a UTF-16 surrogate pair —
+ * a lone surrogate crossing the IPC boundary would fail Rust's UTF-8 check.
+ */
+function safeTail(text: string, max: number): string {
+  const tail = text.slice(-max);
+  const lead = tail.charCodeAt(0);
+  if (lead >= 0xd800 && lead <= 0xdbff) return tail.slice(1);
+  return tail;
+}
+
+function auditTitle(hit: AuditHit): string {
+  const { finding } = hit;
+  const head = `${finding.category} — ${finding.explanation}`;
+  return finding.suggestions.length > 0
+    ? `${head}\nTry: ${finding.suggestions.join(" · ")}`
+    : head;
+}
+
+/** Ghost-text run bookkeeping (module type, component-held ref). */
+interface GhostRun {
+  pos: number;
+  requestId: string;
+  buf: string;
+  raf: number;
+  started: boolean;
+}
+
+interface TransformRun {
+  requestId: string;
+  buf: string;
+  raf: number;
+}
 
 interface Props {
   documentId: string;
@@ -78,6 +153,7 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
   // One detector extension per editor instance, so split/scrivenings views
   // never share decoration state.
   const [prose] = useState<ProseDecorationHandle>(() => createProseExtension());
+  const [ghostExt] = useState(() => createGhostExtension());
 
   const timerRef = useRef<number | null>(null);
   const editorRef = useRef<Editor | null>(null);
@@ -85,6 +161,326 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
   const lastCenterRef = useRef(0);
   const [hover, setHover] = useState<HoverState | null>(null);
   typewriterRef.current = typewriter;
+
+  // --- AI tools: bubble-menu transforms, ghost continuation, audit --------
+  const [transform, setTransform] = useState<TransformUi | null>(null);
+  const transformRunRef = useRef<TransformRun | null>(null);
+  const ghostRunRef = useRef<GhostRun | null>(null);
+  const [ghostActive, setGhostActive] = useState(false);
+  const [ghostStreaming, setGhostStreaming] = useState(false);
+  const auditHits = useAuditStore((s) => (s.docId === documentId ? s.hits : NO_HITS));
+  const auditRunning = useAuditStore((s) => s.running);
+
+  const auditMarks = useMemo<AuditMark[]>(
+    () =>
+      auditHits.flatMap((hit) =>
+        hit.spans.map((span) => ({
+          start: span.start,
+          end: span.end,
+          text: span.text,
+          severity:
+            hit.finding.severity === "high" || hit.finding.severity === "medium"
+              ? hit.finding.severity
+              : ("low" as const),
+          category: hit.finding.category,
+          title: auditTitle(hit),
+        })),
+      ),
+    [auditHits],
+  );
+
+  /** Bubble-menu action: stream a rewrite of the selection into the card. */
+  const runTransform = useCallback((action: TransformAction) => {
+    const live = editorRef.current;
+    if (!live || transformRunRef.current || ghostRunRef.current) return;
+    const root = useProject.getState().current?.root;
+    if (!root) return;
+    const { from, to, empty } = live.state.selection;
+    if (empty || from === to) return;
+    const original = live.state.doc.textBetween(from, to);
+    if (!original.trim()) return;
+    if (original.length > MAX_TRANSFORM_CHARS) {
+      useUI
+        .getState()
+        .toast("error", "Select less than 4,000 characters to rewrite.");
+      return;
+    }
+    // One paragraph at a time: the diff, the replace, and the staleness
+    // check all assume the selection never crosses a block boundary.
+    const stopFrom = blockStop(live.state.doc, from);
+    const stopTo = blockStop(live.state.doc, to);
+    if (stopFrom === null || stopFrom !== stopTo) {
+      useUI
+        .getState()
+        .toast("error", "Keep the selection inside a single paragraph.");
+      return;
+    }
+
+    const requestId = newRequestId();
+    const run: TransformRun = { requestId, buf: "", raf: 0 };
+    transformRunRef.current = run;
+    setTransform({
+      action,
+      phase: "streaming",
+      original,
+      from,
+      to,
+      streamed: "",
+      result: null,
+      error: null,
+      requestId,
+    });
+
+    const flush = () => {
+      run.raf = 0;
+      setTransform((prev) =>
+        prev && prev.requestId === requestId
+          ? { ...prev, streamed: run.buf }
+          : prev,
+      );
+    };
+    const onChunk = (chunk: AiChunk) => {
+      if (chunk.kind !== "delta") return;
+      run.buf += chunk.text;
+      if (!run.raf) run.raf = window.requestAnimationFrame(flush);
+    };
+    void aiTransform({
+      root,
+      profileId: useAiStore.getState().activeProfileId,
+      action,
+      selection: original,
+      requestId,
+      onChunk,
+    })
+      .then((result) => {
+        if (run.raf) {
+          window.cancelAnimationFrame(run.raf);
+          run.raf = 0;
+        }
+        transformRunRef.current = null;
+        setTransform((prev) =>
+          prev && prev.requestId === requestId
+            ? { ...prev, phase: "review", streamed: run.buf, result }
+            : prev,
+        );
+      })
+      .catch((err) => {
+        if (run.raf) {
+          window.cancelAnimationFrame(run.raf);
+          run.raf = 0;
+        }
+        transformRunRef.current = null;
+        const message = formatTauriError(err);
+        // A cancelled rewrite is the author changing their mind.
+        if (/cancel/i.test(message)) {
+          setTransform(null);
+          return;
+        }
+        setTransform((prev) =>
+          prev && prev.requestId === requestId
+            ? { ...prev, phase: "error", error: message }
+            : prev,
+        );
+      });
+  }, []);
+
+  const acceptTransform = useCallback(() => {
+    const live = editorRef.current;
+    const t = transform;
+    if (!live || !t || t.phase !== "review" || t.result === null) return;
+    // The range was captured when the rewrite began. If the prose moved
+    // underneath it, refuse rather than overwrite fresh work.
+    if (live.state.doc.textBetween(t.from, t.to) !== t.original) {
+      useUI
+        .getState()
+        .toast("error", "The passage changed while the rewrite was in flight — nothing was replaced.");
+      setTransform(null);
+      return;
+    }
+    const paragraphs = t.result
+      .split(/\n{2,}/)
+      .map((p) => p.trim().replace(/\s*\n\s*/g, " "))
+      .filter(Boolean);
+    const content =
+      paragraphs.length > 1
+        ? paragraphs.map((p) => ({
+            type: "paragraph",
+            content: [{ type: "text", text: p }],
+          }))
+        : t.result;
+    live.chain().focus().insertContentAt({ from: t.from, to: t.to }, content).run();
+    setTransform(null);
+  }, [transform]);
+
+  const rejectTransform = useCallback(() => setTransform(null), []);
+
+  const cancelTransform = useCallback(() => {
+    const run = transformRunRef.current;
+    if (run) void cancelChatStream(run.requestId);
+    transformRunRef.current = null;
+    setTransform(null);
+  }, []);
+
+  /** Ghost continuation: the model writes on under the caret; Tab accepts. */
+  const startContinue = useCallback(() => {
+    const live = editorRef.current;
+    if (!live || ghostRunRef.current || transformRunRef.current) return;
+    const root = useProject.getState().current?.root;
+    if (!root) return;
+    const { $from, empty } = live.state.selection;
+    if (!empty) {
+      useUI
+        .getState()
+        .toast("error", "Deselect first — the continuation picks up from the caret.");
+      return;
+    }
+    if ($from.parent.type.spec.code || $from.depth > 1) {
+      useUI
+        .getState()
+        .toast("error", "Move the caret into plain prose to continue.");
+      return;
+    }
+    const preceding = live.state.doc.textBetween(0, $from.pos, "", "\n\n");
+    if (!preceding.trim()) {
+      useUI
+        .getState()
+        .toast("error", "Write a few lines first — there is nothing to continue from.");
+      return;
+    }
+
+    const pos = blockStop(live.state.doc, $from.pos);
+    if (pos === null) {
+      useUI
+        .getState()
+        .toast("error", "Move the caret into plain prose to continue.");
+      return;
+    }
+    const requestId = newRequestId();
+    const run: GhostRun = { pos, requestId, buf: "", raf: 0, started: false };
+    ghostRunRef.current = run;
+    setGhostStreaming(true);
+    setGhostActive(true);
+
+    const flush = () => {
+      run.raf = 0;
+      const view = editorRef.current?.view;
+      if (!view) return;
+      if (run.started && !hasGhost(view.state)) {
+        // The author edited while the model was writing: drop the suggestion
+        // and stop spending tokens on it.
+        if (ghostRunRef.current === run) ghostRunRef.current = null;
+        setGhostActive(false);
+        setGhostStreaming(false);
+        void cancelChatStream(requestId);
+        return;
+      }
+      run.started = true;
+      setGhost(view, run.buf, pos);
+    };
+    const onChunk = (chunk: AiChunk) => {
+      if (chunk.kind !== "delta") return;
+      run.buf += chunk.text;
+      if (!run.raf) run.raf = window.requestAnimationFrame(flush);
+    };
+    void continueWriting({
+      root,
+      profileId: useAiStore.getState().activeProfileId,
+      preceding: safeTail(preceding, 2400),
+      requestId,
+      onChunk,
+    })
+      .then((text) => {
+        if (run.raf) {
+          window.cancelAnimationFrame(run.raf);
+          run.raf = 0;
+        }
+        if (ghostRunRef.current !== run) return; // Superseded or cancelled.
+        ghostRunRef.current = null;
+        setGhostStreaming(false);
+        const view = editorRef.current?.view;
+        if (!view || !text.trim()) {
+          setGhostActive(false);
+          if (view) setGhost(view, "", null);
+          return;
+        }
+        // The author edited between the last flush and this resolve: the
+        // anchor is stale, so the suggestion is dropped instead.
+        if (run.started && !hasGhost(view.state)) {
+          setGhostActive(false);
+          return;
+        }
+        setGhost(view, text, run.pos);
+      })
+      .catch((err) => {
+        if (run.raf) {
+          window.cancelAnimationFrame(run.raf);
+          run.raf = 0;
+        }
+        if (ghostRunRef.current !== run) return;
+        ghostRunRef.current = null;
+        setGhostStreaming(false);
+        setGhostActive(false);
+        const view = editorRef.current?.view;
+        if (view) setGhost(view, "", null);
+        const message = formatTauriError(err);
+        if (!/cancel/i.test(message)) useUI.getState().toast("error", message);
+      });
+  }, []);
+
+  const acceptGhost = useCallback(() => {
+    const live = editorRef.current;
+    if (!live) return;
+    const ghost = getGhost(live.view.state);
+    if (!ghost || !ghost.text || ghost.pos === null) return;
+    if (ghostRunRef.current) {
+      void cancelChatStream(ghostRunRef.current.requestId);
+      ghostRunRef.current = null;
+      setGhostStreaming(false);
+    }
+    const paragraphs = ghost.text
+      .split(/\n{2,}/)
+      .map((p) => p.trim().replace(/\s*\n\s*/g, " "))
+      .filter(Boolean);
+    if (paragraphs.length === 0) {
+      setGhost(live.view, "", null);
+      setGhostActive(false);
+      return;
+    }
+    const content = paragraphs.map((p) => ({
+      type: "paragraph",
+      content: [{ type: "text", text: p }],
+    }));
+    // The doc change from the insert clears the ghost plugin state itself.
+    const added = paragraphs.reduce((acc, p) => acc + p.length + 2, 0);
+    live.chain().focus().insertContentAt(ghost.pos, content).run();
+    live
+      .commands.setTextSelection(
+        Math.min(ghost.pos + added, live.state.doc.content.size),
+      );
+    setGhostActive(false);
+  }, []);
+
+  const dismissGhost = useCallback(() => {
+    const live = editorRef.current;
+    if (!live) return;
+    if (ghostRunRef.current) {
+      void cancelChatStream(ghostRunRef.current.requestId);
+      ghostRunRef.current = null;
+    }
+    setGhost(live.view, "", null);
+    setGhostActive(false);
+    setGhostStreaming(false);
+  }, []);
+
+  /** Tier 2 audit over the whole open page. */
+  const runAudit = useCallback(() => {
+    const live = editorRef.current;
+    if (!live) return;
+    const root = useProject.getState().current?.root;
+    if (!root) return;
+    const { text } = extractPlain(live.view.state.doc);
+    void useAuditStore.getState().run(root, documentId, text);
+  }, [documentId]);
 
   const flush = useCallback(
     (editor: Editor, id: string) => {
@@ -108,6 +504,7 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
         focusModePlugin,
         codexMentionsPlugin,
         prose.extension,
+        ghostExt,
       ],
       content: mdToHtml(body),
       editorProps: {
@@ -142,7 +539,7 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
   }, [editor]);
 
   // Register this editor for detector jumps, run the first analysis of the
-  // page, and clean up when we leave (only our own findings).
+  // page, and clean up when we leave (only our own findings and audit).
   useEffect(() => {
     if (!editor) return;
     const view = editor.view;
@@ -153,15 +550,29 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
     return () => {
       unregisterView(documentId, view);
       useDetectorStore.getState().clearFor(documentId);
+      useAuditStore.getState().clearFor(documentId);
     };
   }, [editor, documentId]);
 
-  // Push detector findings into this editor's decorations.
+  // Cancel any in-flight AI stream when the page is left mid-request.
+  useEffect(() => {
+    return () => {
+      const t = transformRunRef.current;
+      const g = ghostRunRef.current;
+      if (t) void cancelChatStream(t.requestId);
+      if (g) void cancelChatStream(g.requestId);
+    };
+  }, []);
+
+  // Push detector findings and audit marks into this editor's decorations.
   useEffect(() => {
     if (!editor) return;
-    prose.refresh(decorationsOn ? detectorFindings : NO_FINDINGS);
+    prose.refresh(
+      decorationsOn ? detectorFindings : NO_FINDINGS,
+      decorationsOn ? auditMarks : [],
+    );
     editor.view.dispatch(editor.state.tr);
-  }, [editor, prose, decorationsOn, detectorFindings]);
+  }, [editor, prose, decorationsOn, detectorFindings, auditMarks]);
 
   // Keep the mention index in sync with the Story Bible, then nudge the
   // editor so decorations rebuild even without a document change.
@@ -186,18 +597,51 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
     };
   }, [documentId, flush]);
 
-  // Ctrl/Cmd+S saves immediately.
+  // Ctrl/Cmd+S saves immediately. Cmd/Ctrl+K asks for a continuation; while
+  // a ghost is on the page, Tab accepts it and Escape dismisses it.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+      const key = event.key.toLowerCase();
+      if ((event.ctrlKey || event.metaKey) && key === "s") {
         event.preventDefault();
         const live = editorRef.current;
         if (live) flush(live, documentId);
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && key === "k") {
+        event.preventDefault();
+        startContinue();
+        return;
+      }
+      if (event.key === "Escape" && (ghostActive || ghostStreaming)) {
+        event.preventDefault();
+        dismissGhost();
+        return;
+      }
+      if (
+        event.key === "Tab" &&
+        !event.shiftKey &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey &&
+        ghostActive &&
+        !ghostStreaming
+      ) {
+        event.preventDefault();
+        acceptGhost();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [documentId, flush]);
+  }, [
+    documentId,
+    flush,
+    startContinue,
+    dismissGhost,
+    acceptGhost,
+    ghostActive,
+    ghostStreaming,
+  ]);
 
   if (!editor) {
     return <p className="text-sm text-faint">Setting the page…</p>;
@@ -215,7 +659,7 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
 
   return (
     <div
-      className={focus ? "pm-focus" : undefined}
+      className={"relative " + (focus ? "pm-focus" : "")}
       onMouseOver={(event) => {
         const target = (event.target as HTMLElement).closest?.(
           "[data-codex-id]",
@@ -240,7 +684,60 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
         }
       }}
     >
+      {!focus && (
+        <div className="mb-2 flex items-center justify-end gap-0.5">
+          <button
+            type="button"
+            className="btn-text !px-1.5 text-[11px] text-faint hover:text-accent disabled:opacity-50"
+            onClick={() => startContinue()}
+            disabled={ghostStreaming || transform !== null}
+            title="Continue the scene from the caret (Cmd/Ctrl+K). Tab accepts the ghost text, Escape dismisses it."
+          >
+            <Sparkles
+              size={12}
+              strokeWidth={1.75}
+              className="mr-1 inline-block align-[-1px]"
+            />
+            {ghostStreaming ? "writing…" : "continue"}
+          </button>
+          <button
+            type="button"
+            className="btn-text !px-1.5 text-[11px] text-faint hover:text-accent disabled:opacity-50"
+            onClick={runAudit}
+            disabled={auditRunning}
+            title="Ask the AI auditor to read the page for craft problems (Tier 2 — the page leaves the machine)"
+          >
+            <ScanText
+              size={12}
+              strokeWidth={1.75}
+              className="mr-1 inline-block align-[-1px]"
+            />
+            {auditRunning
+              ? "auditing…"
+              : auditHits.length > 0
+                ? `audit · ${auditHits.length}`
+                : "audit"}
+          </button>
+        </div>
+      )}
+
       <EditorContent editor={editor} />
+
+      <AiBubbleMenu
+        editor={editor}
+        busy={transform !== null || ghostStreaming}
+        onAction={(action) => runTransform(action)}
+      />
+
+      {transform && (
+        <TransformCard
+          transform={transform}
+          onAccept={acceptTransform}
+          onReject={rejectTransform}
+          onCancel={cancelTransform}
+        />
+      )}
+
       {hover && hoveredEntry && (
         <CodexHoverCard
           entry={hoveredEntry}

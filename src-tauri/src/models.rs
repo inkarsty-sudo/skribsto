@@ -533,3 +533,20 @@ pub struct ChatTurn {
     pub elapsed_ms: u64,
     pub aborted: bool,
 }
+
+/// One span flagged by the Tier 2 (LLM) auditor. `score` is the model's
+/// confidence that this is worth fixing, 0–100.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AuditFinding {
+    /// Exact substring of the audited text (the anchor for decoration).
+    pub quote: String,
+    /// Free-form category from the model (e.g. "telling", "mixed metaphor").
+    pub category: String,
+    /// "low" | "medium" | "high"
+    pub severity: String,
+    pub score: u32,
+    pub explanation: String,
+    /// 2–3 concrete rewrites the author can apply.
+    pub suggestions: Vec<String>,
+}

@@ -51,7 +51,7 @@ export function extractPlain(doc: PMNode): PlainExtract {
 }
 
 /** Map a plain-text range onto PM positions, clipped to one text block. */
-function mapRange(
+export function mapPlainRange(
   blocks: PlainBlock[],
   start: number,
   end: number,
@@ -77,8 +77,24 @@ function mapRange(
   return { from: block.pmFrom + fromOffset, to: block.pmFrom + toOffset };
 }
 
-function decorate(doc: PMNode, findings: Finding[]): DecorationSet {
-  if (findings.length === 0) return DecorationSet.empty;
+/** A Tier 2 audit finding resolved to a plain-text span, ready to underline. */
+export interface AuditMark {
+  start: number;
+  end: number;
+  /** The verbatim quote (also the staleness check). */
+  text: string;
+  severity: "low" | "medium" | "high";
+  category: string;
+  /** Tooltip: category, explanation, and the suggested rewrites. */
+  title: string;
+}
+
+function decorate(
+  doc: PMNode,
+  findings: Finding[],
+  marks: AuditMark[],
+): DecorationSet {
+  if (findings.length === 0 && marks.length === 0) return DecorationSet.empty;
   const { blocks } = extractPlain(doc);
   const decorations: Decoration[] = [];
 
@@ -87,7 +103,7 @@ function decorate(doc: PMNode, findings: Finding[]): DecorationSet {
       if (decorations.length >= MAX_DECORATIONS) {
         return DecorationSet.create(doc, decorations);
       }
-      const mapped = mapRange(blocks, span.start, span.end);
+      const mapped = mapPlainRange(blocks, span.start, span.end);
       if (!mapped) continue;
       // The document may have moved since the analysis ran; only underline
       // when the text at the mapped position still matches what we saw.
@@ -102,6 +118,25 @@ function decorate(doc: PMNode, findings: Finding[]): DecorationSet {
       );
     }
   }
+
+  for (const mark of marks) {
+    if (decorations.length >= MAX_DECORATIONS) {
+      return DecorationSet.create(doc, decorations);
+    }
+    const mapped = mapPlainRange(blocks, mark.start, mark.end);
+    if (!mapped) continue;
+    // Quotes are resolved against the audited text; if the prose moved, the
+    // text at the mapped position will not match and the mark stays hidden.
+    if (doc.textBetween(mapped.from, mapped.to) !== mark.text) continue;
+    decorations.push(
+      Decoration.inline(mapped.from, mapped.to, {
+        class: `pm-audit pm-audit-${mark.severity}`,
+        "data-audit-severity": mark.severity,
+        "data-audit-category": mark.category,
+        title: mark.title,
+      }),
+    );
+  }
   return DecorationSet.create(doc, decorations);
 }
 
@@ -112,8 +147,8 @@ interface ProseState {
 
 export interface ProseDecorationHandle {
   extension: Extension;
-  /** Feed new findings; pass [] to silence this editor. */
-  refresh: (findings: Finding[]) => void;
+  /** Feed new findings; pass [] to silence either layer in this editor. */
+  refresh: (findings: Finding[], marks?: AuditMark[]) => void;
 }
 
 /**
@@ -121,8 +156,9 @@ export interface ProseDecorationHandle {
  * of module scope so several editors can coexist (split / scrivenings).
  */
 export function createProseExtension(): ProseDecorationHandle {
-  const index: { current: Finding[]; version: number } = {
+  const index: { current: Finding[]; marks: AuditMark[]; version: number } = {
     current: [],
+    marks: [],
     version: 0,
   };
   const key = new PluginKey<ProseState>("skribstoProseDetector");
@@ -131,13 +167,13 @@ export function createProseExtension(): ProseDecorationHandle {
     key,
     state: {
       init: (_, state: EditorState) => ({
-        set: decorate(state.doc, index.current),
+        set: decorate(state.doc, index.current, index.marks),
         version: index.version,
       }),
       apply: (tr, value) => {
         if (tr.docChanged || value.version !== index.version) {
           return {
-            set: decorate(tr.doc, index.current),
+            set: decorate(tr.doc, index.current, index.marks),
             version: index.version,
           };
         }
@@ -161,11 +197,38 @@ export function createProseExtension(): ProseDecorationHandle {
 
   return {
     extension,
-    refresh(findings: Finding[]) {
+    refresh(findings: Finding[], marks: AuditMark[] = []) {
       index.current = findings;
+      index.marks = marks;
       index.version += 1;
     },
   };
+}
+
+/**
+ * Replace a plain-text range in whichever editor hosts `docId` — used by the
+ * audit list to apply a suggested rewrite. `expected` is the exact text the
+ * span resolved to at audit time; if the prose moved, nothing changes.
+ * Returns false when the document isn't open or the span went stale.
+ */
+export function replacePlainSpan(
+  docId: string | null,
+  start: number,
+  end: number,
+  expected: string,
+  newText: string,
+): boolean {
+  if (!docId) return false;
+  const view = getView(docId);
+  if (!view) return false;
+  const { blocks, text } = extractPlain(view.state.doc);
+  if (text.slice(start, end) !== expected) return false; // Stale audit.
+  const mapped = mapPlainRange(blocks, start, end);
+  if (!mapped) return false;
+  const tr = view.state.tr.insertText(newText, mapped.from, mapped.to);
+  view.dispatch(tr.scrollIntoView());
+  view.focus();
+  return true;
 }
 
 /**
@@ -181,7 +244,7 @@ export function jumpToSpan(
   const view = getView(docId);
   if (!view) return false;
   const { blocks } = extractPlain(view.state.doc);
-  const mapped = mapRange(blocks, start, end);
+  const mapped = mapPlainRange(blocks, start, end);
   if (!mapped) return false;
   const tr = view.state.tr
     .setSelection(TextSelection.create(view.state.doc, mapped.from, mapped.to))

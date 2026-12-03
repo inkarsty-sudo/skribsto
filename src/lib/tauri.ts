@@ -12,6 +12,7 @@ import type {
   AiProfile,
   AppErrorPayload,
   AppInfo,
+  AuditFinding,
   ChatTurn,
   CodexEntry,
   CodexLink,
@@ -29,6 +30,7 @@ import type {
   ReindexReport,
   SaveOutcome,
   SearchHit,
+  TransformAction,
 } from "../types";
 
 /** True when running inside the Tauri webview (false in a plain browser). */
@@ -435,4 +437,61 @@ export async function getStyleDna(root: string): Promise<string> {
 
 export async function setStyleDna(root: string, dna: string): Promise<void> {
   return invoke<void>("set_style_dna", { root, dna });
+}
+
+// ---------------------------------------------------------------------------
+// Editor AI tools (Phase 7)
+// ---------------------------------------------------------------------------
+
+export async function aiTransform(args: {
+  root: string;
+  profileId: string | null;
+  action: TransformAction;
+  selection: string;
+  requestId: string;
+  onChunk: (chunk: AiChunk) => void;
+}): Promise<string> {
+  const channel = new Channel<AiChunk>(args.onChunk);
+  return invoke<string>("ai_transform", {
+    root: args.root,
+    profile_id: args.profileId,
+    action: args.action,
+    selection: args.selection,
+    request_id: args.requestId,
+    channel,
+  });
+}
+
+export async function continueWriting(args: {
+  root: string;
+  profileId: string | null;
+  preceding: string;
+  requestId: string;
+  onChunk: (chunk: AiChunk) => void;
+}): Promise<string> {
+  const channel = new Channel<AiChunk>(args.onChunk);
+  return invoke<string>("continue_writing", {
+    root: args.root,
+    profile_id: args.profileId,
+    preceding: args.preceding,
+    request_id: args.requestId,
+    channel,
+  });
+}
+
+export async function auditProse(args: {
+  root: string;
+  profileId: string | null;
+  text: string;
+  requestId: string;
+  onChunk: (chunk: AiChunk) => void;
+}): Promise<AuditFinding[]> {
+  const channel = new Channel<AiChunk>(args.onChunk);
+  return invoke<AuditFinding[]>("audit_prose", {
+    root: args.root,
+    profile_id: args.profileId,
+    text: args.text,
+    request_id: args.requestId,
+    channel,
+  });
 }

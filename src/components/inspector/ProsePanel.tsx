@@ -4,8 +4,14 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import type { Finding, ProseRule, Severity } from "../../lib/prose/analyze";
-import { jumpToSpan } from "../editor/proseDecoration";
+import { jumpToSpan, replacePlainSpan } from "../editor/proseDecoration";
 import { useDetectorStore } from "../../stores/detectorStore";
+import {
+  useAuditStore,
+  type AuditHit,
+  type AuditSpan,
+} from "../../stores/auditStore";
+import { useUI } from "../../stores/uiStore";
 
 const RULES: { rule: ProseRule; label: string }[] = [
   { rule: "slop", label: "AI-isms" },
@@ -38,6 +44,11 @@ export function ProsePanel() {
   const loadCustomWords = useDetectorStore((s) => s.loadCustomWords);
   const saveCustomWords = useDetectorStore((s) => s.saveCustomWords);
   const rerun = useDetectorStore((s) => s.rerun);
+
+  const auditHits = useAuditStore((s) => s.hits);
+  const auditRunning = useAuditStore((s) => s.running);
+  const auditError = useAuditStore((s) => s.error);
+  const auditDocId = useAuditStore((s) => s.docId);
 
   useEffect(() => {
     void loadCustomWords();
@@ -175,6 +186,38 @@ export function ProsePanel() {
       )}
 
       <section className="border-t border-edge pt-4">
+        <p className="label-caps flex items-baseline justify-between">
+          The auditor
+          <span className="font-mono text-[10px] normal-case text-faint">
+            tier 2 · over the network
+          </span>
+        </p>
+        {auditRunning ? (
+          <p className="mt-1.5 font-serif text-sm italic leading-6 text-faint">
+            The auditor is reading the page…
+          </p>
+        ) : auditError ? (
+          <p className="mt-1.5 text-xs text-danger">{auditError}</p>
+        ) : auditHits.length === 0 ? (
+          <p className="mt-1.5 font-serif text-sm italic leading-6 text-faint">
+            No audit yet. Run one from the manuscript toolbar — the page is
+            sent to your AI provider, never anywhere else.
+          </p>
+        ) : (
+          <ul className="mt-1.5 space-y-2.5">
+            {auditHits.map((hit, index) => (
+              <AuditHitRow
+                key={`${index}-${hit.finding.quote.slice(0, 24)}`}
+                hit={hit}
+                docId={auditDocId}
+                onJump={jump}
+              />
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="border-t border-edge pt-4">
         <p className="label-caps">Your tired words</p>
         <textarea
           rows={3}
@@ -274,6 +317,94 @@ function RhythmStrip({
         one bar per sentence · gold runs long · click to jump
       </p>
     </section>
+  );
+}
+
+/** One Tier 2 finding: the quote, why it hurt, and drop-in rewrites. */
+function AuditHitRow({
+  hit,
+  docId,
+  onJump,
+}: {
+  hit: AuditHit;
+  docId: string | null;
+  onJump: (start: number, end: number) => void;
+}) {
+  const { finding } = hit;
+  const span = hit.spans[0];
+
+  const apply = (candidate: AuditSpan, suggestion: string) => {
+    const ok = replacePlainSpan(
+      docId,
+      candidate.start,
+      candidate.end,
+      candidate.text,
+      suggestion,
+    );
+    if (!ok) {
+      useUI
+        .getState()
+        .toast("error", "The page changed since the audit — run it again.");
+      return;
+    }
+    useUI.getState().toast("success", "Rewrite applied.");
+    // The applied span (and anything past it) is now stale; drop just that.
+    useAuditStore.setState((state) => ({
+      hits: state.hits
+        .map((entry) =>
+          entry.finding === finding
+            ? {
+                ...entry,
+                spans: entry.spans.filter((other) => other !== candidate),
+              }
+            : entry,
+        )
+        .filter((entry) => entry.spans.length > 0),
+    }));
+  };
+
+  return (
+    <li className="rounded-panel border border-edge bg-layer px-2.5 py-2">
+      <div className="flex items-start gap-1.5">
+        <span
+          className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full"
+          style={{
+            backgroundColor:
+              SEVERITY_COLOR[finding.severity as Severity] ??
+              SEVERITY_COLOR.low,
+          }}
+        />
+        <button
+          type="button"
+          className="min-w-0 flex-1 text-left"
+          title="Jump to this passage"
+          onClick={() => span && onJump(span.start, span.end)}
+        >
+          <span className="font-serif text-xs italic leading-5 text-muted">
+            “{finding.quote.length > 90 ? `${finding.quote.slice(0, 90)}…` : finding.quote}”
+          </span>
+          <span className="ml-1.5 font-mono text-[10px] uppercase tracking-wide text-faint">
+            {finding.category}
+          </span>
+        </button>
+      </div>
+      <p className="mt-1 text-[11px] leading-5 text-muted">{finding.explanation}</p>
+      {finding.suggestions.length > 0 ? (
+        <div className="mt-1.5 space-y-1">
+          {finding.suggestions.map((suggestion, index) => (
+            <button
+              key={index}
+              type="button"
+              className="block w-full rounded border border-edge px-2 py-1 text-left font-serif text-[11px] italic leading-5 text-muted transition-colors hover:border-accent hover:text-ink"
+              title="Replace the passage with this rewrite"
+              onClick={() => span && apply(span, suggestion)}
+            >
+              {suggestion}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </li>
   );
 }
 

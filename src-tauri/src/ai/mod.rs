@@ -7,6 +7,7 @@
 //!   new OpenAI-compatible endpoint is a base-URL change, not new code.
 //! - Context assembly is deterministic and inspectable ("Inspect prompt").
 
+pub mod audit;
 pub mod context;
 pub mod credentials;
 pub mod providers;

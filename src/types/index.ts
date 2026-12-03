@@ -352,3 +352,25 @@ export interface ChatTurn {
   elapsedMs: number;
   aborted: boolean;
 }
+
+/** One span flagged by the Tier 2 (LLM) auditor. */
+export interface AuditFinding {
+  /** Exact substring of the audited text (decoration anchor). */
+  quote: string;
+  category: string;
+  severity: "low" | "medium" | "high";
+  /** Model confidence, 0–100. */
+  score: number;
+  explanation: string;
+  /** Drop-in rewrites, at most 3. */
+  suggestions: string[];
+}
+
+export type TransformAction =
+  | "rephrase"
+  | "shorten"
+  | "expand"
+  | "grammar"
+  | "formal"
+  | "plain"
+  | "summarize";

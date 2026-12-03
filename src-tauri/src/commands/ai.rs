@@ -18,8 +18,8 @@ use crate::ai::{context, credentials, providers};
 use crate::commands::project::{app_conn, expand_tilde, open_project_conn};
 use crate::error::{AppError, AppResult};
 use crate::models::{
-    AiChunk, AiMessage, AiProfile, ChatTurn, ContextPreview, OllamaStatus, ProfileKind,
-    ProfileTest,
+    AiChunk, AiMessage, AiProfile, AuditFinding, ChatTurn, ContextPreview, OllamaStatus,
+    ProfileKind, ProfileTest,
 };
 use crate::AppState;
 
@@ -487,4 +487,244 @@ pub fn set_style_dna(root: String, dna: String) -> AppResult<()> {
     meta.updated_at =
         chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
     crate::commands::project::write_meta(&root_path, &meta)
+}
+// ---------------------------------------------------------------------------
+// Editor AI tools (Phase 7): transforms, continue-writing, Tier 2 audit
+// ---------------------------------------------------------------------------
+
+fn transform_instruction(action: &str) -> AppResult<&'static str> {
+    Ok(match action {
+        "rephrase" => "Rewrite the passage so it reads differently while keeping its meaning, voice, and point of view. Add no events, remove none.",
+        "shorten" => "Tighten the passage: cut redundancy and dead weight, keep every necessary beat. Return no more than 80% of the original length.",
+        "expand" => "Expand the passage with concrete sensory detail and interiority consistent with what is already there. Contradict nothing.",
+        "grammar" => "Correct grammar, spelling, and punctuation only. Do not restyle or reword beyond what correctness requires.",
+        "formal" => "Rewrite in a more formal register, keeping meaning and voice intact.",
+        "plain" => "Rewrite in plainer, colder prose: fewer modifiers, stronger verbs. Keep the meaning intact.",
+        "summarize" => "Summarize the passage in two to four sentences of plain prose. No bullets, no headings.",
+        other => return Err(AppError::validation(format!("unknown action \"{other}\""))),
+    })
+}
+
+fn style_dna_or_empty(root: &str) -> AppResult<Option<String>> {
+    let meta = crate::commands::project::read_meta(&expand_tilde(root))?;
+    Ok(meta.style_dna.filter(|s| !s.trim().is_empty()))
+}
+
+/// Bubble-menu transform: streams the rewritten selection over the channel
+/// and returns the final text. Nothing is persisted — the editor decides.
+#[tauri::command]
+pub async fn ai_transform(
+    state: State<'_, AppState>,
+    root: String,
+    profile_id: Option<String>,
+    action: String,
+    selection: String,
+    request_id: String,
+    channel: Channel<AiChunk>,
+) -> AppResult<String> {
+    let instruction = transform_instruction(&action)?;
+    let profile = resolve_profile(&state, profile_id.as_deref())?;
+    let api_key = credentials::load_key(&profile.id)?;
+    let dna = style_dna_or_empty(&root)?;
+
+    let mut system = String::from(
+        "You are a line editor working inside a novelist's manuscript.",
+    );
+    if let Some(dna) = dna.as_deref() {
+        system.push_str(&format!(
+            "\nThe book's Style DNA — keep this voice:\n{dna}"
+        ));
+    }
+    system.push_str(&format!(
+        "\n\n{instruction}\nReturn only the rewritten text — no quotation marks around it, no commentary, no markdown."
+    ));
+
+    let flag = Arc::new(AtomicBool::new(false));
+    cancels()
+        .lock()
+        .map_err(|_| AppError::ai("cancellation registry unavailable"))?
+        .insert(request_id.clone(), Arc::clone(&flag));
+
+    let client = providers::chat_client()?;
+    let request = providers::ChatRequest {
+        kind: profile.kind,
+        base_url: profile.base_url.as_str(),
+        model: profile.model.as_str(),
+        api_key: api_key.as_deref(),
+        temperature: profile.temperature,
+        max_tokens: profile.max_tokens,
+        system: system.as_str(),
+        history: &[],
+        question: selection.as_str(),
+    };
+
+    let mut collected = String::new();
+    let result = providers::stream_chat(&client, &request, |delta| {
+        collected.push_str(delta);
+        channel
+            .send(AiChunk::Delta {
+                text: delta.to_string(),
+            })
+            .map_err(|err| AppError::ai(format!("channel: {err}")))?;
+        Ok(!flag.load(Ordering::SeqCst))
+    })
+    .await;
+
+    if let Ok(mut registry) = cancels().lock() {
+        registry.remove(&request_id);
+    }
+
+    let (text, _cancelled) = result?;
+    Ok(text)
+}
+
+/// Continue-writing: streams a ghost continuation of `preceding` (the tail
+/// of the current scene). Not persisted — acceptance is an editor action.
+#[tauri::command]
+pub async fn continue_writing(
+    state: State<'_, AppState>,
+    root: String,
+    profile_id: Option<String>,
+    preceding: String,
+    request_id: String,
+    channel: Channel<AiChunk>,
+) -> AppResult<String> {
+    let profile = resolve_profile(&state, profile_id.as_deref())?;
+    let api_key = credentials::load_key(&profile.id)?;
+    let meta = crate::commands::project::read_meta(&expand_tilde(&root))?;
+    let dna = meta.style_dna.filter(|s| !s.trim().is_empty());
+
+    // The model needs the recent prose, not the whole book: last ~2400 chars.
+    let tail: String = preceding
+        .chars()
+        .rev()
+        .take(2400)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect();
+    if tail.trim().is_empty() {
+        return Err(AppError::validation(
+            "write a few lines first — there is nothing to continue from",
+        ));
+    }
+
+    let mut system = String::from(
+        "You are continuing a novelist's manuscript. Continue the prose from \
+         exactly where it stops: same voice, tense, and point of view; same \
+         story world. Write only the continuation — prose only, no titles, \
+         no summaries of what comes next, no commentary. Begin immediately \
+         with the next sentence.",
+    );
+    if let Some(dna) = dna.as_deref() {
+        system.push_str(&format!("\n\nThe book's Style DNA:\n{dna}"));
+    }
+    system.push_str(&format!(
+        "\n\nThe novel: \"{}\" by {}.",
+        meta.title, meta.author
+    ));
+
+    let flag = Arc::new(AtomicBool::new(false));
+    cancels()
+        .lock()
+        .map_err(|_| AppError::ai("cancellation registry unavailable"))?
+        .insert(request_id.clone(), Arc::clone(&flag));
+
+    let client = providers::chat_client()?;
+    let request = providers::ChatRequest {
+        kind: profile.kind,
+        base_url: profile.base_url.as_str(),
+        model: profile.model.as_str(),
+        api_key: api_key.as_deref(),
+        temperature: profile.temperature,
+        max_tokens: profile.max_tokens.min(1200),
+        system: system.as_str(),
+        history: &[],
+        question: tail.as_str(),
+    };
+
+    let mut collected = String::new();
+    let result = providers::stream_chat(&client, &request, |delta| {
+        collected.push_str(delta);
+        channel
+            .send(AiChunk::Delta {
+                text: delta.to_string(),
+            })
+            .map_err(|err| AppError::ai(format!("channel: {err}")))?;
+        Ok(!flag.load(Ordering::SeqCst))
+    })
+    .await;
+
+    if let Ok(mut registry) = cancels().lock() {
+        registry.remove(&request_id);
+    }
+
+    let (text, _cancelled) = result?;
+    Ok(text)
+}
+
+/// Tier 2 audit: the model reads the passage and returns validated JSON
+/// spans. Raw deltas stream over the channel (progress); the resolved value
+/// is the parsed finding list. Garbage output becomes a kind error, never
+/// a crash.
+#[tauri::command]
+pub async fn audit_prose(
+    state: State<'_, AppState>,
+    root: String,
+    profile_id: Option<String>,
+    text: String,
+    request_id: String,
+    channel: Channel<AiChunk>,
+) -> AppResult<Vec<AuditFinding>> {
+    let profile = resolve_profile(&state, profile_id.as_deref())?;
+    let api_key = credentials::load_key(&profile.id)?;
+    let dna = style_dna_or_empty(&root)?;
+    let system = crate::ai::audit::audit_system_prompt(dna.as_deref());
+
+    // One audit reads at most ~24k characters (~6k tokens).
+    let capped: String = text.chars().take(24_000).collect();
+    if capped.trim().is_empty() {
+        return Err(AppError::validation("the page is empty"));
+    }
+
+    let flag = Arc::new(AtomicBool::new(false));
+    cancels()
+        .lock()
+        .map_err(|_| AppError::ai("cancellation registry unavailable"))?
+        .insert(request_id.clone(), Arc::clone(&flag));
+
+    let client = providers::chat_client()?;
+    let request = providers::ChatRequest {
+        kind: profile.kind,
+        base_url: profile.base_url.as_str(),
+        model: profile.model.as_str(),
+        api_key: api_key.as_deref(),
+        temperature: 0.3,
+        max_tokens: 2048,
+        system: system.as_str(),
+        history: &[],
+        question: capped.as_str(),
+    };
+
+    let mut collected = String::new();
+    let result = providers::stream_chat(&client, &request, |delta| {
+        collected.push_str(delta);
+        channel
+            .send(AiChunk::Delta {
+                text: delta.to_string(),
+            })
+            .map_err(|err| AppError::ai(format!("channel: {err}")))?;
+        Ok(!flag.load(Ordering::SeqCst))
+    })
+    .await;
+
+    if let Ok(mut registry) = cancels().lock() {
+        registry.remove(&request_id);
+    }
+
+    let (raw, cancelled) = result?;
+    if cancelled {
+        return Err(AppError::validation("audit cancelled"));
+    }
+    crate::ai::audit::parse_findings(&raw)
 }
