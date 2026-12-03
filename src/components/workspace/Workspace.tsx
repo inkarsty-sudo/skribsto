@@ -1,21 +1,62 @@
 import { useEffect, useRef, useState } from "react";
-import { Search } from "lucide-react";
+import { PanelRight, Search } from "lucide-react";
 import { highlightParts } from "../../lib/highlight";
+import { useEditorStore } from "../../stores/editorStore";
 import { useProject } from "../../stores/projectStore";
+import { useUI } from "../../stores/uiStore";
 import { BinderTree } from "../binder/BinderTree";
-import { DocumentPane } from "./DocumentPane";
+import { CommandPalette } from "../layout/CommandPalette";
+import { StatusBar } from "../layout/StatusBar";
+import { ManuscriptPane } from "../editor/ManuscriptPane";
+import { InspectorPane } from "../inspector/InspectorPane";
 
 function Highlighted({ text, query }: { text: string; query: string }) {
   return (
     <>
       {highlightParts(text, query).map((part, index) =>
-        part.hit ? <mark key={index}>{part.text}</mark> : <span key={index}>{part.text}</span>,
+        part.hit ? (
+          <mark key={index}>{part.text}</mark>
+        ) : (
+          <span key={index}>{part.text}</span>
+        ),
       )}
     </>
   );
 }
 
-/** Phase 2 workspace: shelf button, search, binder, page. */
+function ResizeHandle({ side }: { side: "left" | "right" }) {
+  const panes = useUI((s) => s.panes);
+  const setPaneWidth = useUI((s) => s.setPaneWidth);
+  const startRef = useRef<{ x: number; width: number } | null>(null);
+
+  return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={`Resize ${side} pane`}
+      className="w-1 shrink-0 cursor-col-resize transition-colors hover:bg-edge"
+      onPointerDown={(event) => {
+        event.currentTarget.setPointerCapture(event.pointerId);
+        startRef.current = { x: event.clientX, width: panes[side] };
+      }}
+      onPointerMove={(event) => {
+        if (!startRef.current) return;
+        const delta = event.clientX - startRef.current.x;
+        setPaneWidth(
+          side,
+          side === "left"
+            ? startRef.current.width + delta
+            : startRef.current.width - delta,
+        );
+      }}
+      onPointerUp={() => {
+        startRef.current = null;
+      }}
+    />
+  );
+}
+
+/** The three-pane studio: binder, page, inspector. Zen collapses it all. */
 export function Workspace() {
   const current = useProject((s) => s.current)!;
   const close = useProject((s) => s.close);
@@ -26,7 +67,16 @@ export function Workspace() {
   const clearSearch = useProject((s) => s.clearSearch);
   const reindex = useProject((s) => s.reindex);
 
+  const zen = useUI((s) => s.zen);
+  const panes = useUI((s) => s.panes);
+  const rightOpen = useUI((s) => s.rightOpen);
+  const toggleRight = useUI((s) => s.toggleRight);
+
+  const liveWords = useEditorStore((s) => s.liveWords);
+
   const [openResults, setOpenResults] = useState(false);
+  const [zenCountVisible, setZenCountVisible] = useState(false);
+  const zenCountTimer = useRef<number | null>(null);
   const searchBoxRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -38,6 +88,33 @@ export function Workspace() {
     document.addEventListener("mousedown", onPointerDown);
     return () => document.removeEventListener("mousedown", onPointerDown);
   }, []);
+
+  if (zen) {
+    return (
+      <div
+        className="relative h-screen bg-[var(--editor-bg)]"
+        onMouseMove={() => {
+          setZenCountVisible(true);
+          if (zenCountTimer.current !== null) {
+            window.clearTimeout(zenCountTimer.current);
+          }
+          zenCountTimer.current = window.setTimeout(
+            () => setZenCountVisible(false),
+            2200,
+          );
+        }}
+      >
+        <ManuscriptPane zen />
+        <div
+          className={`pointer-events-none fixed bottom-6 right-8 font-mono text-xs text-faint transition-opacity duration-500 ${
+            zenCountVisible ? "opacity-100" : "opacity-0"
+          }`}
+        >
+          {liveWords.toLocaleString("en-US")} words
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-screen flex-col">
@@ -61,6 +138,15 @@ export function Workspace() {
             onClick={() => void reindex()}
           >
             Re-index
+          </button>
+          <button
+            type="button"
+            aria-label={rightOpen ? "Hide inspector" : "Show inspector"}
+            aria-pressed={rightOpen}
+            className={`transition-colors ${rightOpen ? "text-accent" : "text-faint hover:text-muted"}`}
+            onClick={toggleRight}
+          >
+            <PanelRight className="h-4 w-4" aria-hidden />
           </button>
 
           <div ref={searchBoxRef} className="relative">
@@ -124,9 +210,23 @@ export function Workspace() {
       </header>
 
       <div className="flex min-h-0 flex-1">
-        <BinderTree />
-        <DocumentPane />
+        <div className="min-h-0 shrink-0" style={{ width: panes.left }}>
+          <BinderTree />
+        </div>
+        <ResizeHandle side="left" />
+        <ManuscriptPane />
+        {rightOpen && (
+          <>
+            <ResizeHandle side="right" />
+            <div className="min-h-0 shrink-0" style={{ width: panes.right }}>
+              <InspectorPane />
+            </div>
+          </>
+        )}
       </div>
+
+      <StatusBar />
+      <CommandPalette />
     </div>
   );
 }

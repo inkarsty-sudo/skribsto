@@ -163,6 +163,10 @@ pub fn reindex_internal(root: &Path) -> AppResult<ReindexReport> {
             .scalar("order")
             .and_then(|value| value.parse().ok())
             .unwrap_or(0.0);
+        let target_words: Option<i64> = fm
+            .scalar("target")
+            .and_then(|value| value.parse().ok())
+            .filter(|value: &i64| *value >= 0);
         let title = fm.scalar("title").unwrap_or("Untitled").to_string();
         let synopsis = fm.scalar("synopsis").unwrap_or("").to_string();
         let rel_path = format!(
@@ -173,8 +177,8 @@ pub fn reindex_internal(root: &Path) -> AppResult<ReindexReport> {
         conn.execute(
             "INSERT INTO documents
                (id, parent_id, doc_type, title, sort_order, status,
-                pov_character_id, synopsis, word_count, file_path, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10,
+                pov_character_id, synopsis, word_count, target_words, file_path, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11,
                      strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
              ON CONFLICT(id) DO UPDATE SET
                parent_id        = excluded.parent_id,
@@ -185,10 +189,11 @@ pub fn reindex_internal(root: &Path) -> AppResult<ReindexReport> {
                pov_character_id = excluded.pov_character_id,
                synopsis         = excluded.synopsis,
                word_count       = excluded.word_count,
+               target_words     = excluded.target_words,
                file_path        = excluded.file_path",
             params![
                 stem, parent, doc_type, title, order, status, pov, synopsis,
-                word_count as i64, rel_path
+                word_count as i64, target_words, rel_path
             ],
         )?;
         seen.push(stem.to_string());

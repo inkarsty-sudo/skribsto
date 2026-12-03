@@ -258,7 +258,7 @@ export function BinderTree() {
   };
 
   return (
-    <aside className="flex w-72 shrink-0 flex-col border-r border-edge">
+    <aside className="flex h-full w-full flex-col border-r border-edge">
       <div className="flex items-center justify-between px-3 pb-2 pt-3">
         <span className="label-caps">Binder</span>
         <DropdownMenu.Root>

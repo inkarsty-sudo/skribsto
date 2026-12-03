@@ -77,12 +77,106 @@ mark {
 .ProseMirror {
   outline: none;
   caret-color: var(--accent);
+  min-height: 40vh;
 }
 
-.ProseMirror p {
-  margin: 0 0 0.9em;
+/* --------------------------------------------------------------------------
+   Manuscript typography: set like a book page.
+   -------------------------------------------------------------------------- */
+.ProseMirror.manuscript {
+  font-family: Literata, "Source Serif 4", "Charis SIL", Georgia, Cambria,
+    serif;
+  font-size: 1.125rem;
+  line-height: 1.75;
+  color: var(--editor-ink);
 }
 
-.ProseMirror p:last-child {
+.ProseMirror.manuscript p {
+  margin: 0 0 0.95em;
+}
+
+.ProseMirror.manuscript p:last-child {
   margin-bottom: 0;
+}
+
+.ProseMirror.manuscript h1,
+.ProseMirror.manuscript h2,
+.ProseMirror.manuscript h3 {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin: 1.5em 0 0.6em;
+}
+.ProseMirror.manuscript h1 { font-size: 1.6em; }
+.ProseMirror.manuscript h2 { font-size: 1.35em; }
+.ProseMirror.manuscript h3 { font-size: 1.15em; }
+
+.ProseMirror.manuscript blockquote {
+  border-left: 2px solid var(--edge);
+  margin: 1.2em 0;
+  padding-left: 1.1em;
+  color: var(--ink-muted);
+  font-style: italic;
+}
+
+.ProseMirror.manuscript ul,
+.ProseMirror.manuscript ol {
+  margin: 0 0 0.95em;
+  padding-left: 1.5em;
+}
+.ProseMirror.manuscript ul { list-style: disc; }
+.ProseMirror.manuscript ol { list-style: decimal; }
+.ProseMirror.manuscript li { margin-bottom: 0.25em; }
+
+/* Scene separator: the old-fashioned * * * , drawn not typed. */
+.ProseMirror.manuscript hr {
+  border: 0;
+  margin: 2.2em 0;
+}
+.ProseMirror.manuscript hr::after {
+  content: "* * *";
+  display: block;
+  text-align: center;
+  color: var(--ink-faint);
+  font-family: Literata, Georgia, serif;
+  letter-spacing: 0.4em;
+}
+
+.ProseMirror.manuscript a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.ProseMirror.manuscript code {
+  font-family: "JetBrains Mono", "Cascadia Code", ui-monospace, monospace;
+  font-size: 0.88em;
+  background: var(--layer-2);
+  border-radius: 3px;
+  padding: 0 0.3em;
+}
+
+/* Empty-page placeholder. */
+.ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: var(--ink-faint);
+  font-style: italic;
+}
+
+/* --------------------------------------------------------------------------
+   Focus mode: only the paragraph under the cursor stays lit.
+   -------------------------------------------------------------------------- */
+.pm-focus .ProseMirror > * {
+  transition: opacity 0.3s ease;
+}
+.pm-focus .ProseMirror > .pm-focus-dim {
+  opacity: 0.35;
+}
+.pm-focus .ProseMirror > .pm-focus-dim:hover {
+  opacity: 0.75;
+}
+.pm-focus .ProseMirror > .pm-focus-active {
+  opacity: 1;
 }

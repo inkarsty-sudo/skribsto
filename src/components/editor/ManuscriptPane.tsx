@@ -1,0 +1,106 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useProject } from "../../stores/projectStore";
+import type { DocumentNode } from "../../types";
+import { ManuscriptEditor } from "./ManuscriptEditor";
+
+function breadcrumb(nodes: DocumentNode[], node: DocumentNode): string {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const chain: string[] = [];
+  let cursor: DocumentNode | undefined = node;
+  while (cursor) {
+    chain.unshift(cursor.title);
+    cursor = cursor.parentId ? byId.get(cursor.parentId) : undefined;
+  }
+  return chain.join("  ·  ");
+}
+
+/**
+ * The center column of the workspace: a title, the prose, and the colophon.
+ * Metadata lives in the inspector; prose lives here.
+ */
+export function ManuscriptPane({ zen = false }: { zen?: boolean }) {
+  const current = useProject((s) => s.current)!;
+  const selectedId = useProject((s) => s.selectedId);
+  const body = useProject((s) => s.body);
+  const patchMeta = useProject((s) => s.patchMeta);
+  const createDoc = useProject((s) => s.createDoc);
+
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const node = useMemo(
+    () => current.nodes.find((n) => n.id === selectedId) ?? null,
+    [current.nodes, selectedId],
+  );
+
+  const [titleDraft, setTitleDraft] = useState("");
+  useEffect(() => {
+    setTitleDraft(node?.title ?? "");
+  }, [node?.id, node?.title]);
+
+  if (!node) {
+    return (
+      <section className="flex min-w-0 flex-1 items-center justify-center">
+        <div className="max-w-sm text-center">
+          <p className="font-serif text-lg italic text-muted">
+            Choose a page from the binder — or begin a scene.
+          </p>
+          <button
+            type="button"
+            className="btn-text mt-4"
+            onClick={() => void createDoc(null, "scene", "New scene")}
+          >
+            Begin a scene
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className="flex min-w-0 flex-1 flex-col bg-[var(--editor-bg)]">
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
+        <div
+          className={
+            zen
+              ? "mx-auto max-w-2xl px-8 pb-32 pt-24"
+              : "mx-auto max-w-2xl px-8 pb-24 pt-10"
+          }
+        >
+          {!zen && (
+            <p className="truncate text-[11px] tracking-wide text-faint">
+              {breadcrumb(current.nodes, node)}
+            </p>
+          )}
+
+          <input
+            className="mt-2 w-full border-b border-transparent bg-transparent font-serif text-2xl tracking-tight text-ink focus:border-edge focus:outline-none"
+            value={titleDraft}
+            onChange={(e) => setTitleDraft(e.target.value)}
+            onBlur={() => {
+              if (titleDraft.trim() && titleDraft !== node.title) {
+                void patchMeta(node.id, { title: titleDraft.trim() });
+              }
+            }}
+            aria-label="Document title"
+          />
+
+          <div className="mt-6">
+            {body === null ? (
+              <p className="text-sm text-faint">Reading the page…</p>
+            ) : (
+              <ManuscriptEditor
+                key={node.id}
+                documentId={node.id}
+                body={body}
+                scrollParent={scrollRef}
+              />
+            )}
+          </div>
+
+          <p className="mt-14 text-[11px] text-faint">
+            Stored at {node.filePath} — the file is the source of truth.
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}

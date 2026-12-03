@@ -7,19 +7,71 @@ export interface Toast {
   text: string;
 }
 
+const WIDTH_KEY = "skribsto.panes";
+
+interface PaneSizes {
+  left: number;
+  right: number;
+}
+
+function loadPaneSizes(): PaneSizes {
+  try {
+    const raw = localStorage.getItem(WIDTH_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<PaneSizes>;
+      return {
+        left: clamp(parsed.left ?? 288, 200, 480),
+        right: clamp(parsed.right ?? 320, 240, 560),
+      };
+    }
+  } catch {
+    /* fall through to defaults */
+  }
+  return { left: 288, right: 320 };
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
 interface UIState {
   theme: ThemeName;
   toasts: Toast[];
+  /** Distraction-free mode: hides all chrome except the page. */
+  zen: boolean;
+  /** Keeps the active line vertically centered. */
+  typewriter: boolean;
+  /** Dims everything but the current paragraph. */
+  focus: boolean;
+  paletteOpen: boolean;
+  rightOpen: boolean;
+  panes: PaneSizes;
+
   setTheme: (theme: ThemeName) => void;
+  cycleTheme: () => void;
   toast: (kind: Toast["kind"], text: string) => void;
   dismiss: (id: number) => void;
+  setZen: (zen: boolean) => void;
+  setTypewriter: (typewriter: boolean) => void;
+  setFocus: (focus: boolean) => void;
+  setPaletteOpen: (open: boolean) => void;
+  toggleRight: () => void;
+  setPaneWidth: (side: "left" | "right", width: number) => void;
 }
+
+const THEME_ORDER: ThemeName[] = ["dark", "light", "sepia", "nord", "eink"];
 
 let nextToastId = 1;
 
-export const useUI = create<UIState>((set) => ({
+export const useUI = create<UIState>((set, get) => ({
   theme: (document.documentElement.dataset.theme as ThemeName) || "dark",
   toasts: [],
+  zen: false,
+  typewriter: false,
+  focus: false,
+  paletteOpen: false,
+  rightOpen: true,
+  panes: loadPaneSizes(),
 
   setTheme: (theme) => {
     document.documentElement.dataset.theme = theme;
@@ -29,6 +81,12 @@ export const useUI = create<UIState>((set) => ({
       /* storage unavailable — theme simply won't persist */
     }
     set({ theme });
+  },
+
+  cycleTheme: () => {
+    const current = get().theme;
+    const index = THEME_ORDER.indexOf(current);
+    get().setTheme(THEME_ORDER[(index + 1) % THEME_ORDER.length]);
   },
 
   toast: (kind, text) => {
@@ -41,4 +99,23 @@ export const useUI = create<UIState>((set) => ({
 
   dismiss: (id) =>
     set((state) => ({ toasts: state.toasts.filter((t) => t.id !== id) })),
+
+  setZen: (zen) => set({ zen }),
+  setTypewriter: (typewriter) => set({ typewriter }),
+  setFocus: (focus) => set({ focus }),
+  setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
+  toggleRight: () => set((state) => ({ rightOpen: !state.rightOpen })),
+
+  setPaneWidth: (side, width) => {
+    const panes = {
+      ...get().panes,
+      [side]: side === "left" ? clamp(width, 200, 480) : clamp(width, 240, 560),
+    };
+    try {
+      localStorage.setItem(WIDTH_KEY, JSON.stringify(panes));
+    } catch {
+      /* non-fatal */
+    }
+    set({ panes });
+  },
 }));

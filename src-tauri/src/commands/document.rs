@@ -81,6 +81,9 @@ fn document_frontmatter(node: &Document) -> Frontmatter {
     }
     fm.set("synopsis", node.synopsis.clone());
     fm.set("order", node.sort_order.to_string());
+    if let Some(target) = node.target_words {
+        fm.set("target", target.to_string());
+    }
     fm
 }
 
@@ -233,6 +236,7 @@ pub fn update_document_meta(
     status: Option<String>,
     synopsis: Option<String>,
     pov: Option<String>,
+    target_words: Option<i64>,
 ) -> AppResult<Document> {
     let root_path = project::expand_tilde(&root);
     let conn = open_project_conn(&root_path)?;
@@ -261,12 +265,20 @@ pub fn update_document_meta(
     if let Some(pov) = pov {
         node.pov_character_id = if pov.is_empty() { None } else { Some(pov) };
     }
+    if let Some(target) = target_words {
+        node.target_words = if target >= 0 {
+            Some(target as u32)
+        } else {
+            None
+        };
+    }
 
     let body = std::fs::read_to_string(root_path.join(&node.file_path))?;
     write_file(&root_path, &node, &body)?;
     conn.execute(
         "UPDATE documents
          SET title = ?2, status = ?3, synopsis = ?4, pov_character_id = ?5,
+             target_words = ?6,
              updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
          WHERE id = ?1",
         params![
@@ -275,6 +287,7 @@ pub fn update_document_meta(
             doc_status_str(&node.status),
             node.synopsis,
             node.pov_character_id,
+            node.target_words.map(i64::from),
         ],
     )?;
     replace_fts(&conn, &root_path, &node)?;

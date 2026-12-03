@@ -15,12 +15,16 @@ import {
   reorderDocument,
   restoreDocument,
   searchProject,
+  setSetting,
+  getSetting,
+  statsProject,
   updateDocumentMeta,
   updateDocumentContent,
 } from "../lib/tauri";
 import { formatTauriError } from "../lib/tauri";
 import { midpoint } from "../lib/ordering";
 import type {
+  DailyStat,
   DocumentNode,
   DocType,
   OpenedProject,
@@ -38,6 +42,10 @@ interface ProjectState {
   results: SearchHit[] | null;
   query: string;
   busy: boolean;
+  /** Daily writing aggregates for the heatmap (last 90 days). */
+  stats: DailyStat[] | null;
+  /** Daily word goal, stored in project settings. */
+  goal: number | null;
 
   loadRecents: () => Promise<void>;
   forget: (root: string) => Promise<void>;
@@ -54,9 +62,21 @@ interface ProjectState {
   ) => Promise<void>;
   patchMeta: (
     id: string,
-    patch: { title?: string; status?: string; synopsis?: string },
+    patch: {
+      title?: string;
+      status?: string;
+      synopsis?: string;
+      targetWords?: number | null;
+    },
   ) => Promise<void>;
-  saveContent: (id: string, content: string) => Promise<void>;
+  /** Returns true on success. `silent` skips the word-delta toast (autosave). */
+  saveContent: (
+    id: string,
+    content: string,
+    opts?: { silent?: boolean },
+  ) => Promise<boolean>;
+  loadStats: () => Promise<void>;
+  setGoal: (words: number | null) => Promise<void>;
   moveDoc: (
     id: string,
     parentId: string | null,
@@ -72,6 +92,8 @@ interface ProjectState {
 
 const fail = (err: unknown) =>
   useUI.getState().toast("error", formatTauriError(err));
+
+let searchSeq = 0;
 
 const needsDesktop = () => {
   if (isTauri()) return false;
@@ -89,6 +111,8 @@ export const useProject = create<ProjectState>((set, get) => ({
   results: null,
   query: "",
   busy: false,
+  stats: null,
+  goal: null,
 
   loadRecents: async () => {
     if (!isTauri()) {
@@ -124,8 +148,11 @@ export const useProject = create<ProjectState>((set, get) => ({
         body: null,
         results: null,
         query: "",
+        stats: null,
+        goal: null,
       });
       void get().loadRecents();
+      void get().loadStats();
       return true;
     } catch (err) {
       fail(err);
@@ -147,8 +174,11 @@ export const useProject = create<ProjectState>((set, get) => ({
         body: null,
         results: null,
         query: "",
+        stats: [],
+        goal: null,
       });
       void get().loadRecents();
+      void get().loadStats();
       return true;
     } catch (err) {
       fail(err);
@@ -234,6 +264,7 @@ export const useProject = create<ProjectState>((set, get) => ({
         patch.title,
         patch.status,
         patch.synopsis,
+        patch.targetWords,
       );
       await get().refreshTree();
     } catch (err) {
@@ -241,14 +272,14 @@ export const useProject = create<ProjectState>((set, get) => ({
     }
   },
 
-  saveContent: async (id, content) => {
+  saveContent: async (id, content, opts) => {
     const current = get().current;
-    if (!current) return;
+    if (!current) return false;
     try {
       const outcome = await updateDocumentContent(current.root, id, content);
       await get().refreshTree();
       set({ body: content });
-      if (outcome.wordDelta !== 0) {
+      if (!opts?.silent && outcome.wordDelta !== 0) {
         useUI
           .getState()
           .toast(
@@ -258,6 +289,39 @@ export const useProject = create<ProjectState>((set, get) => ({
               : `${outcome.wordDelta} words`,
           );
       }
+      void get().loadStats();
+      return true;
+    } catch (err) {
+      fail(err);
+      return false;
+    }
+  },
+
+  loadStats: async () => {
+    const current = get().current;
+    if (!current) return;
+    try {
+      const [stats, goalRaw] = await Promise.all([
+        statsProject(current.root, 90),
+        getSetting(current.root, "dailyGoal"),
+      ]);
+      let goal: number | null = null;
+      if (goalRaw) {
+        const parsed: unknown = JSON.parse(goalRaw);
+        if (typeof parsed === "number" && parsed > 0) goal = parsed;
+      }
+      set({ stats, goal });
+    } catch (err) {
+      fail(err);
+    }
+  },
+
+  setGoal: async (words) => {
+    const current = get().current;
+    if (!current) return;
+    try {
+      await setSetting(current.root, "dailyGoal", JSON.stringify(words));
+      set({ goal: words });
     } catch (err) {
       fail(err);
     }
@@ -356,11 +420,16 @@ export const useProject = create<ProjectState>((set, get) => ({
       set({ results: null });
       return;
     }
+    // Out-of-order IPC responses must not clobber newer ones.
+    const seq = (searchSeq += 1);
     try {
-      set({ results: await searchProject(current.root, query) });
+      const hits = await searchProject(current.root, query);
+      if (seq === searchSeq) set({ results: hits });
     } catch (err) {
-      set({ results: [] });
-      fail(err);
+      if (seq === searchSeq) {
+        set({ results: [] });
+        fail(err);
+      }
     }
   },
 

@@ -9,6 +9,7 @@ import { invoke } from "@tauri-apps/api/core";
 import type {
   AppErrorPayload,
   AppInfo,
+  DailyStat,
   DbStatus,
   DocumentContent,
   DocumentNode,
@@ -110,6 +111,7 @@ export async function updateDocumentMeta(
   title?: string,
   status?: string,
   synopsis?: string,
+  targetWords?: number | null,
 ): Promise<DocumentNode> {
   return invoke<DocumentNode>("update_document_meta", {
     root,
@@ -117,6 +119,8 @@ export async function updateDocumentMeta(
     title,
     status,
     synopsis,
+    // null clears the target; undefined leaves it untouched.
+    target_words: targetWords === null ? -1 : targetWords,
   });
 }
 
@@ -168,6 +172,32 @@ export async function purgeDocument(
   id: string,
 ): Promise<DocumentNode[]> {
   return invoke<DocumentNode[]>("purge_document", { root, id });
+}
+
+// ---------------------------------------------------------------------------
+// Stats & settings
+// ---------------------------------------------------------------------------
+
+export async function statsProject(
+  root: string,
+  days?: number,
+): Promise<DailyStat[]> {
+  return invoke<DailyStat[]>("stats_project", { root, days: days ?? null });
+}
+
+export async function getSetting(
+  root: string,
+  key: string,
+): Promise<string | null> {
+  return invoke<string | null>("get_setting", { root, key });
+}
+
+export async function setSetting(
+  root: string,
+  key: string,
+  value: string,
+): Promise<void> {
+  return invoke<void>("set_setting", { root, key, value });
 }
 
 // ---------------------------------------------------------------------------
