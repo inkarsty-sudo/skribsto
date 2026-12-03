@@ -43,10 +43,10 @@ fn children_map(docs: &[Document]) -> HashMap<Option<String>, Vec<&Document>> {
 
 /// Depth-first walk of the outline, skipping research notes and deleted rows.
 fn walk<'a>(docs: &'a [Document]) -> Vec<&'a Document> {
-    let map = children_map(docs);
-    let mut out = Vec::new();
+    // Built inline: a local `map` would die before `out` (which borrows it)
+    // could be returned.
     fn visit<'a>(
-        map: &'a HashMap<Option<String>, Vec<&'a Document>>,
+        map: &HashMap<Option<String>, Vec<&'a Document>>,
         parent: Option<String>,
         out: &mut Vec<&'a Document>,
     ) {
@@ -57,7 +57,8 @@ fn walk<'a>(docs: &'a [Document]) -> Vec<&'a Document> {
             visit(map, Some(doc.id.clone()), out);
         }
     }
-    visit(&map, None, &mut out);
+    let mut out = Vec::new();
+    visit(&children_map(docs), None, &mut out);
     out
 }
 
