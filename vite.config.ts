@@ -8,8 +8,10 @@ import react from "@vitejs/plugin-react";
 // sandboxed browser previews; the Tauri webview always talks to localhost.
 export default defineConfig({
   plugins: [react()],
-  // The prose detector worker is an ES module (loaded with `type: "module"`).
-  worker: { format: "es" },
+  // Classic (IIFE) worker bundle: webkit2gtk — the Tauri webview on Linux —
+  // has spotty support for `type: "module"` workers, and the detector is
+  // self-contained, so there is no reason to risk it.
+  worker: { format: "iife" },
   // Tauri expects a fixed port; fail loudly instead of drifting.
   server: {
     port: 1420,

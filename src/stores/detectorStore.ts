@@ -13,6 +13,7 @@ import {
   getCustomSlopWords,
   setCustomSlopWords,
 } from "../lib/tauri";
+import { analyze } from "../lib/prose/analyze";
 import type { AnalysisResult, Finding, ProseStats } from "../lib/prose/analyze";
 import { useProject } from "./projectStore";
 import { useUI } from "./uiStore";
@@ -147,11 +148,15 @@ let timer: number | null = null;
 let seq = 0;
 let latestSeq = 0;
 
-function ensureWorker(): Worker {
+function ensureWorker(): Worker | null {
   if (!worker) {
-    worker = new Worker(new URL("../workers/proseWorker.ts", import.meta.url), {
-      type: "module",
-    });
+    try {
+      worker = new Worker(new URL("../workers/proseWorker.ts", import.meta.url));
+    } catch {
+      // Very old webviews reject the Worker constructor entirely; the
+      // caller falls back to analyzing on the main thread.
+      return null;
+    }
     worker.onmessage = (
       event: MessageEvent<{
         seq: number;
@@ -177,6 +182,9 @@ function ensureWorker(): Worker {
       }
     };
     worker.onerror = () => {
+      // Drop the broken worker; the next dispatch recreates it or falls
+      // back to the main thread.
+      worker = null;
       useDetectorStore.setState({
         running: false,
         error: "the analysis worker stopped responding",
@@ -186,19 +194,51 @@ function ensureWorker(): Worker {
   return worker;
 }
 
+/** Above this size, main-thread analysis would jank; refuse instead. */
+const MAIN_THREAD_LIMIT = 200_000;
+
 function dispatch(docId: string, text: string): void {
-  const w = ensureWorker();
   seq += 1;
   latestSeq = seq;
-  w.postMessage({
-    seq,
-    text,
-    customWords: useDetectorStore.getState().customWords,
-  });
   useDetectorStore.setState({
     running: true,
     docId,
     lastText: text,
     error: null,
   });
+
+  const w = ensureWorker();
+  if (w) {
+    w.postMessage({
+      seq,
+      text,
+      customWords: useDetectorStore.getState().customWords,
+    });
+    return;
+  }
+
+  // No worker available (exotic webview): analyze inline for reasonable
+  // document sizes so the detector still works, just without isolation.
+  if (text.length > MAIN_THREAD_LIMIT) {
+    useDetectorStore.setState({
+      running: false,
+      error: "this manuscript is too large to analyze without a worker",
+    });
+    return;
+  }
+  try {
+    const result = analyze(text, useDetectorStore.getState().customWords);
+    if (seq !== latestSeq) return;
+    useDetectorStore.setState({
+      findings: result.findings,
+      stats: result.stats,
+      running: false,
+      error: null,
+    });
+  } catch (err) {
+    useDetectorStore.setState({
+      running: false,
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
 }
