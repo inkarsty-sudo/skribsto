@@ -1,0 +1,43 @@
+[package]
+name = "skribsto"
+version = "0.1.0"
+description = "Skribsto — local-first, open-architecture novel-writing studio for Linux"
+authors = ["Skribsto contributors"]
+edition = "2021"
+rust-version = "1.77.2"
+
+# Library name is separate from the binary so `tauri dev` can rebuild fast and
+# integration tests can link against the lib crate.
+[lib]
+name = "skribsto_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+chrono = { version = "0.4", features = ["serde"] }
+ulid = "1"
+# `bundled-full` compiles SQLite from source with FTS5 + JSON1 enabled on every
+# distro — no system sqlite version drift, full-text search always available.
+rusqlite = { version = "0.32", features = ["bundled-full"] }
+# XDG Base Directory resolution (~/.config, ~/.local/share, ~/.cache)
+dirs = "5"
+# AI providers: HTTP + streaming. rustls keeps the build free of system TLS.
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "stream"] }
+futures-util = "0.3"
+# API keys live in the Linux keyring (Secret Service); a 0600 XDG file is the
+# headless fallback. Keys never touch project.json or the project DB.
+keyring = "2"
+
+[profile.release]
+panic = "abort"
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true

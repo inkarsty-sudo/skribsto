@@ -1,0 +1,401 @@
+/**
+ * Shared TypeScript contracts — 1:1 mirror of `src-tauri/src/models.rs`.
+ *
+ * CONTRACT RULE: fields here must match the Rust structs exactly (Rust
+ * snake_case ⇄ TS camelCase via `#[serde(rename_all = "camelCase")]`).
+ * When you change one side, change the other in the same commit.
+ */
+
+// ---------------------------------------------------------------------------
+// Project (project.json)
+// ---------------------------------------------------------------------------
+
+export type Tense = "past" | "present";
+
+export interface WordTargets {
+  dailyWords?: number | null;
+  sceneWords?: number | null;
+  chapterWords?: number | null;
+  bookWords?: number | null;
+}
+
+/** Contents of a project's `project.json`. Never contains API keys. */
+export interface ProjectMeta {
+  title: string;
+  author: string;
+  genre?: string | null;
+  /** Default POV character id for new scenes. */
+  pov?: string | null;
+  tense?: Tense | null;
+  /** Extracted "Style DNA" guide injected into AI prompts (Phase 6). */
+  styleDna?: string | null;
+  targets?: WordTargets | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// ---------------------------------------------------------------------------
+// Documents (Binder tree)
+// ---------------------------------------------------------------------------
+
+export type DocType = "part" | "chapter" | "scene" | "research";
+export type DocStatus = "idea" | "outline" | "draft" | "revised" | "final";
+
+/**
+ * Row of the `documents` table. Named `DocumentNode` in TS to avoid shadowing
+ * the DOM `Document` global; the Rust side calls it `Document`.
+ * Prose lives in the referenced `.md` file — this is metadata/index only.
+ */
+export interface DocumentNode {
+  id: string;
+  parentId: string | null;
+  docType: DocType;
+  title: string;
+  /** Fractional ordering key: inserts never renumber siblings. */
+  sortOrder: number;
+  status: DocStatus;
+  povCharacterId: string | null;
+  synopsis: string;
+  wordCount: number;
+  targetWords: number | null;
+  /** Path relative to the project root, e.g. `manuscript/01J….md`. */
+  filePath: string;
+  updatedAt: string;
+  /** Soft delete → Trash. */
+  deletedAt: string | null;
+}
+
+// ---------------------------------------------------------------------------
+// Story Bible (Codex)
+// ---------------------------------------------------------------------------
+
+export type CodexEntryType =
+  | "character"
+  | "location"
+  | "item"
+  | "faction"
+  | "subplot"
+  | "custom";
+
+/** How an entry participates in AI prompts. */
+export type InjectMode = "always" | "onMention" | "never";
+
+export interface CodexEntry {
+  id: string;
+  entryType: CodexEntryType;
+  name: string;
+  /** JSON array of strings: nicknames, alternate spellings, epithets. */
+  aliasesJson: string;
+  summary: string;
+  /** JSON object of structured traits (key → value). */
+  traitsJson: string;
+  /** Rich notes (TipTap HTML). */
+  notes: string;
+  injectMode: InjectMode;
+  /** Thumbnail/portrait path relative to `codex/assets/`. */
+  imagePath?: string | null;
+  filePath: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CodexLink {
+  sourceId: string;
+  targetId: string;
+  relationLabel: string;
+}
+
+// ---------------------------------------------------------------------------
+// Snapshots, stats, diagnostics
+// ---------------------------------------------------------------------------
+
+export type SnapshotKind = "manual" | "auto" | "preAi";
+
+export interface Snapshot {
+  id: string;
+  documentId: string;
+  label: string;
+  content: string;
+  wordCount: number;
+  kind: SnapshotKind;
+  createdAt: string;
+}
+
+export interface DailyStat {
+  /** Local date, `YYYY-MM-DD`. */
+  date: string;
+  wordsAdded: number;
+  wordsDeleted: number;
+  netWords: number;
+  minutesWritten: number;
+}
+
+export interface IgnoredDiagnostic {
+  id: string;
+  documentId: string;
+  /** e.g. `slop:tapestry`, `passive`, `filter:felt`. */
+  ruleId: string;
+  /** Hash of the flagged text so the ignore survives edits elsewhere. */
+  textHash: string;
+  createdAt: string;
+}
+
+// ---------------------------------------------------------------------------
+// System / diagnostics (used by the Phase 1 storage self-test today)
+// ---------------------------------------------------------------------------
+
+export interface XdgPaths {
+  configDir: string;
+  dataDir: string;
+  cacheDir: string;
+}
+
+export interface PlatformInfo {
+  os: string;
+  osFamily: string;
+  arch: string;
+}
+
+export interface AppInfo {
+  appName: string;
+  version: string;
+  xdg: XdgPaths;
+  platform: PlatformInfo;
+}
+
+export interface MigrationInfo {
+  version: number;
+  name: string;
+  appliedAt: string;
+}
+
+export interface TableInfo {
+  name: string;
+  /** `table` or `view` (FTS5 virtual tables report as `table`). */
+  kind: string;
+  rowCount: number | null;
+}
+
+export interface DbStatus {
+  path: string;
+  sqliteVersion: string;
+  userVersion: number;
+  migrations: MigrationInfo[];
+  tables: TableInfo[];
+}
+
+/** Shape of `AppError` as serialized across the IPC boundary. */
+export interface AppErrorPayload {
+  code: string;
+  message: string;
+}
+
+// ---------------------------------------------------------------------------
+// Projects & shelf (Phase 2)
+// ---------------------------------------------------------------------------
+
+export interface RecentProject {
+  path: string;
+  title: string;
+  author: string;
+  lastOpenedAt: string;
+  /** False when the folder vanished (moved, unmounted, deleted). */
+  exists: boolean;
+  /** Live counts from the project's own index (null when unreachable). */
+  documents: number | null;
+  words: number | null;
+}
+
+export interface ProjectSummary {
+  root: string;
+  meta: ProjectMeta;
+  documents: number;
+  words: number;
+}
+
+export interface ReindexReport {
+  documents: number;
+  codex: number;
+  words: number;
+}
+
+export interface DocumentContent {
+  node: DocumentNode;
+  body: string;
+}
+
+export interface SaveOutcome {
+  wordCount: number;
+  /** Positive when words were added, negative when cut. */
+  wordDelta: number;
+}
+
+export interface SearchHit {
+  documentId: string;
+  title: string;
+  docType: DocType;
+  status: DocStatus;
+  /** FTS5 snippet of the matching content (plain text, no markup). */
+  snippet: string;
+}
+
+/** What the frontend holds after opening a novel. */
+export interface OpenedProject {
+  root: string;
+  meta: ProjectMeta;
+  nodes: DocumentNode[];
+}
+
+// ---------------------------------------------------------------------------
+// Frontend-only contracts (landing in Phases 3–7)
+// ---------------------------------------------------------------------------
+
+export type ThemeName = "dark" | "light" | "sepia" | "nord" | "eink";
+
+export type EditorViewMode =
+  | "editor"
+  | "corkboard"
+  | "outliner"
+  | "split"
+  | "scrivenings"
+  | "codex";
+
+export type ViewMode = EditorViewMode;
+
+/** Tier-1 local heuristic categories + Tier-2 AI auditor categories. */
+export type DiagnosticCategory =
+  | "slop"
+  | "echo"
+  | "rhythm"
+  | "filter"
+  | "adverb"
+  | "passive"
+  | "ai";
+
+export type DiagnosticSeverity = "low" | "medium" | "high";
+
+export interface Diagnostic {
+  id: string;
+  category: DiagnosticCategory;
+  ruleId: string;
+  /** ProseMirror doc positions. */
+  from: number;
+  to: number;
+  text: string;
+  message: string;
+  severity?: DiagnosticSeverity;
+}
+
+// ---------------------------------------------------------------------------
+// AI engine (Phase 6)
+// ---------------------------------------------------------------------------
+
+export type ProfileKind = "openai" | "anthropic" | "gemini" | "ollama" | "custom";
+
+export interface AiProfile {
+  id: string;
+  name: string;
+  kind: ProfileKind;
+  /** Empty means the built-in default for this kind. */
+  baseUrl: string;
+  model: string;
+  temperature: number;
+  maxTokens: number;
+  isDefault: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AiMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  /** Estimated tokens in context when the assistant replied. */
+  contextTokens: number;
+  createdAt: string;
+}
+
+export type AiChunk =
+  | { kind: "delta"; text: string }
+  | { kind: "done"; messageId: string; contextTokens: number; elapsedMs: number }
+  | { kind: "error"; message: string };
+
+export interface ContextPart {
+  kind: string;
+  label: string;
+  chars: number;
+  tokens: number;
+}
+
+export interface ContextPreview {
+  system: string;
+  question: string;
+  parts: ContextPart[];
+  estimatedTokens: number;
+}
+
+export interface ProfileTest {
+  ok: boolean;
+  detail: string;
+  latencyMs: number;
+}
+
+export interface OllamaStatus {
+  running: boolean;
+  models: string[];
+}
+
+export interface ChatTurn {
+  userMessageId: string;
+  assistantMessageId: string;
+  contextTokens: number;
+  elapsedMs: number;
+  aborted: boolean;
+}
+
+/** One span flagged by the Tier 2 (LLM) auditor. */
+export interface AuditFinding {
+  /** Exact substring of the audited text (decoration anchor). */
+  quote: string;
+  category: string;
+  severity: "low" | "medium" | "high";
+  /** Model confidence, 0–100. */
+  score: number;
+  explanation: string;
+  /** Drop-in rewrites, at most 3. */
+  suggestions: string[];
+}
+
+export type TransformAction =
+  | "rephrase"
+  | "shorten"
+  | "expand"
+  | "grammar"
+  | "formal"
+  | "plain"
+  | "summarize";
+
+/** One row of a scene's version history (payload excluded). */
+export interface SnapshotMeta {
+  id: string;
+  documentId: string;
+  label: string;
+  /** "manual" | "auto" | "preAi" */
+  kind: string;
+  wordCount: number;
+  createdAt: string;
+}
+
+/** A snapshot with its full Markdown body. */
+export interface SnapshotDetail extends SnapshotMeta {
+  content: string;
+}
+
+/** A rendered export awaiting the save dialog. */
+export interface ExportedFile {
+  fileName: string;
+  content: string;
+}
+
+export type ExportScope = "book" | "scene";
+export type ExportFormat = "md" | "txt" | "html";

@@ -1,0 +1,554 @@
+/**
+ * Typed wrappers around Tauri's `invoke` — the single place the frontend
+ * talks to Rust. Command names match the Rust `#[tauri::command]` functions.
+ *
+ * Argument keys are passed in the Rust (snake_case) spelling verbatim, so the
+ * wire format never depends on Tauri's casing conventions.
+ */
+import { Channel, invoke } from "@tauri-apps/api/core";
+import type {
+  AiChunk,
+  AiMessage,
+  AiProfile,
+  AppErrorPayload,
+  AppInfo,
+  AuditFinding,
+  ChatTurn,
+  CodexEntry,
+  CodexLink,
+  ContextPreview,
+  DailyStat,
+  DbStatus,
+  DocumentContent,
+  DocumentNode,
+  DocType,
+  ExportedFile,
+  ExportFormat,
+  ExportScope,
+  OllamaStatus,
+  ProfileKind,
+  ProfileTest,
+  ProjectSummary,
+  RecentProject,
+  ReindexReport,
+  SaveOutcome,
+  SearchHit,
+  SnapshotDetail,
+  SnapshotMeta,
+  TransformAction,
+} from "../types";
+
+/** True when running inside the Tauri webview (false in a plain browser). */
+export function isTauri(): boolean {
+  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+}
+
+/** Normalize whatever the IPC layer rejects with into a readable string. */
+export function formatTauriError(err: unknown): string {
+  if (typeof err === "string") return err;
+  if (err && typeof err === "object" && "message" in err) {
+    const payload = err as Partial<AppErrorPayload>;
+    return payload.code ? `[${payload.code}] ${payload.message}` : String(payload.message);
+  }
+  return String(err);
+}
+
+// ---------------------------------------------------------------------------
+// System
+// ---------------------------------------------------------------------------
+
+export async function appInfo(): Promise<AppInfo> {
+  return invoke<AppInfo>("app_info");
+}
+
+export async function dbSelfTest(): Promise<DbStatus> {
+  return invoke<DbStatus>("db_self_test");
+}
+
+// ---------------------------------------------------------------------------
+// Projects & shelf
+// ---------------------------------------------------------------------------
+
+export async function createProject(
+  root: string,
+  title: string,
+  author: string,
+): Promise<ProjectSummary> {
+  return invoke<ProjectSummary>("create_project", { root, title, author });
+}
+
+export async function openProject(root: string): Promise<ProjectSummary> {
+  return invoke<ProjectSummary>("open_project", { root });
+}
+
+export async function listRecents(): Promise<RecentProject[]> {
+  return invoke<RecentProject[]>("list_recents");
+}
+
+export async function forgetProject(root: string): Promise<void> {
+  return invoke<void>("forget_project", { root });
+}
+
+export async function reindexProject(root: string): Promise<ReindexReport> {
+  return invoke<ReindexReport>("reindex_project", { root });
+}
+
+// ---------------------------------------------------------------------------
+// Documents
+// ---------------------------------------------------------------------------
+
+export async function listDocuments(root: string): Promise<DocumentNode[]> {
+  return invoke<DocumentNode[]>("list_documents", { root });
+}
+
+export async function getDocument(
+  root: string,
+  id: string,
+): Promise<DocumentContent> {
+  return invoke<DocumentContent>("get_document", { root, id });
+}
+
+export async function createDocument(
+  root: string,
+  parentId: string | null,
+  docType: DocType,
+  title: string,
+): Promise<DocumentNode> {
+  return invoke<DocumentNode>("create_document", {
+    root,
+    parent_id: parentId,
+    doc_type: docType,
+    title,
+  });
+}
+
+export async function updateDocumentMeta(
+  root: string,
+  id: string,
+  title?: string,
+  status?: string,
+  synopsis?: string,
+  targetWords?: number | null,
+): Promise<DocumentNode> {
+  return invoke<DocumentNode>("update_document_meta", {
+    root,
+    id,
+    title,
+    status,
+    synopsis,
+    // null clears the target; undefined leaves it untouched.
+    target_words: targetWords === null ? -1 : targetWords,
+  });
+}
+
+export async function updateDocumentContent(
+  root: string,
+  id: string,
+  content: string,
+): Promise<SaveOutcome> {
+  return invoke<SaveOutcome>("set_document_content", { root, id, content });
+}
+
+export async function reorderDocument(
+  root: string,
+  id: string,
+  parentId: string | null,
+  sortOrder: number,
+): Promise<DocumentNode[]> {
+  return invoke<DocumentNode[]>("reorder_document", {
+    root,
+    id,
+    parent_id: parentId,
+    sort_order: sortOrder,
+  });
+}
+
+export async function rebalanceFolder(
+  root: string,
+  parentId: string | null,
+): Promise<DocumentNode[]> {
+  return invoke<DocumentNode[]>("rebalance_folder", {
+    root,
+    parent_id: parentId,
+  });
+}
+
+export async function deleteDocument(root: string, id: string): Promise<void> {
+  return invoke<void>("delete_document", { root, id });
+}
+
+export async function restoreDocument(
+  root: string,
+  id: string,
+): Promise<DocumentNode[]> {
+  return invoke<DocumentNode[]>("restore_document", { root, id });
+}
+
+export async function purgeDocument(
+  root: string,
+  id: string,
+): Promise<DocumentNode[]> {
+  return invoke<DocumentNode[]>("purge_document", { root, id });
+}
+
+// ---------------------------------------------------------------------------
+// Story Bible (Codex)
+// ---------------------------------------------------------------------------
+
+export async function listCodex(root: string): Promise<CodexEntry[]> {
+  return invoke<CodexEntry[]>("list_codex", { root });
+}
+
+export async function getCodex(root: string, id: string): Promise<CodexEntry> {
+  return invoke<CodexEntry>("get_codex", { root, id });
+}
+
+export async function createCodex(
+  root: string,
+  entryType: string,
+  name: string,
+): Promise<CodexEntry> {
+  return invoke<CodexEntry>("create_codex", {
+    root,
+    entry_type: entryType,
+    name,
+  });
+}
+
+export async function updateCodex(
+  root: string,
+  id: string,
+  name: string,
+  entryType: string,
+  summary: string,
+  aliases: string[],
+  inject: string,
+  traitsJson: string,
+  notes: string,
+): Promise<CodexEntry> {
+  return invoke<CodexEntry>("update_codex", {
+    root,
+    id,
+    name,
+    entry_type: entryType,
+    summary,
+    aliases,
+    inject,
+    traits_json: traitsJson,
+    notes,
+  });
+}
+
+export async function deleteCodex(root: string, id: string): Promise<void> {
+  return invoke<void>("delete_codex", { root, id });
+}
+
+export async function listCodexLinks(root: string): Promise<CodexLink[]> {
+  return invoke<CodexLink[]>("list_codex_links", { root });
+}
+
+export async function linkCodex(
+  root: string,
+  sourceId: string,
+  targetId: string,
+  relationLabel: string,
+): Promise<void> {
+  return invoke<void>("link_codex", {
+    root,
+    source_id: sourceId,
+    target_id: targetId,
+    relation_label: relationLabel,
+  });
+}
+
+export async function unlinkCodex(
+  root: string,
+  sourceId: string,
+  targetId: string,
+  relationLabel: string,
+): Promise<void> {
+  return invoke<void>("unlink_codex", {
+    root,
+    source_id: sourceId,
+    target_id: targetId,
+    relation_label: relationLabel,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Stats & settings
+// ---------------------------------------------------------------------------
+
+export async function statsProject(
+  root: string,
+  days?: number,
+): Promise<DailyStat[]> {
+  return invoke<DailyStat[]>("stats_project", { root, days: days ?? null });
+}
+
+export async function getSetting(
+  root: string,
+  key: string,
+): Promise<string | null> {
+  return invoke<string | null>("get_setting", { root, key });
+}
+
+export async function setSetting(
+  root: string,
+  key: string,
+  value: string,
+): Promise<void> {
+  return invoke<void>("set_setting", { root, key, value });
+}
+
+// ---------------------------------------------------------------------------
+// Search
+// ---------------------------------------------------------------------------
+
+export async function searchProject(
+  root: string,
+  query: string,
+  limit?: number,
+): Promise<SearchHit[]> {
+  return invoke<SearchHit[]>("search_project", {
+    root,
+    query,
+    limit: limit ?? null,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Custom slop words (Tier 1 detector dictionary, per project)
+// ---------------------------------------------------------------------------
+
+export async function getCustomSlopWords(root: string): Promise<string[]> {
+  return invoke<string[]>("get_custom_slop_words", { root });
+}
+
+export async function setCustomSlopWords(
+  root: string,
+  words: string[],
+): Promise<void> {
+  return invoke<void>("set_custom_slop_words", { root, words });
+}
+
+// ---------------------------------------------------------------------------
+// AI engine
+// ---------------------------------------------------------------------------
+
+export async function listAiProfiles(): Promise<AiProfile[]> {
+  return invoke<AiProfile[]>("list_ai_profiles");
+}
+
+export async function saveAiProfile(args: {
+  id?: string | null;
+  name: string;
+  kind: ProfileKind;
+  baseUrl: string;
+  model: string;
+  temperature: number;
+  maxTokens: number;
+}): Promise<AiProfile> {
+  return invoke<AiProfile>("save_ai_profile", {
+    id: args.id ?? null,
+    name: args.name,
+    kind: args.kind,
+    base_url: args.baseUrl,
+    model: args.model,
+    temperature: args.temperature,
+    max_tokens: args.maxTokens,
+  });
+}
+
+export async function deleteAiProfile(id: string): Promise<void> {
+  return invoke<void>("delete_ai_profile", { id });
+}
+
+export async function setDefaultAiProfile(id: string): Promise<void> {
+  return invoke<void>("set_default_ai_profile", { id });
+}
+
+/** Keys are write-only across IPC: the frontend can never read one back. */
+export async function setAiKey(profileId: string, key: string): Promise<void> {
+  return invoke<void>("set_ai_key", { profileId, key });
+}
+
+export async function hasAiKey(profileId: string): Promise<boolean> {
+  return invoke<boolean>("has_ai_key", { profileId });
+}
+
+export async function clearAiKey(profileId: string): Promise<void> {
+  return invoke<void>("clear_ai_key", { profileId });
+}
+
+/** "keyring" or "file (0600)" — surfaced so users know where secrets live. */
+export async function keyBackend(profileId: string): Promise<string> {
+  return invoke<string>("key_backend", { profileId });
+}
+
+export async function testAiProfile(id: string): Promise<ProfileTest> {
+  return invoke<ProfileTest>("test_ai_profile", { id });
+}
+
+export async function detectOllama(): Promise<OllamaStatus> {
+  return invoke<OllamaStatus>("detect_ollama");
+}
+
+export async function listChatMessages(root: string): Promise<AiMessage[]> {
+  return invoke<AiMessage[]>("list_chat_messages", { root });
+}
+
+export async function clearChat(root: string): Promise<void> {
+  return invoke<void>("clear_chat", { root });
+}
+
+export async function previewContext(
+  root: string,
+  question: string,
+): Promise<ContextPreview> {
+  return invoke<ContextPreview>("preview_context", { root, question });
+}
+
+export async function cancelChatStream(requestId: string): Promise<void> {
+  return invoke<void>("cancel_chat_stream", { requestId });
+}
+
+/**
+ * Stream one chat turn. Deltas arrive over the Tauri Channel; the promise
+ * resolves with the persisted turn (or rejects — partial text is kept
+ * server-side either way).
+ */
+export async function chatStream(args: {
+  root: string;
+  profileId: string | null;
+  requestId: string;
+  content: string;
+  onChunk: (chunk: AiChunk) => void;
+}): Promise<ChatTurn> {
+  // The channel cleans itself up when Rust drops it at the end of the turn.
+  const channel = new Channel<AiChunk>(args.onChunk);
+  return invoke<ChatTurn>("chat_stream", {
+    root: args.root,
+    profile_id: args.profileId,
+    request_id: args.requestId,
+    content: args.content,
+    channel,
+  });
+}
+
+export async function getStyleDna(root: string): Promise<string> {
+  return invoke<string>("get_style_dna", { root });
+}
+
+export async function setStyleDna(root: string, dna: string): Promise<void> {
+  return invoke<void>("set_style_dna", { root, dna });
+}
+
+// ---------------------------------------------------------------------------
+// Editor AI tools (Phase 7)
+// ---------------------------------------------------------------------------
+
+export async function aiTransform(args: {
+  root: string;
+  profileId: string | null;
+  action: TransformAction;
+  selection: string;
+  requestId: string;
+  onChunk: (chunk: AiChunk) => void;
+}): Promise<string> {
+  const channel = new Channel<AiChunk>(args.onChunk);
+  return invoke<string>("ai_transform", {
+    root: args.root,
+    profile_id: args.profileId,
+    action: args.action,
+    selection: args.selection,
+    request_id: args.requestId,
+    channel,
+  });
+}
+
+export async function continueWriting(args: {
+  root: string;
+  profileId: string | null;
+  preceding: string;
+  requestId: string;
+  onChunk: (chunk: AiChunk) => void;
+}): Promise<string> {
+  const channel = new Channel<AiChunk>(args.onChunk);
+  return invoke<string>("continue_writing", {
+    root: args.root,
+    profile_id: args.profileId,
+    preceding: args.preceding,
+    request_id: args.requestId,
+    channel,
+  });
+}
+
+export async function auditProse(args: {
+  root: string;
+  profileId: string | null;
+  text: string;
+  requestId: string;
+  onChunk: (chunk: AiChunk) => void;
+}): Promise<AuditFinding[]> {
+  const channel = new Channel<AiChunk>(args.onChunk);
+  return invoke<AuditFinding[]>("audit_prose", {
+    root: args.root,
+    profile_id: args.profileId,
+    text: args.text,
+    request_id: args.requestId,
+    channel,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Snapshots and export (Phase 8)
+// ---------------------------------------------------------------------------
+
+export async function createSnapshot(args: {
+  root: string;
+  docId: string;
+  kind: "manual" | "auto" | "preAi";
+  label?: string;
+}): Promise<SnapshotMeta> {
+  return invoke<SnapshotMeta>("create_snapshot", {
+    root: args.root,
+    doc_id: args.docId,
+    kind: args.kind,
+    label: args.label ?? "",
+  });
+}
+
+export async function listSnapshots(root: string, docId: string): Promise<SnapshotMeta[]> {
+  return invoke<SnapshotMeta[]>("list_snapshots", { root, doc_id: docId });
+}
+
+export async function getSnapshot(root: string, id: string): Promise<SnapshotDetail> {
+  return invoke<SnapshotDetail>("get_snapshot", { root, id });
+}
+
+export async function restoreSnapshot(root: string, id: string): Promise<SaveOutcome> {
+  return invoke<SaveOutcome>("restore_snapshot", { root, id });
+}
+
+export async function deleteSnapshot(root: string, id: string): Promise<void> {
+  return invoke<void>("delete_snapshot", { root, id });
+}
+
+export async function exportManuscript(args: {
+  root: string;
+  scope: ExportScope;
+  docId: string | null;
+  format: ExportFormat;
+}): Promise<ExportedFile> {
+  return invoke<ExportedFile>("export_manuscript", {
+    root: args.root,
+    scope: args.scope,
+    doc_id: args.docId,
+    format: args.format,
+  });
+}
+
+export async function saveExport(path: string, content: string): Promise<void> {
+  return invoke<void>("save_export", { path, content });
+}

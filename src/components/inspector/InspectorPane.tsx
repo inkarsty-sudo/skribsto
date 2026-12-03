@@ -1,0 +1,281 @@
+import { useEffect, useMemo, useState } from "react";
+import * as Tabs from "@radix-ui/react-tabs";
+import { useProject } from "../../stores/projectStore";
+import { ProsePanel } from "./ProsePanel";
+import { HistoryPanel } from "./HistoryPanel";
+import { ChatPanel } from "../ai/ChatPanel";
+import type { DocStatus } from "../../types";
+
+const STATUSES: { value: DocStatus; label: string }[] = [
+  { value: "idea", label: "Idea" },
+  { value: "outline", label: "Outline" },
+  { value: "draft", label: "Draft" },
+  { value: "revised", label: "Revised" },
+  { value: "final", label: "Final" },
+];
+
+const TABS =
+  "flex-1 px-2 py-2 text-xs tracking-wide text-faint transition-colors data-[state=active]:border-b data-[state=active]:border-accent data-[state=active]:text-ink";
+const PANEL = "p-4";
+
+function isoDate(date: Date): string {
+  // en-CA renders YYYY-MM-DD in local time.
+  return date.toLocaleDateString("en-CA");
+}
+
+/** Right pane: the paper trail (Page) and the writing record (Session). */
+export function InspectorPane() {
+  const current = useProject((s) => s.current)!;
+  const selectedId = useProject((s) => s.selectedId);
+  const patchMeta = useProject((s) => s.patchMeta);
+  const stats = useProject((s) => s.stats);
+  const goal = useProject((s) => s.goal);
+  const setGoal = useProject((s) => s.setGoal);
+
+  const node = useMemo(
+    () => current.nodes.find((n) => n.id === selectedId) ?? null,
+    [current.nodes, selectedId],
+  );
+
+  const [synopsisDraft, setSynopsisDraft] = useState("");
+  const [targetDraft, setTargetDraft] = useState("");
+  useEffect(() => {
+    setSynopsisDraft(node?.synopsis ?? "");
+    setTargetDraft(node?.targetWords?.toString() ?? "");
+  }, [node?.id, node?.synopsis, node?.targetWords]);
+
+  const today = isoDate(new Date());
+  const todayStat = stats?.find((row) => row.date === today) ?? null;
+  const todayWords = todayStat?.netWords ?? 0;
+
+  const weeks = useMemo(() => buildHeatmap(stats ?? [], today), [stats, today]);
+
+  return (
+    <aside className="flex min-w-0 flex-col border-l border-edge">
+      <Tabs.Root defaultValue="page" className="flex min-h-0 flex-1 flex-col">
+        <Tabs.List className="flex shrink-0 border-b border-edge">
+          <Tabs.Trigger className={TABS} value="page">
+            Page
+          </Tabs.Trigger>
+          <Tabs.Trigger className={TABS} value="session">
+            Session
+          </Tabs.Trigger>
+          <Tabs.Trigger className={TABS} value="prose">
+            Prose
+          </Tabs.Trigger>
+          <Tabs.Trigger className={TABS} value="history">
+            History
+          </Tabs.Trigger>
+          <Tabs.Trigger className={TABS} value="chat">
+            Chat
+          </Tabs.Trigger>
+        </Tabs.List>
+
+        <Tabs.Content value="page" className={PANEL + " min-h-0 flex-1 overflow-y-auto"}>
+          {node ? (
+            <div className="space-y-5">
+              <label className="block">
+                <span className="label-caps">Status</span>
+                <select
+                  value={node.status}
+                  onChange={(e) => void patchMeta(node.id, { status: e.target.value })}
+                  className="mt-1 w-full border-b border-edge bg-transparent py-1 text-sm text-ink focus:border-accent focus:outline-none"
+                >
+                  {STATUSES.map((status) => (
+                    <option key={status.value} value={status.value}>
+                      {status.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block">
+                <span className="label-caps">Synopsis</span>
+                <textarea
+                  rows={4}
+                  value={synopsisDraft}
+                  placeholder="One line for the corkboard."
+                  onChange={(e) => setSynopsisDraft(e.target.value)}
+                  onBlur={() => {
+                    if (synopsisDraft !== node.synopsis) {
+                      void patchMeta(node.id, { synopsis: synopsisDraft });
+                    }
+                  }}
+                  className="mt-1 w-full resize-none border-b border-edge bg-transparent py-1 text-sm text-muted placeholder:text-faint focus:border-accent focus:outline-none"
+                />
+              </label>
+
+              <label className="block">
+                <span className="label-caps">Target words</span>
+                <input
+                  type="number"
+                  min={0}
+                  step={50}
+                  value={targetDraft}
+                  placeholder="e.g. 1500"
+                  onChange={(e) => setTargetDraft(e.target.value)}
+                  onBlur={() => {
+                    const parsed = targetDraft.trim() === "" ? null : Number(targetDraft);
+                    if (parsed !== null && (!Number.isFinite(parsed) || parsed < 0)) return;
+                    if (parsed !== (node.targetWords ?? null)) {
+                      void patchMeta(node.id, { targetWords: parsed });
+                    }
+                  }}
+                  className="mt-1 w-full border-b border-edge bg-transparent py-1 text-sm text-muted focus:border-accent focus:outline-none"
+                />
+              </label>
+
+              <dl className="space-y-1.5 text-xs">
+                <div className="flex justify-between gap-2">
+                  <dt className="text-faint">Words</dt>
+                  <dd className="font-mono text-muted">
+                    {node.wordCount.toLocaleString("en-US")}
+                    {node.targetWords
+                      ? ` / ${node.targetWords.toLocaleString("en-US")}`
+                      : ""}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt className="text-faint">Type</dt>
+                  <dd className="text-muted">{node.docType}</dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt className="text-faint">Updated</dt>
+                  <dd className="font-mono text-muted">
+                    {node.updatedAt.slice(0, 16).replace("T", " ")}
+                  </dd>
+                </div>
+              </dl>
+
+              <p className="font-mono text-[10px] leading-4 text-faint">
+                {node.filePath}
+              </p>
+            </div>
+          ) : (
+            <p className="font-serif text-sm italic text-faint">
+              Nothing selected. The page will tell its own story here.
+            </p>
+          )}
+        </Tabs.Content>
+
+        <Tabs.Content value="session" className={PANEL + " min-h-0 flex-1 overflow-y-auto"}>
+          <div className="space-y-6">
+            <div>
+              <p className="label-caps">Today</p>
+              <p className="mt-1 font-serif text-4xl tracking-tight">
+                {todayWords.toLocaleString("en-US")}
+                {goal ? (
+                  <span className="ml-2 text-base text-faint">
+                    / {goal.toLocaleString("en-US")}
+                  </span>
+                ) : null}
+              </p>
+              {goal ? (
+                <div className="mt-2 h-0.5 w-full bg-layer-2">
+                  <div
+                    className="h-0.5 bg-accent transition-[width]"
+                    style={{
+                      width: `${Math.min(100, (todayWords / goal) * 100)}%`,
+                    }}
+                  />
+                </div>
+              ) : null}
+              <label className="mt-3 flex items-baseline gap-2 text-xs text-faint">
+                daily goal
+                <input
+                  type="number"
+                  min={0}
+                  step={50}
+                  defaultValue={goal ?? ""}
+                  placeholder="—"
+                  onBlur={(e) => {
+                    const parsed = e.target.value.trim() === "" ? null : Number(e.target.value);
+                    if (parsed !== null && (!Number.isFinite(parsed) || parsed <= 0)) return;
+                    if (parsed !== goal) void setGoal(parsed);
+                  }}
+                  className="w-20 border-b border-edge bg-transparent py-0.5 text-right text-sm text-muted focus:border-accent focus:outline-none"
+                />
+              </label>
+            </div>
+
+            <div>
+              <p className="label-caps">Ninety days</p>
+              <div className="mt-2 flex gap-[3px] overflow-x-auto pb-1">
+                {weeks.map((week, wi) => (
+                  <div key={wi} className="flex flex-col gap-[3px]">
+                    {week.map((cell, ci) =>
+                      cell === null ? (
+                        <span key={ci} className="h-2.5 w-2.5" />
+                      ) : (
+                        <span
+                          key={ci}
+                          title={`${cell.date} · ${cell.words.toLocaleString("en-US")} words`}
+                          className="h-2.5 w-2.5 rounded-[2px]"
+                          style={{ backgroundColor: heatColor(cell.words) }}
+                        />
+                      ),
+                    )}
+                  </div>
+                ))}
+              </div>
+              <p className="mt-1 text-[10px] text-faint">
+                lighter is quiet · darker is a good day
+              </p>
+            </div>
+          </div>
+        </Tabs.Content>
+
+        <Tabs.Content value="prose" className={PANEL + " min-h-0 flex-1 overflow-y-auto"}>
+          <ProsePanel />
+        </Tabs.Content>
+
+        <Tabs.Content value="history" className={PANEL + " min-h-0 flex-1 overflow-y-auto"}>
+          <HistoryPanel />
+        </Tabs.Content>
+
+        <Tabs.Content value="chat" className="min-h-0 flex-1">
+          <ChatPanel />
+        </Tabs.Content>
+      </Tabs.Root>
+    </aside>
+  );
+}
+
+function heatColor(words: number): string {
+  if (words <= 0) return "var(--layer-2)";
+  const percent = words < 200 ? 25 : words < 500 ? 55 : 90;
+  return `color-mix(in srgb, var(--accent) ${percent}%, transparent)`;
+}
+
+interface HeatCell {
+  date: string;
+  words: number;
+}
+
+/** GitHub-style 13×7 grid, Monday-first, oldest on the left. */
+function buildHeatmap(
+  stats: { date: string; netWords: number }[],
+  today: string,
+): (HeatCell | null)[][] {
+  const byDate = new Map(stats.map((row) => [row.date, row.netWords]));
+  const cells: (HeatCell | null)[] = [];
+  const start = new Date(`${today}T00:00:00`);
+  start.setDate(start.getDate() - 89);
+  for (let i = 0; i < 90; i += 1) {
+    const date = isoDate(start);
+    cells.push({ date, words: byDate.get(date) ?? 0 });
+    start.setDate(start.getDate() + 1);
+  }
+  // Pad the front so the first column begins on a Monday.
+  const first = new Date(`${cells[0]?.date ?? today}T00:00:00`);
+  const mondayOffset = (first.getDay() + 6) % 7;
+  const padded: (HeatCell | null)[] = [
+    ...Array<null>(mondayOffset).fill(null),
+    ...cells,
+  ];
+  const weeks: (HeatCell | null)[][] = [];
+  for (let i = 0; i < padded.length; i += 7) {
+    weeks.push(padded.slice(i, i + 7));
+  }
+  return weeks;
+}

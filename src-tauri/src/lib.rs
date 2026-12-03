@@ -1,0 +1,122 @@
+//! Skribsto application library: Tauri wiring, command surface, storage layer.
+//!
+//! Phase 1 scope:
+//! - [`error`] — unified serializable [`AppError`].
+//! - [`models`] — wire-format structs kept 1:1 with `src/types/index.ts`.
+//! - [`db`] — XDG paths, SQLite connections, versioned migrations (FTS5).
+//! - [`commands::system`] — app metadata + storage self-test.
+
+pub mod ai;
+pub mod commands;
+pub mod db;
+pub mod error;
+pub mod fs;
+pub mod models;
+
+use std::path::PathBuf;
+
+pub use error::{AppError, AppResult};
+
+/// State managed by Tauri and injected into commands.
+///
+/// Holds the resolved XDG directories for this user:
+/// - `config_dir` — `~/.config/skribsto` (user-level settings, provider profiles)
+/// - `data_dir`   — `~/.local/share/skribsto` (global app database, recent projects)
+/// - `cache_dir`  — `~/.cache/skribsto` (regenerable caches; safe to delete)
+///
+/// Note: API keys are NEVER stored here or in a project's `project.json`;
+/// they go to the Linux keyring (Phase 6).
+#[derive(Clone)]
+pub struct AppState {
+    pub config_dir: PathBuf,
+    pub data_dir: PathBuf,
+    pub cache_dir: PathBuf,
+}
+
+/// Entry point called by `main.rs`.
+pub fn run() {
+    tauri::Builder::default()
+        .setup(|app| {
+            let paths = db::xdg_paths().map_err(|e| e.to_string())?;
+            db::init_dirs(&paths).map_err(|e| e.to_string())?;
+
+            let state = AppState {
+                config_dir: paths.config_dir.clone(),
+                data_dir: paths.data_dir.clone(),
+                cache_dir: paths.cache_dir.clone(),
+            };
+
+            // Warm up the global app database so first launch is instant and
+            // migration failures surface immediately (rather than on first use).
+            let app_db = state.data_dir.join("app.db");
+            if let Err(err) = db::open_db(&app_db) {
+                eprintln!("[skribsto] WARNING: could not initialize app database at {app_db:?}: {err}");
+            }
+
+            app.manage(state);
+            Ok(())
+        })
+        .plugin(tauri_plugin_dialog::init())
+        .invoke_handler(tauri::generate_handler![
+            commands::system::app_info,
+            commands::system::db_self_test,
+            commands::project::create_project,
+            commands::project::open_project,
+            commands::project::list_recents,
+            commands::project::forget_project,
+            commands::project::reindex_project,
+            commands::document::list_documents,
+            commands::document::get_document,
+            commands::document::create_document,
+            commands::document::update_document_meta,
+            commands::document::set_document_content,
+            commands::document::reorder_document,
+            commands::document::rebalance_folder,
+            commands::document::delete_document,
+            commands::document::restore_document,
+            commands::document::purge_document,
+            commands::search::search_project,
+            commands::stats::stats_project,
+            commands::settings::get_setting,
+            commands::settings::set_setting,
+            commands::slop::get_custom_slop_words,
+            commands::slop::set_custom_slop_words,
+            commands::codex::list_codex,
+            commands::codex::get_codex,
+            commands::codex::create_codex,
+            commands::codex::update_codex,
+            commands::codex::delete_codex,
+            commands::codex::list_codex_links,
+            commands::codex::link_codex,
+            commands::codex::unlink_codex,
+            commands::ai::list_ai_profiles,
+            commands::ai::save_ai_profile,
+            commands::ai::delete_ai_profile,
+            commands::ai::set_default_ai_profile,
+            commands::ai::set_ai_key,
+            commands::ai::has_ai_key,
+            commands::ai::clear_ai_key,
+            commands::ai::key_backend,
+            commands::ai::test_ai_profile,
+            commands::ai::detect_ollama,
+            commands::ai::cancel_chat_stream,
+            commands::ai::list_chat_messages,
+            commands::ai::clear_chat,
+            commands::ai::preview_context,
+            commands::ai::chat_stream,
+            commands::ai::get_style_dna,
+            commands::ai::set_style_dna,
+            commands::ai::ai_transform,
+            commands::ai::continue_writing,
+            commands::ai::audit_prose,
+            commands::snapshots::create_snapshot,
+            commands::snapshots::list_snapshots,
+            commands::snapshots::get_snapshot,
+            commands::snapshots::restore_snapshot,
+            commands::snapshots::delete_snapshot,
+            commands::export::export_manuscript,
+            commands::export::save_export,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running Skribsto");
+}

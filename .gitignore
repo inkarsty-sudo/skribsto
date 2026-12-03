@@ -1,0 +1,15 @@
+# Node / frontend build output
+node_modules/
+dist/
+*.local
+npm-debug.log*
+
+# Rust / Tauri build output
+src-tauri/target/
+src-tauri/gen/schemas/
+
+# Editor / OS noise
+.DS_Store
+*.log
+.idea/
+.vscode/

@@ -1,0 +1,37 @@
+name: release
+
+# Cut a release by tagging: `git tag v0.2.0 && git push origin v0.2.0`.
+# The job builds the Linux bundles (.deb, .rpm, .AppImage) and attaches them
+# to a draft GitHub release for a human to review and publish.
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  linux-bundles:
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build and bundle
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: "Skribsto ${{ github.ref_name }}"
+          releaseBody: "Linux bundles: .deb, .rpm, .AppImage. Install whichever your distro prefers."
+          releaseDraft: true
+          prerelease: false
