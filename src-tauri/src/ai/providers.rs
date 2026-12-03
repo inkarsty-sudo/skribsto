@@ -142,6 +142,8 @@ async fn stream_openai_compatible<F>(
     client: &Client,
     req: &ChatRequest<'_>,
     mut on_delta: F,
+where
+    F: FnMut(&str) -> AppResult<bool>,
 ) -> AppResult<(String, bool)> {
     let base = effective_base_url(req.kind, req.base_url);
     if base.is_empty() {
@@ -217,6 +219,8 @@ async fn stream_ollama<F>(
     client: &Client,
     req: &ChatRequest<'_>,
     mut on_delta: F,
+where
+    F: FnMut(&str) -> AppResult<bool>,
 ) -> AppResult<(String, bool)> {
     let base = effective_base_url(req.kind, req.base_url);
     let url = format!("{base}/api/chat");
@@ -287,6 +291,8 @@ async fn stream_anthropic<F>(
     client: &Client,
     req: &ChatRequest<'_>,
     mut on_delta: F,
+where
+    F: FnMut(&str) -> AppResult<bool>,
 ) -> AppResult<(String, bool)> {
     let base = effective_base_url(req.kind, req.base_url);
     let key = req
@@ -372,6 +378,8 @@ async fn stream_gemini<F>(
     client: &Client,
     req: &ChatRequest<'_>,
     mut on_delta: F,
+where
+    F: FnMut(&str) -> AppResult<bool>,
 ) -> AppResult<(String, bool)> {
     let base = effective_base_url(req.kind, req.base_url);
     let key = req
