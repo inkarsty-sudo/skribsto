@@ -9,6 +9,8 @@ import { invoke } from "@tauri-apps/api/core";
 import type {
   AppErrorPayload,
   AppInfo,
+  CodexEntry,
+  CodexLink,
   DailyStat,
   DbStatus,
   DocumentContent,
@@ -172,6 +174,90 @@ export async function purgeDocument(
   id: string,
 ): Promise<DocumentNode[]> {
   return invoke<DocumentNode[]>("purge_document", { root, id });
+}
+
+// ---------------------------------------------------------------------------
+// Story Bible (Codex)
+// ---------------------------------------------------------------------------
+
+export async function listCodex(root: string): Promise<CodexEntry[]> {
+  return invoke<CodexEntry[]>("list_codex", { root });
+}
+
+export async function getCodex(root: string, id: string): Promise<CodexEntry> {
+  return invoke<CodexEntry>("get_codex", { root, id });
+}
+
+export async function createCodex(
+  root: string,
+  entryType: string,
+  name: string,
+): Promise<CodexEntry> {
+  return invoke<CodexEntry>("create_codex", {
+    root,
+    entry_type: entryType,
+    name,
+  });
+}
+
+export async function updateCodex(
+  root: string,
+  id: string,
+  name: string,
+  entryType: string,
+  summary: string,
+  aliases: string[],
+  inject: string,
+  traitsJson: string,
+  notes: string,
+): Promise<CodexEntry> {
+  return invoke<CodexEntry>("update_codex", {
+    root,
+    id,
+    name,
+    entry_type: entryType,
+    summary,
+    aliases,
+    inject,
+    traits_json: traitsJson,
+    notes,
+  });
+}
+
+export async function deleteCodex(root: string, id: string): Promise<void> {
+  return invoke<void>("delete_codex", { root, id });
+}
+
+export async function listCodexLinks(root: string): Promise<CodexLink[]> {
+  return invoke<CodexLink[]>("list_codex_links", { root });
+}
+
+export async function linkCodex(
+  root: string,
+  sourceId: string,
+  targetId: string,
+  relationLabel: string,
+): Promise<void> {
+  return invoke<void>("link_codex", {
+    root,
+    source_id: sourceId,
+    target_id: targetId,
+    relation_label: relationLabel,
+  });
+}
+
+export async function unlinkCodex(
+  root: string,
+  sourceId: string,
+  targetId: string,
+  relationLabel: string,
+): Promise<void> {
+  return invoke<void>("unlink_codex", {
+    root,
+    source_id: sourceId,
+    target_id: targetId,
+    relation_label: relationLabel,
+  });
 }
 
 // ---------------------------------------------------------------------------

@@ -311,7 +311,10 @@ export type EditorViewMode =
   | "corkboard"
   | "outliner"
   | "split"
-  | "scrivenings";
+  | "scrivenings"
+  | "codex";
+
+export type ViewMode = EditorViewMode;
 
 /** Tier-1 local heuristic categories + Tier-2 AI auditor categories. */
 export type DiagnosticCategory =

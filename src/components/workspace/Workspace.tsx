@@ -2,13 +2,30 @@ import { useEffect, useRef, useState } from "react";
 import { PanelRight, Search } from "lucide-react";
 import { highlightParts } from "../../lib/highlight";
 import { useEditorStore } from "../../stores/editorStore";
+import { useCodex } from "../../stores/codexStore";
 import { useProject } from "../../stores/projectStore";
 import { useUI } from "../../stores/uiStore";
+import type { ViewMode } from "../../types";
 import { BinderTree } from "../binder/BinderTree";
+import { CodexEntryEditor } from "../codex/CodexEntryEditor";
+import { CodexPanel } from "../codex/CodexPanel";
 import { CommandPalette } from "../layout/CommandPalette";
 import { StatusBar } from "../layout/StatusBar";
 import { ManuscriptPane } from "../editor/ManuscriptPane";
 import { InspectorPane } from "../inspector/InspectorPane";
+import { CorkboardView } from "../views/CorkboardView";
+import { OutlinerView } from "../views/OutlinerView";
+import { ScriveningsView } from "../views/ScriveningsView";
+import { SplitView } from "../views/SplitView";
+
+const VIEWS: { id: ViewMode; label: string }[] = [
+  { id: "editor", label: "Editor" },
+  { id: "corkboard", label: "Cards" },
+  { id: "outliner", label: "Table" },
+  { id: "scrivenings", label: "Continuous" },
+  { id: "split", label: "Split" },
+  { id: "codex", label: "Codex" },
+];
 
 function Highlighted({ text, query }: { text: string; query: string }) {
   return (
@@ -56,7 +73,7 @@ function ResizeHandle({ side }: { side: "left" | "right" }) {
   );
 }
 
-/** The three-pane studio: binder, page, inspector. Zen collapses it all. */
+/** The three-pane studio: binder/codex, the active view, inspector. */
 export function Workspace() {
   const current = useProject((s) => s.current)!;
   const close = useProject((s) => s.close);
@@ -71,6 +88,10 @@ export function Workspace() {
   const panes = useUI((s) => s.panes);
   const rightOpen = useUI((s) => s.rightOpen);
   const toggleRight = useUI((s) => s.toggleRight);
+  const viewMode = useUI((s) => s.viewMode);
+  const setViewMode = useUI((s) => s.setViewMode);
+  const leftTab = useUI((s) => s.leftTab);
+  const setLeftTab = useUI((s) => s.setLeftTab);
 
   const liveWords = useEditorStore((s) => s.liveWords);
 
@@ -78,6 +99,11 @@ export function Workspace() {
   const [zenCountVisible, setZenCountVisible] = useState(false);
   const zenCountTimer = useRef<number | null>(null);
   const searchBoxRef = useRef<HTMLDivElement>(null);
+
+  // The Story Bible is project-scoped: load it whenever a novel opens.
+  useEffect(() => {
+    void useCodex.getState().load();
+  }, [current.root]);
 
   useEffect(() => {
     const onPointerDown = (event: MouseEvent) => {
@@ -130,6 +156,27 @@ export function Workspace() {
           </span>
         )}
 
+        <nav
+          aria-label="Views"
+          className="ml-4 hidden items-center gap-0.5 rounded-lg border border-edge p-0.5 lg:flex"
+        >
+          {VIEWS.map((view) => (
+            <button
+              key={view.id}
+              type="button"
+              aria-pressed={viewMode === view.id}
+              onClick={() => setViewMode(view.id)}
+              className={`rounded-md px-2 py-0.5 text-xs transition-colors ${
+                viewMode === view.id
+                  ? "bg-layer-2 text-ink"
+                  : "text-faint hover:text-muted"
+              }`}
+            >
+              {view.label}
+            </button>
+          ))}
+        </nav>
+
         <div className="ml-auto flex items-center gap-4">
           <button
             type="button"
@@ -167,7 +214,7 @@ export function Workspace() {
               }}
               placeholder="Search the manuscript…"
               aria-label="Search the manuscript"
-              className="w-64 border-b border-edge bg-transparent py-1 pl-5 text-sm placeholder:text-faint focus:border-accent focus:outline-none md:w-80"
+              className="w-56 border-b border-edge bg-transparent py-1 pl-5 text-sm placeholder:text-faint focus:border-accent focus:outline-none xl:w-72"
             />
 
             {openResults && results !== null && (
@@ -184,6 +231,7 @@ export function Workspace() {
                       className="block w-full rounded px-2.5 py-2 text-left hover:bg-layer-2"
                       onClick={() => {
                         void select(hit.documentId);
+                        setViewMode("editor");
                         setOpenResults(false);
                       }}
                     >
@@ -210,11 +258,45 @@ export function Workspace() {
       </header>
 
       <div className="flex min-h-0 flex-1">
-        <div className="min-h-0 shrink-0" style={{ width: panes.left }}>
-          <BinderTree />
+        <div
+          className="flex min-h-0 shrink-0 flex-col"
+          style={{ width: panes.left }}
+        >
+          <div className="flex shrink-0 border-b border-edge">
+            {(
+              [
+                ["binder", "Binder"],
+                ["codex", "Codex"],
+              ] as const
+            ).map(([tab, label]) => (
+              <button
+                key={tab}
+                type="button"
+                aria-pressed={leftTab === tab}
+                onClick={() => setLeftTab(tab)}
+                className={`flex-1 border-b px-3 py-2 text-xs transition-colors ${
+                  leftTab === tab
+                    ? "border-accent text-ink"
+                    : "border-transparent text-faint hover:text-muted"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="min-h-0 flex-1">
+            {leftTab === "binder" ? <BinderTree /> : <CodexPanel />}
+          </div>
         </div>
         <ResizeHandle side="left" />
-        <ManuscriptPane />
+
+        {viewMode === "editor" && <ManuscriptPane />}
+        {viewMode === "corkboard" && <CorkboardView />}
+        {viewMode === "outliner" && <OutlinerView />}
+        {viewMode === "scrivenings" && <ScriveningsView />}
+        {viewMode === "split" && <SplitView />}
+        {viewMode === "codex" && <CodexEntryEditor />}
+
         {rightOpen && (
           <>
             <ResizeHandle side="right" />

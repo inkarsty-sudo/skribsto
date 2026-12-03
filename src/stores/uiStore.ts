@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { ThemeName } from "../types";
+import type { ThemeName, ViewMode } from "../types";
 
 export interface Toast {
   id: number;
@@ -46,7 +46,13 @@ interface UIState {
   paletteOpen: boolean;
   rightOpen: boolean;
   panes: PaneSizes;
+  /** Which center view the studio is showing. */
+  viewMode: ViewMode;
+  /** Left pane tab: Binder tree or Story Bible list. */
+  leftTab: "binder" | "codex";
 
+  setViewMode: (viewMode: ViewMode) => void;
+  setLeftTab: (tab: "binder" | "codex") => void;
   setTheme: (theme: ThemeName) => void;
   cycleTheme: () => void;
   toast: (kind: Toast["kind"], text: string) => void;
@@ -72,6 +78,11 @@ export const useUI = create<UIState>((set, get) => ({
   paletteOpen: false,
   rightOpen: true,
   panes: loadPaneSizes(),
+  viewMode: "editor",
+  leftTab: "binder",
+
+  setViewMode: (viewMode) => set({ viewMode }),
+  setLeftTab: (leftTab) => set({ leftTab }),
 
   setTheme: (theme) => {
     document.documentElement.dataset.theme = theme;

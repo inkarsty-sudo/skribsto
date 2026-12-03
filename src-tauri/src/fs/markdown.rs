@@ -9,11 +9,13 @@ use std::collections::BTreeMap;
 
 use crate::error::{AppError, AppResult};
 
-/// One frontmatter value: a scalar string or a flow-style list.
+/// One frontmatter value: a scalar, a flow-style list, or an indented mapping.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FmValue {
     Scalar(String),
     List(Vec<String>),
+    /// `key:` followed by indented `sub: value` lines (used for traits).
+    Map(Vec<(String, String)>),
 }
 
 /// Ordered (alphabetical) so rendered files are deterministic diffs.
@@ -41,15 +43,23 @@ impl Frontmatter {
     pub fn set_list(&mut self, key: &str, items: Vec<String>) {
         self.insert(key.to_string(), FmValue::List(items));
     }
+
+    /// Indented `key:` mapping block (used by codex traits).
+    pub fn map(&self, key: &str) -> Vec<(String, String)> {
+        match self.get(key) {
+            Some(FmValue::Map(pairs)) => pairs.clone(),
+            _ => Vec::new(),
+        }
+    }
 }
 
 /// Split a document into (frontmatter, body). A file without a leading
 /// `---` block is treated as all body (frontmatter empty).
 pub fn split(raw: &str) -> AppResult<(Frontmatter, String)> {
     let raw = raw.strip_prefix('\u{feff}').unwrap_or(raw);
-    let mut lines = raw.lines();
+    let lines: Vec<&str> = raw.lines().collect();
 
-    let Some(first) = lines.next() else {
+    let Some(first) = lines.first() else {
         return Ok((Frontmatter::new(), String::new()));
     };
     if first.trim_end_matches('\r') != "---" {
@@ -57,29 +67,71 @@ pub fn split(raw: &str) -> AppResult<(Frontmatter, String)> {
     }
 
     let mut fm = Frontmatter::new();
-    let mut body_lines: Vec<&str> = Vec::new();
+    let mut body_start = lines.len();
     let mut closed = false;
+    let mut index = 1;
 
-    for line in lines {
-        let trimmed = line.trim_end_matches('\r');
+    while index < lines.len() {
+        let line = lines[index].trim_end_matches('\r');
         if !closed {
-            if trimmed == "---" {
+            if line == "---" {
                 closed = true;
-                continue;
+                index += 1;
+                body_start = index;
+                break;
             }
+            let trimmed = line.trim();
             // Comments and blank lines inside the block are ignored.
-            let t = trimmed.trim();
-            if t.is_empty() || t.starts_with('#') {
+            if trimmed.is_empty() || trimmed.starts_with('#') {
+                index += 1;
                 continue;
             }
-            if let Some((key, value)) = t.split_once(':') {
+            if let Some((key, value)) = trimmed.split_once(':') {
                 let key = key.trim();
-                if !key.is_empty() {
-                    fm.insert(key.to_string(), parse_value(value.trim()));
+                if key.is_empty() {
+                    index += 1;
+                    continue;
                 }
+                if value.trim().is_empty() {
+                    // Indented mapping: collect `  sub: value` lines.
+                    let mut entries: Vec<(String, String)> = Vec::new();
+                    index += 1;
+                    while index < lines.len() {
+                        let next = lines[index].trim_end_matches('\r');
+                        let indent = next.len() - next.trim_start().len();
+                        let next_trimmed = next.trim();
+                        if next_trimmed.is_empty()
+                            || next_trimmed.starts_with('#')
+                            || indent == 0
+                        {
+                            break;
+                        }
+                        if let Some((sub_key, sub_value)) = next_trimmed.split_once(':') {
+                            entries.push((
+                                sub_key.trim().to_string(),
+                                parse_value(sub_value.trim()),
+                            ));
+                        }
+                        index += 1;
+                    }
+                    fm.insert(
+                        key.to_string(),
+                        FmValue::Map(
+                            entries
+                                .into_iter()
+                                .map(|(k, v)| match v {
+                                    FmValue::Scalar(s) => (k, s),
+                                    FmValue::List(items) => (k, items.join(", ")),
+                                    _ => (k, String::new()),
+                                })
+                                .collect(),
+                        ),
+                    );
+                    continue;
+                }
+                fm.insert(key.to_string(), parse_value(value.trim()));
             }
-        } else {
-            body_lines.push(line);
+            index += 1;
         }
     }
 
@@ -89,7 +141,7 @@ pub fn split(raw: &str) -> AppResult<(Frontmatter, String)> {
         ));
     }
 
-    let mut body = body_lines.join("\n");
+    let mut body = lines[body_start..].join("\n");
     if !body.is_empty() {
         body.push('\n');
     }
@@ -187,6 +239,9 @@ fn render_value(value: &FmValue) -> String {
                 .join(", ");
             format!("[{inner}]")
         }
+        // Mappings render as an indented block; the caller appends them after
+        // the key with a newline (see `render`).
+        FmValue::Map(_) => String::new(),
     }
 }
 
@@ -195,10 +250,26 @@ fn render_value(value: &FmValue) -> String {
 pub fn render(fm: &Frontmatter, body: &str) -> String {
     let mut out = String::from("---\n");
     for (key, value) in fm {
-        out.push_str(key);
-        out.push_str(": ");
-        out.push_str(&render_value(value));
-        out.push('\n');
+        match value {
+            FmValue::Map(entries) if entries.is_empty() => {}
+            FmValue::Map(entries) => {
+                out.push_str(key);
+                out.push_str(":\n");
+                for (sub_key, sub_value) in entries {
+                    out.push_str("  ");
+                    out.push_str(&render_scalar(sub_key));
+                    out.push_str(": ");
+                    out.push_str(&render_scalar(sub_value));
+                    out.push('\n');
+                }
+            }
+            other => {
+                out.push_str(key);
+                out.push_str(": ");
+                out.push_str(&render_value(other));
+                out.push('\n');
+            }
+        }
     }
     out.push_str("---\n\n");
     out.push_str(body.trim_end_matches('\n'));
@@ -244,6 +315,33 @@ mod tests {
     #[test]
     fn unterminated_block_is_an_error() {
         assert!(split("---\ntitle: x\n").is_err());
+    }
+
+    #[test]
+    fn roundtrips_indented_mappings() {
+        let mut fm = Frontmatter::new();
+        fm.set("name", "Mara Voss");
+        fm.insert(
+            "traits".to_string(),
+            FmValue::Map(vec![
+                ("role".to_string(), "protagonist".to_string()),
+                ("age".to_string(), "34".to_string()),
+                ("note".to_string(), "fears: open water".to_string()),
+            ]),
+        );
+        let rendered = render(&fm, "She kept her own counsel.\n");
+        let (parsed, body) = split(&rendered).unwrap();
+        assert_eq!(parsed.scalar("name").unwrap(), "Mara Voss");
+        assert_eq!(
+            parsed.map("traits"),
+            vec![
+                ("role".to_string(), "protagonist".to_string()),
+                ("age".to_string(), "34".to_string()),
+                ("note".to_string(), "fears: open water".to_string()),
+            ]
+        );
+        assert_eq!(body, "She kept her own counsel.\n");
+        assert!(rendered.contains("traits:\n  role: protagonist\n"));
     }
 
     #[test]

@@ -78,6 +78,14 @@ pub fn run() {
             commands::stats::stats_project,
             commands::settings::get_setting,
             commands::settings::set_setting,
+            commands::codex::list_codex,
+            commands::codex::get_codex,
+            commands::codex::create_codex,
+            commands::codex::update_codex,
+            commands::codex::delete_codex,
+            commands::codex::list_codex_links,
+            commands::codex::link_codex,
+            commands::codex::unlink_codex,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Skribsto");

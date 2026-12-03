@@ -166,6 +166,23 @@ mark {
 }
 
 /* --------------------------------------------------------------------------
+   Codex mentions: dotted underline, quiet until hovered.
+   -------------------------------------------------------------------------- */
+.pm-codex {
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--ink-faint);
+  cursor: pointer;
+}
+
+.pm-codex:hover {
+  text-decoration-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* --------------------------------------------------------------------------
    Focus mode: only the paragraph under the cursor stays lit.
    -------------------------------------------------------------------------- */
 .pm-focus .ProseMirror > * {

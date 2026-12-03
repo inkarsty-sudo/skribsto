@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Editor } from "@tiptap/core";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -7,8 +7,11 @@ import type { EditorView } from "@tiptap/pm/view";
 import { htmlToMd, mdToHtml } from "../../lib/markdownIO";
 import { useProject } from "../../stores/projectStore";
 import { useEditorStore } from "../../stores/editorStore";
+import { useCodex } from "../../stores/codexStore";
 import { useUI } from "../../stores/uiStore";
 import { focusModePlugin } from "./focusPlugin";
+import { codexMentionsPlugin, refreshCodexIndex } from "./codexDecoration";
+import { CodexHoverCard } from "../codex/CodexHoverCard";
 
 interface Props {
   documentId: string;
@@ -25,9 +28,28 @@ function countWords(text: string): number {
   return text.split(/\s+/).filter(Boolean).length;
 }
 
+function parseAliases(aliasesJson: string): string[] {
+  try {
+    const parsed: unknown = JSON.parse(aliasesJson);
+    if (Array.isArray(parsed)) {
+      return parsed.filter((alias): alias is string => typeof alias === "string");
+    }
+  } catch {
+    /* malformed aliases are ignored, not fatal */
+  }
+  return [];
+}
+
+interface HoverState {
+  id: string;
+  x: number;
+  y: number;
+}
+
 /**
  * The manuscript surface: TipTap over the stored Markdown, autosaved to the
  * disk-first pipeline (file first, index second) with a 900 ms debounce.
+ * Codex mentions are underlined live; hovering one opens the quick-look card.
  */
 export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
   const saveContent = useProject((s) => s.saveContent);
@@ -38,11 +60,14 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
   const setLiveWords = useEditorStore((s) => s.setLiveWords);
   const focus = useUI((s) => s.focus);
   const typewriter = useUI((s) => s.typewriter);
+  const entries = useCodex((s) => s.entries);
+  const highlight = useCodex((s) => s.highlight);
 
   const timerRef = useRef<number | null>(null);
   const editorRef = useRef<Editor | null>(null);
   const typewriterRef = useRef(typewriter);
   const lastCenterRef = useRef(0);
+  const [hover, setHover] = useState<HoverState | null>(null);
   typewriterRef.current = typewriter;
 
   const flush = useCallback(
@@ -61,7 +86,12 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
 
   const editor = useEditor(
     {
-      extensions: [StarterKit, Placeholder.configure({ placeholder: "Begin…" }), focusModePlugin],
+      extensions: [
+        StarterKit,
+        Placeholder.configure({ placeholder: "Begin…" }),
+        focusModePlugin,
+        codexMentionsPlugin,
+      ],
       content: mdToHtml(body),
       editorProps: {
         attributes: { class: "manuscript", spellcheck: "true" },
@@ -89,6 +119,21 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
     editorRef.current = editor;
   }, [editor]);
 
+  // Keep the mention index in sync with the Story Bible, then nudge the
+  // editor so decorations rebuild even without a document change.
+  useEffect(() => {
+    const items = (entries ?? [])
+      .filter(() => highlight)
+      .map((entry) => ({
+        id: entry.id,
+        terms: [entry.name, ...parseAliases(entry.aliasesJson)].map((term) =>
+          term.toLowerCase(),
+        ),
+      }));
+    refreshCodexIndex(items);
+    if (editor) editor.view.dispatch(editor.state.tr);
+  }, [entries, highlight, editor]);
+
   // Flush unsaved prose when leaving a page (or unmounting the editor).
   useEffect(() => {
     return () => {
@@ -114,9 +159,52 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
     return <p className="text-sm text-faint">Setting the page…</p>;
   }
 
+  const hoveredEntry = hover
+    ? (entries ?? []).find((entry) => entry.id === hover.id) ?? null
+    : null;
+
+  const openEntry = (id: string) => {
+    setHover(null);
+    useCodex.getState().select(id);
+    useUI.getState().setViewMode("codex");
+  };
+
   return (
-    <div className={focus ? "pm-focus" : undefined}>
+    <div
+      className={focus ? "pm-focus" : undefined}
+      onMouseOver={(event) => {
+        const target = (event.target as HTMLElement).closest?.(
+          "[data-codex-id]",
+        ) as HTMLElement | null;
+        if (target?.dataset.codexId) {
+          setHover({
+            id: target.dataset.codexId,
+            x: event.clientX + 14,
+            y: event.clientY + 18,
+          });
+        } else {
+          setHover(null);
+        }
+      }}
+      onClick={(event) => {
+        const target = (event.target as HTMLElement).closest?.(
+          "[data-codex-id]",
+        ) as HTMLElement | null;
+        if (target?.dataset.codexId) {
+          event.preventDefault();
+          openEntry(target.dataset.codexId);
+        }
+      }}
+    >
       <EditorContent editor={editor} />
+      {hover && hoveredEntry && (
+        <CodexHoverCard
+          entry={hoveredEntry}
+          x={hover.x}
+          y={hover.y}
+          onOpen={openEntry}
+        />
+      )}
     </div>
   );
 }
