@@ -148,7 +148,7 @@ hands you the native save dialog. Research notes never leave the studio.
 
 | Symptom | Fix |
 |---|---|
-| `Could not get lock … dpkg` while installing | `unattended-upgrades` is still running after boot — the installer waits up to 10 minutes for it. If it never clears: `systemctl status apt-daily-upgrade.service`. **Never delete the lock file.** |
+| `Could not get lock … dpkg` while installing | `unattended-upgrades` is still running after boot — the installer waits up to 10 minutes for it. If it never clears: `sudo systemctl stop apt-daily-upgrade.service`, then `sudo dpkg --configure -a`, then re-run. In a hurry? `install.sh --appimage` skips apt entirely. **Never delete the lock file.** |
 | Installer seems to ignore new behaviour | `raw.githubusercontent.com` caches the script for a few minutes after a push — wait and re-run, or append `?v=2` to the URL to bypass the cache |
 | AppImage warns about webkit | install the runtime the warning names (`libwebkit2gtk-4.1-0 …` on Debian/Ubuntu) |
 | Keyring unavailable | keys fall back to a 0600 file under the project; nothing breaks |
