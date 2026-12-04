@@ -1,8 +1,9 @@
 name: release
 
 # Cut a release by tagging: `git tag v0.2.0 && git push origin v0.2.0`.
-# The job builds the Linux bundles (.deb, .rpm, .AppImage) and attaches them
-# to a draft GitHub release for a human to review and publish.
+# The job builds the Linux bundles (.deb, .rpm, .AppImage) and publishes
+# them on a public release — install.sh resolves releases/latest, which
+# never returns drafts.
 
 on:
   push:
@@ -19,11 +20,44 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
+
+      # GitHub's ubuntu images ship without a Rust toolchain, and
+      # tauri-action does not install one; without this step `cargo`
+      # is simply missing and the build dies in seconds.
+      - uses: dtolnay/rust-toolchain@stable
+
+      # Registry + target cache: retries and follow-up tags compile in
+      # minutes instead of a cold-start crawl.
+      - uses: Swatinem/rust-cache@v2
+
+      # The ubuntu runner image lacks the webkit/GTK development libraries
+      # the sys-crates probe for; without them the build dies in seconds.
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libgtk-3-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev
 
       - name: Install frontend dependencies
         run: npm ci
+
+      # Environment probe: annotations are readable even when log storage
+      # is not, so the runner's capabilities are recorded up front.
+      - name: Probe environment
+        run: |
+          echo "::notice::rustc $(rustc --version) / cargo $(cargo --version)"
+          for lib in webkit2gtk-4.1 gtk+-3.0 ayatana-appindicator3-1 librsvg-2.0; do
+            if pkg-config --exists "$lib"; then
+              echo "::notice::pkg-config has $lib"
+            else
+              echo "::error title=env::missing system library: $lib"
+            fi
+          done
 
       - name: Build and bundle
         uses: tauri-apps/tauri-action@v0
@@ -32,6 +66,6 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: "Skribsto ${{ github.ref_name }}"
-          releaseBody: "Linux bundles: .deb, .rpm, .AppImage. Install whichever your distro prefers."
-          releaseDraft: true
+          releaseBody: "**Beta.** Linux bundles: .deb, .rpm, .AppImage. Install whichever your distro prefers — or run install.sh from the repo root."
+          releaseDraft: false
           prerelease: false

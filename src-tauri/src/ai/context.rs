@@ -214,7 +214,7 @@ pub fn build(input: ContextInput) -> AppResult<ContextPreview> {
     }
 
     // 5. Conversation history (reported as a part; sent as real messages).
-    let mut history_tokens = 0usize;
+    let history_tokens;
     if !input.history.is_empty() {
         let rendered = input
             .history
@@ -229,7 +229,7 @@ pub fn build(input: ContextInput) -> AppResult<ContextPreview> {
         asm.used += history_tokens;
         asm.parts.push(ContextPart {
             kind: "history".to_string(),
-            label: "Conversation",
+            label: "Conversation".to_string(),
             chars: rendered.chars().count(),
             tokens: history_tokens,
         });

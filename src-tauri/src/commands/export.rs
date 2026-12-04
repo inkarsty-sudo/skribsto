@@ -34,19 +34,21 @@ fn children_map(docs: &[Document]) -> HashMap<Option<String>, Vec<&Document>> {
         map.entry(doc.parent_id.clone()).or_default().push(doc);
     }
     for list in map.values_mut() {
-        list.sort_by(|a, b| a.sort_order.cmp(&b.sort_order));
+        // `sort_by_key` + `f64::total_cmp`: NaN-safe ordering (a poisoned
+        // row must never make the comparator panic inside a sort).
+        list.sort_by(|a, b| a.sort_order.total_cmp(&b.sort_order));
     }
     map
 }
 
 /// Depth-first walk of the outline, skipping research notes and deleted rows.
-fn walk(docs: &[Document]) -> Vec<&Document> {
-    let map = children_map(docs);
-    let mut out = Vec::new();
-    fn visit(
-        map: &HashMap<Option<String>, Vec<&Document>>,
+fn walk<'a>(docs: &'a [Document]) -> Vec<&'a Document> {
+    // Built inline: a local `map` would die before `out` (which borrows it)
+    // could be returned.
+    fn visit<'a>(
+        map: &HashMap<Option<String>, Vec<&'a Document>>,
         parent: Option<String>,
-        out: &mut Vec<&Document>,
+        out: &mut Vec<&'a Document>,
     ) {
         for doc in map.get(&parent).into_iter().flatten() {
             if in_outline(doc) {
@@ -55,7 +57,8 @@ fn walk(docs: &[Document]) -> Vec<&Document> {
             visit(map, Some(doc.id.clone()), out);
         }
     }
-    visit(&map, None, &mut out);
+    let mut out = Vec::new();
+    visit(&children_map(docs), None, &mut out);
     out
 }
 
@@ -121,7 +124,7 @@ fn render_text(meta: &ProjectMeta, docs: &[&Document], bodies: &[String]) -> Str
         out.push('\n');
         out.push_str(&"-".repeat(doc.title.chars().count().min(72)));
         out.push('\n');
-        out.push_str(strip_markdown(body.trim()));
+        out.push_str(&strip_markdown(body.trim()));
         out.push('\n');
     }
     out

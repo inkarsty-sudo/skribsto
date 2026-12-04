@@ -6,6 +6,8 @@
 //! - [`db`] — XDG paths, SQLite connections, versioned migrations (FTS5).
 //! - [`commands::system`] — app metadata + storage self-test.
 
+use tauri::Manager;
+
 pub mod ai;
 pub mod commands;
 pub mod db;

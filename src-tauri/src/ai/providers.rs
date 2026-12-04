@@ -71,7 +71,7 @@ pub fn chat_client() -> AppResult<Client> {
 pub async fn stream_chat(
     client: &Client,
     req: &ChatRequest<'_>,
-    mut on_delta: impl FnMut(&str) -> AppResult<bool>,
+    mut on_delta: impl FnMut(&str) -> AppResult<bool> + Send,
 ) -> AppResult<(String, bool)> {
     match req.kind {
         ProfileKind::Openai | ProfileKind::Custom => {
@@ -138,11 +138,14 @@ fn openai_messages(req: &ChatRequest<'_>) -> Vec<Value> {
     messages
 }
 
-async fn stream_openai_compatible(
+async fn stream_openai_compatible<F>(
     client: &Client,
     req: &ChatRequest<'_>,
-    on_delta: &mut dyn FnMut(&str) -> AppResult<bool>,
-) -> AppResult<(String, bool)> {
+    mut on_delta: F,
+) -> AppResult<(String, bool)>
+where
+    F: FnMut(&str) -> AppResult<bool>,
+{
     let base = effective_base_url(req.kind, req.base_url);
     if base.is_empty() {
         return Err(AppError::validation(
@@ -172,7 +175,6 @@ async fn stream_openai_compatible(
     let mut stream = response.bytes_stream();
     let mut buffer = LineBuffer::new();
     let mut full = String::new();
-    let mut cancelled = false;
 
     while let Some(item) = stream.next().await {
         let chunk = item.map_err(network_err)?;
@@ -181,7 +183,7 @@ async fn stream_openai_compatible(
                 continue;
             };
             if payload == "[DONE]" {
-                return Ok((full, cancelled));
+                return Ok((full, false));
             }
             if payload.is_empty() {
                 continue;
@@ -200,24 +202,26 @@ async fn stream_openai_compatible(
                 continue;
             }
             full.push_str(text);
-            if !on_delta(text)? {
-                cancelled = true;
+            if on_delta(text)? {
                 return Ok((full, true));
             }
         }
     }
-    Ok((full, cancelled))
+    Ok((full, false))
 }
 
 // ---------------------------------------------------------------------------
 // Ollama (NDJSON)
 // ---------------------------------------------------------------------------
 
-async fn stream_ollama(
+async fn stream_ollama<F>(
     client: &Client,
     req: &ChatRequest<'_>,
-    on_delta: &mut dyn FnMut(&str) -> AppResult<bool>,
-) -> AppResult<(String, bool)> {
+    mut on_delta: F,
+) -> AppResult<(String, bool)>
+where
+    F: FnMut(&str) -> AppResult<bool>,
+{
     let base = effective_base_url(req.kind, req.base_url);
     let url = format!("{base}/api/chat");
     let mut messages = Vec::new();
@@ -267,7 +271,7 @@ async fn stream_ollama(
                 .unwrap_or("");
             if !text.is_empty() {
                 full.push_str(text);
-                if !on_delta(text)? {
+                if on_delta(text)? {
                     return Ok((full, true));
                 }
             }
@@ -283,11 +287,14 @@ async fn stream_ollama(
 // Anthropic (SSE)
 // ---------------------------------------------------------------------------
 
-async fn stream_anthropic(
+async fn stream_anthropic<F>(
     client: &Client,
     req: &ChatRequest<'_>,
-    on_delta: &mut dyn FnMut(&str) -> AppResult<bool>,
-) -> AppResult<(String, bool)> {
+    mut on_delta: F,
+) -> AppResult<(String, bool)>
+where
+    F: FnMut(&str) -> AppResult<bool>,
+{
     let base = effective_base_url(req.kind, req.base_url);
     let key = req
         .api_key
@@ -344,7 +351,7 @@ async fn stream_anthropic(
                         .unwrap_or("");
                     if !text.is_empty() {
                         full.push_str(text);
-                        if !on_delta(text)? {
+                        if on_delta(text)? {
                             return Ok((full, true));
                         }
                     }
@@ -368,11 +375,14 @@ async fn stream_anthropic(
 // Gemini (SSE)
 // ---------------------------------------------------------------------------
 
-async fn stream_gemini(
+async fn stream_gemini<F>(
     client: &Client,
     req: &ChatRequest<'_>,
-    on_delta: &mut dyn FnMut(&str) -> AppResult<bool>,
-) -> AppResult<(String, bool)> {
+    mut on_delta: F,
+) -> AppResult<(String, bool)>
+where
+    F: FnMut(&str) -> AppResult<bool>,
+{
     let base = effective_base_url(req.kind, req.base_url);
     let key = req
         .api_key
@@ -444,7 +454,7 @@ async fn stream_gemini(
                     continue;
                 }
                 full.push_str(text);
-                if !on_delta(text)? {
+                if on_delta(text)? {
                     return Ok((full, true));
                 }
             }
@@ -542,8 +552,9 @@ pub async fn test_profile(
                     (true, "reached the API".to_string())
                 }
                 Ok(response) => {
+                    let status = response.status();
                     let detail = error_detail(response).await;
-                    (false, format!("HTTP {}: {detail}", response.status()))
+                    (false, format!("HTTP {status}: {detail}"))
                 }
                 Err(err) => (false, format!("network: {err}")),
             }
@@ -571,8 +582,9 @@ pub async fn test_profile(
                     (true, "reached the API".to_string())
                 }
                 Ok(response) => {
+                    let status = response.status();
                     let detail = error_detail(response).await;
-                    (false, format!("HTTP {}: {detail}", response.status()))
+                    (false, format!("HTTP {status}: {detail}"))
                 }
                 Err(err) => (false, format!("network: {err}")),
             }
@@ -595,8 +607,9 @@ pub async fn test_profile(
                     (true, "reached the API".to_string())
                 }
                 Ok(response) => {
+                    let status = response.status();
                     let detail = error_detail(response).await;
-                    (false, format!("HTTP {}: {detail}", response.status()))
+                    (false, format!("HTTP {status}: {detail}"))
                 }
                 Err(err) => (false, format!("network: {err}")),
             }

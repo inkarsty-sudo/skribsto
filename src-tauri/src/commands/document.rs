@@ -11,7 +11,6 @@ use crate::commands::project::{self, open_project_conn};
 use crate::error::{AppError, AppResult};
 use crate::fs::markdown::{self, Frontmatter};
 use crate::models::{DocStatus, DocType, Document, DocumentContent, SaveOutcome};
-use crate::AppState;
 
 const DOC_COLS: &str = "id, parent_id, doc_type, title, sort_order, status, \
                         pov_character_id, synopsis, word_count, target_words, \

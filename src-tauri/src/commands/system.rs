@@ -17,9 +17,9 @@ pub fn app_info(state: State<AppState>) -> AppResult<AppInfo> {
         app_name: "Skribsto".to_string(),
         version: env!("CARGO_PKG_VERSION").to_string(),
         xdg: XdgPaths {
-            config_dir: state.config_dir.display().to_string(),
-            data_dir: state.data_dir.display().to_string(),
-            cache_dir: state.cache_dir.display().to_string(),
+            config_dir: state.config_dir.clone(),
+            data_dir: state.data_dir.clone(),
+            cache_dir: state.cache_dir.clone(),
         },
         platform: PlatformInfo {
             os: std::env::consts::OS.to_string(),

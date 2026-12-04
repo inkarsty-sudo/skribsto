@@ -51,18 +51,18 @@ pub fn xdg_paths() -> AppResult<XdgPaths> {
     let home = dirs::home_dir()
         .ok_or_else(|| AppError::config("could not resolve the user's home directory"))?;
 
-    let from_env = |var: &std::ffi::OsStr, sub: &str| -> Option<PathBuf> {
+    let from_env = |var: &str| -> Option<PathBuf> {
         std::env::var_os(var).map(PathBuf::from)
     };
 
     Ok(XdgPaths {
-        config_dir: from_env(std::ffi::OsStr::new("XDG_CONFIG_HOME"), "config")
+        config_dir: from_env("XDG_CONFIG_HOME")
             .unwrap_or_else(|| home.join(".config"))
             .join("skribsto"),
-        data_dir: from_env(std::ffi::OsStr::new("XDG_DATA_HOME"), "data")
+        data_dir: from_env("XDG_DATA_HOME")
             .unwrap_or_else(|| home.join(".local/share"))
             .join("skribsto"),
-        cache_dir: from_env(std::ffi::OsStr::new("XDG_CACHE_HOME"), "cache")
+        cache_dir: from_env("XDG_CACHE_HOME")
             .unwrap_or_else(|| home.join(".cache"))
             .join("skribsto"),
     })
@@ -85,20 +85,20 @@ pub fn open_db(path: &Path) -> AppResult<Connection> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    let conn = Connection::open(path)?;
+    let mut conn = Connection::open(path)?;
     conn.execute_batch(
         "PRAGMA journal_mode = WAL;
          PRAGMA synchronous = NORMAL;
          PRAGMA foreign_keys = ON;",
     )?;
-    run_migrations(&conn)?;
+    run_migrations(&mut conn)?;
     Ok(conn)
 }
 
 /// Apply every migration newer than the database's `PRAGMA user_version`.
 /// Each migration runs inside its own transaction and records itself in
 /// `schema_migrations` for observability.
-pub fn run_migrations(conn: &Connection) -> AppResult<()> {
+pub fn run_migrations(conn: &mut Connection) -> AppResult<()> {
     conn.execute_batch(
         "CREATE TABLE IF NOT EXISTS schema_migrations (
              version    INTEGER PRIMARY KEY,

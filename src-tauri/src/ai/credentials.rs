@@ -36,7 +36,7 @@ fn keyring_get(profile_id: &str) -> Result<Option<String>, String> {
 
 fn keyring_delete(profile_id: &str) -> Result<(), String> {
     let entry = keyring::Entry::new(SERVICE, profile_id).map_err(|err| err.to_string())?;
-    match entry.delete_credential() {
+    match entry.delete_password() {
         Ok(()) => Ok(()),
         Err(keyring::Error::NoEntry) => Ok(()),
         Err(err) => Err(err.to_string()),

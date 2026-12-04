@@ -48,7 +48,15 @@ export function ProjectLauncher() {
   return (
     <div className="flex min-h-screen flex-col">
       <header className="mx-auto flex w-full max-w-2xl items-center justify-between px-6 pt-8">
-        <span className="label-caps">Skribsto</span>
+        <span className="flex items-baseline gap-2">
+          <span className="label-caps">Skribsto</span>
+          <span
+            className="rounded-full border border-edge px-1.5 py-px font-mono text-[9px] uppercase tracking-widest text-faint"
+            title="Beta software — the data is safe; the edges are not yet polished."
+          >
+            beta
+          </span>
+        </span>
         <ThemeDots />
       </header>
 
