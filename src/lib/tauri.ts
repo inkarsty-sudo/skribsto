@@ -19,6 +19,7 @@ import type {
   CloudProject,
   CodexEntry,
   CodexLink,
+  BibleSuggestion,
   EntryAppearance,
   KnowledgeItem,
   KnowledgeKind,
@@ -299,6 +300,34 @@ export async function entryMentions(
     root,
     entryId: entryId,
   });
+}
+
+/** Prominent orphan names in the manuscript that lack a Story Bible entry. */
+export async function listBibleSuggestions(
+  root: string,
+): Promise<BibleSuggestion[]> {
+  return invoke<BibleSuggestion[]>("bible_suggestions", { root });
+}
+
+/** One-click accept: create the entry with an inferred type. */
+export async function acceptBibleSuggestion(
+  root: string,
+  name: string,
+): Promise<CodexEntry> {
+  return invoke<CodexEntry>("accept_bible_suggestion", { root, name });
+}
+
+/** Hide a candidate for good (persists across rescans). */
+export async function dismissBibleSuggestion(
+  root: string,
+  key: string,
+): Promise<void> {
+  return invoke<void>("dismiss_bible_suggestion", { root, key });
+}
+
+/** Bring back every dismissed candidate. */
+export async function restoreBibleSuggestions(root: string): Promise<void> {
+  return invoke<void>("restore_bible_suggestions", { root });
 }
 
 // ---------------------------------------------------------------------------

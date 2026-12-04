@@ -4,12 +4,16 @@
 //! inject/traits in frontmatter, rich notes as the body); `index.db` mirrors
 //! them and is rebuilt by re-indexing, same as manuscripts.
 
+use std::collections::{HashMap, HashSet};
+
 use rusqlite::{params, Connection, Row};
 
 use crate::commands::project::{expand_tilde, open_project_conn};
 use crate::error::{AppError, AppResult};
 use crate::fs::markdown::{Frontmatter, FmValue};
-use crate::models::{CodexEntry, CodexEntryType, CodexLink, EntryAppearance, InjectMode};
+use crate::models::{
+    BibleSuggestion, CodexEntry, CodexEntryType, CodexLink, EntryAppearance, InjectMode,
+};
 
 const CODEX_COLS: &str = "id, entry_type, name, aliases_json, summary, traits_json, \
                           notes, inject_mode, image_path, file_path, created_at, updated_at";
@@ -407,6 +411,619 @@ pub fn entry_mentions(root: String, entry_id: String) -> AppResult<Vec<EntryAppe
     Ok(appearances)
 }
 
+// ---------------------------------------------------------------------------
+// Living Story Bible (wishlist #803): scan the manuscript for prominent
+// orphan names that deserve a codex entry, suggest them, and let the author
+// accept (one click) or dismiss (persisted) each candidate. The book stays
+// the truth — suggestions are recomputed from the prose on every scan.
+// ---------------------------------------------------------------------------
+
+/// Hard cap on the suggestion list shown in the panel.
+const MAX_SUGGESTIONS: usize = 12;
+/// A single-word candidate must appear at least this many times to be
+/// suggested; multi-word names ("Iron Concord") qualify on first sight.
+const MIN_SINGLE_MENTIONS: u32 = 2;
+/// Longest run of consecutive capitalised words treated as one name.
+const MAX_RUN_WORDS: usize = 4;
+/// Context window (chars) kept around a candidate's first mention.
+const SNIPPET_AFTER: usize = 120;
+
+/// Words that are never candidates on their own: pronouns, function words,
+/// sentence-adverbs, interjections, titles, chapter furniture, numbers.
+/// Lowercased; compared against lowercased runs.
+const STOP_CAPS: &[&str] = &[
+    // pronouns & determiners
+    "i", "me", "my", "mine", "he", "she", "his", "her", "him", "it", "its",
+    "we", "us", "our", "ours", "you", "your", "yours", "they", "them",
+    "their", "theirs", "this", "that", "these", "those", "there", "here",
+    "where", "when", "how", "why", "what", "who", "whom", "whose",
+    // articles, conjunctions, prepositions
+    "a", "an", "the", "and", "but", "or", "nor", "so", "yet", "as", "of",
+    "in", "on", "at", "to", "for", "by", "with", "from", "into", "onto",
+    "off", "out", "over", "under", "up", "down", "again", "once",
+    // verb fragments & contractions
+    "is", "are", "was", "were", "be", "been", "being", "am", "do", "does",
+    "did", "done", "have", "has", "had", "not", "no", "yes", "all", "any",
+    "both", "each", "few", "more", "most", "other", "others", "such",
+    "only", "own", "same", "too", "very", "don't", "doesn't", "isn't",
+    "aren't", "wasn't", "weren't", "can't", "won't", "wouldn't",
+    "shouldn't", "couldn't", "ain't", "he's", "she's", "it's", "we're",
+    "they're", "you're", "you've", "we've", "they've", "that's", "what's",
+    "let's", "i'm", "i've", "i'll",
+    // modals & adverbs opening a sentence (months like "may"/"march" stay
+    // candidates on purpose — a dismissal is one click, a missed name forever)
+    "could", "would", "should", "will", "might", "must",
+    "actually", "soon", "later", "finally", "eventually", "meanwhile",
+    "afterwards", "afterward", "however", "therefore", "thus", "moreover",
+    "furthermore", "nevertheless", "although", "though", "instead",
+    "anyway", "also", "perhaps", "maybe", "probably", "certainly",
+    "surely", "obviously", "clearly", "exactly", "indeed", "somehow",
+    "somewhere", "anywhere", "then", "twice", "suddenly", "yesterday",
+    "tomorrow", "today", "tonight", "everything", "something", "nothing",
+    "anything", "someone", "everyone", "nobody", "everybody", "much",
+    "many",
+    // interjections & address
+    "oh", "ah", "eh", "hmm", "hey", "hello", "hi", "okay", "ok", "well",
+    "now", "please", "thanks", "thank", "welcome", "sorry", "excuse",
+    "pardon", "dear",
+    // titles (single-word runs only — "Lord Vashkire" survives)
+    "mr", "mrs", "ms", "dr", "sir", "lord", "lady", "madam", "monsieur",
+    "madame", "mademoiselle", "professor", "saint",
+    // chapter furniture
+    "chapter", "part", "book", "volume", "page", "scene", "prologue",
+    "epilogue", "interlude", "appendix", "excerpt",
+    // numbers as words
+    "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
+    "ten", "eleven", "twelve", "thirteen", "twenty", "thirty", "forty",
+    "fifty", "hundred", "thousand", "million", "first", "second", "third",
+    // French sentence-openers
+    "je", "tu", "il", "elle", "nous", "vous", "ils", "elles", "on", "se",
+    "sa", "son", "ses", "mon", "ma", "mes", "ton", "ta", "tes", "notre",
+    "vos", "me", "te", "lui", "y", "en", "ce", "cet", "cette", "ces",
+    "mais", "et", "donc", "ni", "car", "si", "comme", "quand", "lorsque",
+    "alors", "ensuite", "puis", "enfin", "cependant", "pourtant",
+    "toutefois", "néanmoins", "maintenant", "toujours", "jamais",
+    "encore", "souvent", "parfois", "déjà", "soudain", "tout", "toute",
+    "tous", "toutes", "oui", "non", "bon", "bien", "voici", "voilà",
+    "hier", "demain", "aujourd'hui", "beaucoup", "plusieurs", "tellement",
+    "hé", "que", "qui", "dont", "où", "quoi", "est", "sont", "été", "ont",
+    "avait", "était", "plus", "moins", "très", "est-ce",
+];
+
+/// Subset of [`STOP_CAPS`] allowed to open a multi-word run. Titles and
+/// personal-address words are excluded here so "Lord Vashkire" survives
+/// while "He entered" does not.
+const FIRST_STOP: &[&str] = &[
+    "i", "me", "my", "mine", "he", "she", "his", "her", "him", "it", "its",
+    "we", "us", "our", "ours", "you", "your", "yours", "they", "them",
+    "their", "theirs", "this", "that", "these", "those", "there", "here",
+    "where", "when", "how", "why", "what", "who", "whom", "whose", "a",
+    "an", "the", "and", "but", "or", "nor", "so", "yet", "as", "of", "in",
+    "on", "at", "to", "for", "by", "with", "from", "into", "onto", "off",
+    "out", "over", "under", "up", "down", "again", "once", "is", "are",
+    "was", "were", "be", "been", "being", "am", "do", "does", "did",
+    "done", "have", "has", "had", "not", "no", "yes", "all", "any",
+    "both", "each", "few", "more", "most", "other", "others", "such",
+    "only", "own", "same", "too", "very", "don't", "doesn't", "isn't",
+    "aren't", "wasn't", "weren't", "can't", "won't", "wouldn't",
+    "shouldn't", "couldn't", "ain't", "he's", "she's", "it's", "we're",
+    "they're", "you're", "you've", "we've", "they've", "that's",
+    "what's", "let's", "i'm", "i've", "i'll", "could", "would", "should",
+    "will", "might", "must", "actually", "soon", "later", "finally",
+    "eventually", "meanwhile", "afterwards", "afterward", "however",
+    "therefore", "thus", "moreover", "furthermore", "nevertheless",
+    "although", "though", "instead", "anyway", "also", "perhaps",
+    "maybe", "probably", "certainly", "surely", "obviously", "clearly",
+    "exactly", "indeed", "somehow", "somewhere", "anywhere", "then",
+    "twice", "suddenly", "yesterday", "tomorrow", "today", "tonight",
+    "everything", "something", "nothing", "anything", "someone",
+    "everyone", "nobody", "everybody", "much", "many",
+    "oh", "ah", "eh", "hmm", "hey", "hello", "hi", "okay", "ok",
+    "well", "now", "please", "thanks", "thank", "welcome", "sorry",
+    "excuse", "pardon", "dear", "chapter", "part", "book", "volume",
+    "page", "scene", "prologue", "epilogue", "interlude", "appendix",
+    "excerpt", "one", "two", "three", "four", "five", "six", "seven",
+    "eight", "nine", "ten", "eleven", "twelve", "thirteen", "twenty",
+    "thirty", "forty", "fifty", "hundred", "thousand", "million",
+    "first", "second", "third", "je", "tu", "il", "elle", "nous", "vous",
+    "ils", "elles", "on", "se", "sa", "son", "ses", "mon", "ma", "mes",
+    "ton", "ta", "tes", "notre", "vos", "me", "te", "lui", "y", "en",
+    "ce", "cet", "cette", "ces", "mais", "et", "donc", "ni", "car", "si",
+    "comme", "quand", "lorsque", "alors", "ensuite", "puis", "enfin",
+    "cependant", "pourtant", "toutefois", "néanmoins", "maintenant",
+    "toujours", "jamais", "encore", "souvent", "parfois", "déjà",
+    "soudain", "tout", "toute", "tous", "toutes", "oui", "non", "bon",
+    "bien", "voici", "voilà", "hier", "demain", "aujourd'hui", "beaucoup",
+    "plusieurs", "tellement", "hé", "que", "qui", "dont", "où", "quoi",
+    "est", "sont", "été", "ont", "avait", "était", "plus", "moins",
+    "très",
+];
+
+/// Leading articles are dropped when forming a candidate key so "The Iron
+/// Concord" and "Iron Concord" merge into one suggestion.
+const ARTICLES: &[&str] = &["the", "a", "an", "le", "la", "les", "un", "une", "du", "de", "des"];
+
+/// A word token from the prose, with byte offsets for snippet extraction.
+struct WordRef<'a> {
+    text: &'a str,
+    start: usize,
+    end: usize,
+    capped: bool,
+}
+
+/// Tokenise prose into words: runs of alphanumerics, keeping internal
+/// apostrophes and hyphens ("d'Ardenne", "Jean-Luc", "O'Brien") so names
+/// survive intact. Trailing punctuation is trimmed off each token.
+fn words_in(text: &str) -> Vec<WordRef<'_>> {
+    let is_join = |c: char| c == '\'' || c == '’' || c == '-';
+    let mut words = Vec::new();
+    let mut start: Option<usize> = None;
+    let mut end: Option<usize> = None;
+    let mut prev_alnum = false;
+    for (idx, c) in text.char_indices() {
+        let joins = is_join(c)
+            && prev_alnum
+            && text[idx + c.len_utf8()..]
+                .starts_with(|n: char| n.is_alphanumeric());
+        if c.is_alphanumeric() || joins {
+            if start.is_none() {
+                start = Some(idx);
+            }
+            end = Some(idx + c.len_utf8());
+            prev_alnum = true;
+        } else {
+            if let (Some(s), Some(e)) = (start.take(), end.take()) {
+                if let Some(w) = push_word(text, s, e) {
+                    words.push(w);
+                }
+            }
+            prev_alnum = false;
+        }
+    }
+    if let (Some(s), Some(e)) = (start, end) {
+        if let Some(w) = push_word(text, s, e) {
+            words.push(w);
+        }
+    }
+    words
+}
+
+/// Trim edge punctuation off a raw token; returns `None` when nothing
+/// word-like remains (a stray quote, a lone hyphen...).
+fn push_word(text: &str, s: usize, e: usize) -> Option<WordRef<'_>> {
+    let raw = &text[s..e];
+    let trimmed = raw.trim_matches(|c: char| c == '\'' || c == '’' || c == '-');
+    if trimmed.is_empty() {
+        return None;
+    }
+    let leading = raw.len() - raw.trim_start_matches(|c: char| c == '\'' || c == '’' || c == '-').len();
+    let start = s + leading;
+    Some(WordRef {
+        text: trimmed,
+        start,
+        end: start + trimmed.len(),
+        capped: trimmed.chars().next().is_some_and(|c| c.is_uppercase()),
+    })
+}
+
+/// Maximal runs of consecutive capitalised words on one line — the shape
+/// prose gives proper names. Runs longer than [`MAX_RUN_WORDS`] are cut.
+fn candidate_runs(text: &str) -> Vec<Vec<&str>> {
+    let words = words_in(text);
+    let mut runs = Vec::new();
+    let mut i = 0;
+    while i < words.len() {
+        if !words[i].capped || words[i].text.chars().count() < 2 {
+            i += 1;
+            continue;
+        }
+        let mut j = i + 1;
+        while j < words.len() && j - i < MAX_RUN_WORDS {
+            if !words[j].capped || words[j].text.chars().count() < 2 {
+                break;
+            }
+            let gap = &text[words[j - 1].end..words[j].start];
+            if gap.contains('\n') || !gap.chars().all(char::is_whitespace) {
+                break;
+            }
+            j += 1;
+        }
+        runs.push(words[i..j].iter().map(|w| w.text).collect());
+        i = j;
+    }
+    runs
+}
+
+/// Lowercase a run into its candidate key, or `None` when the run is noise.
+fn run_key(words: &[&str]) -> Option<String> {
+    if words.is_empty() {
+        return None;
+    }
+    let mut lowered: Vec<String> = words.iter().map(|w| w.to_lowercase()).collect();
+    while lowered.len() > 1 && ARTICLES.contains(&lowered[0].as_str()) {
+        lowered.remove(0);
+    }
+    for w in &lowered {
+        if w.chars().any(|c| c.is_numeric()) {
+            return None; // "B-29", "C-3PO": codenames, not names.
+        }
+    }
+    if lowered.len() == 1 {
+        let w = lowered[0].as_str();
+        if w.chars().count() < 3 || STOP_CAPS.contains(&w) {
+            return None;
+        }
+    } else if FIRST_STOP.contains(&lowered[0].as_str()) {
+        return None;
+    }
+    let key = lowered.join(" ");
+    if key.chars().count() < 3 {
+        return None;
+    }
+    Some(key)
+}
+
+/// Word list of a name with articles stripped, for coverage comparisons.
+fn key_words(name: &str) -> Vec<String> {
+    let mut words: Vec<String> = name
+        .to_lowercase()
+        .split_whitespace()
+        .map(|w| w.to_string())
+        .filter(|w| !w.is_empty())
+        .collect();
+    while words.len() > 1 && ARTICLES.contains(&words[0].as_str()) {
+        words.remove(0);
+    }
+    words
+}
+
+/// Is `needle` a consecutive phrase inside `hay`? (Word-level, not
+/// substring — "king" does not match "kingdom".)
+fn phrase_in(hay: &[String], needle: &[String]) -> bool {
+    !needle.is_empty() && needle.len() <= hay.len() && hay.windows(needle.len()).any(|w| w == needle)
+}
+
+/// First word-boundary match of `needle` in the lowered text, as a char
+/// index, or `None`.
+fn find_first(lowered: &[char], needle: &[char]) -> Option<usize> {
+    if needle.is_empty() || needle.len() > lowered.len() {
+        return None;
+    }
+    for i in 0..=(lowered.len() - needle.len()) {
+        if lowered[i..i + needle.len()] != needle[..] {
+            continue;
+        }
+        let before_ok = i == 0 || !lowered[i - 1].is_alphanumeric();
+        let end = i + needle.len();
+        let after_ok = end == lowered.len() || !lowered[end].is_alphanumeric();
+        if before_ok && after_ok {
+            return Some(i);
+        }
+    }
+    None
+}
+
+/// All word-boundary matches (count only) — the counting twin of
+/// [`find_first`], used instead of [`count_mentions`] because the candidate
+/// scan needs per-document char offsets for snippets too.
+fn count_all(lowered: &[char], needle: &[char]) -> u32 {
+    let mut total = 0u32;
+    if needle.is_empty() || needle.len() > lowered.len() {
+        return 0;
+    }
+    for i in 0..=(lowered.len() - needle.len()) {
+        if lowered[i..i + needle.len()] != needle[..] {
+            continue;
+        }
+        let before_ok = i == 0 || !lowered[i - 1].is_alphanumeric();
+        let end = i + needle.len();
+        let after_ok = end == lowered.len() || !lowered[end].is_alphanumeric();
+        if before_ok && after_ok {
+            total += 1;
+        }
+    }
+    total
+}
+
+/// A short window of prose around a candidate's first mention, whitespace
+/// collapsed and ellipsised, for the suggestion row.
+fn snippet(raw: &str, at: usize, needle_chars: usize) -> String {
+    let raw_chars: Vec<char> = raw.chars().collect();
+    if at + needle_chars > raw_chars.len() {
+        return String::new();
+    }
+    let mut start = at;
+    while start > 0 && !raw_chars[start - 1].is_whitespace() {
+        start -= 1;
+    }
+    let mut end = at + needle_chars;
+    while end < raw_chars.len() && !raw_chars[end].is_whitespace() {
+        end += 1;
+    }
+    let mut stop = end;
+    let mut extra = 0;
+    while stop < raw_chars.len() && extra < SNIPPET_AFTER {
+        stop += 1;
+        extra += 1;
+    }
+    let mut collapsed = String::new();
+    let mut last_ws = false;
+    for c in &raw_chars[start..stop] {
+        if c.is_whitespace() {
+            if !last_ws && !collapsed.is_empty() {
+                collapsed.push(' ');
+            }
+            last_ws = true;
+        } else {
+            collapsed.push(*c);
+            last_ws = false;
+        }
+    }
+    let mut out = collapsed.trim().to_string();
+    if start > 0 {
+        out.insert(0, '…');
+    }
+    if stop < raw_chars.len() {
+        out.push('…');
+    }
+    if out.chars().count() > 200 {
+        out = out.chars().take(199).collect::<String>() + "…";
+    }
+    out
+}
+
+/// Every prominent orphan name in the manuscript: capitalised runs that are
+/// not already covered by a codex entry (name or alias, either direction)
+/// and not dismissed by the author. Ranked by mentions, then documents.
+#[tauri::command]
+pub fn bible_suggestions(root: String) -> AppResult<Vec<BibleSuggestion>> {
+    let dir = expand_tilde(&root);
+    let conn = open_project_conn(&dir)?;
+
+    let mut dismissed: HashSet<String> = HashSet::new();
+    {
+        let mut stmt = conn.prepare("SELECT key FROM bible_dismissals")?;
+        let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
+        for key in rows {
+            dismissed.insert(key?);
+        }
+    }
+
+    // Coverage: every name and alias already in the Bible.
+    let mut entry_phrases: Vec<Vec<String>> = Vec::new();
+    {
+        let mut stmt = conn.prepare("SELECT name, aliases_json FROM codex_entries")?;
+        let rows = stmt.query_map([], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })?;
+        for row in rows {
+            let (name, aliases_json) = row?;
+            entry_phrases.push(key_words(&name));
+            let aliases: Vec<String> = serde_json::from_str(&aliases_json).unwrap_or_default();
+            for alias in aliases {
+                let words = key_words(&alias);
+                if !words.is_empty() {
+                    entry_phrases.push(words);
+                }
+            }
+        }
+    }
+
+    let mut stmt = conn.prepare(
+        "SELECT title, file_path FROM documents
+          WHERE deleted_at IS NULL AND doc_type != 'research' AND file_path != ''
+          ORDER BY sort_order",
+    )?;
+    let docs: Vec<(String, String)> = stmt
+        .query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)))?
+        .filter_map(|r| r.ok())
+        .collect();
+    drop(stmt);
+
+    struct Candidate {
+        key: String,
+        surface: String,
+        words: usize,
+        mentions: u32,
+        docs: u32,
+        sample: String,
+        first_doc: String,
+    }
+    let mut candidates: Vec<Candidate> = Vec::new();
+    let mut index: HashMap<String, usize> = HashMap::new();
+
+    for (title, file_path) in &docs {
+        let Ok(raw) = std::fs::read_to_string(dir.join(file_path)) else {
+            continue; // Unwritten page or missing file.
+        };
+        let lowered = raw.to_lowercase();
+        // `to_lowercase` can change the char count (e.g. Turkish İ); when it
+        // does, offsets no longer map back and snippets are skipped.
+        let low_chars: Vec<char> = lowered.chars().collect();
+        let offsets_ok = low_chars.len() == raw.chars().count();
+
+        // A key is counted once per document even when the run shows up
+        // several times in it — count_all already covers every occurrence.
+        let mut counted_here: HashSet<String> = HashSet::new();
+        for run in candidate_runs(&raw) {
+            let Some(key) = run_key(&run) else {
+                continue;
+            };
+            if counted_here.contains(&key) {
+                continue;
+            }
+            let needle: Vec<char> = key.chars().collect();
+            let count = count_all(&low_chars, &needle);
+            if count == 0 {
+                continue;
+            }
+            counted_here.insert(key.clone());
+            if let Some(&pos) = index.get(&key) {
+                candidates[pos].mentions += count;
+                candidates[pos].docs += 1;
+                continue;
+            }
+            let sample = if offsets_ok {
+                find_first(&low_chars, &needle)
+                    .map(|at| snippet(&raw, at, needle.len()))
+                    .unwrap_or_default()
+            } else {
+                String::new()
+            };
+            index.insert(
+                key.clone(),
+                candidates.len(),
+            );
+            candidates.push(Candidate {
+                key,
+                surface: run.join(" "),
+                words: run.len(),
+                mentions: count,
+                docs: 1,
+                sample,
+                first_doc: title.clone(),
+            });
+        }
+    }
+
+    let mut survivors: Vec<Candidate> = candidates
+        .into_iter()
+        .filter(|c| !dismissed.contains(&c.key))
+        .filter(|c| c.mentions >= MIN_SINGLE_MENTIONS || c.words >= 2)
+        .filter(|c| {
+            let words: Vec<String> = c.key.split(' ').map(str::to_string).collect();
+            !entry_phrases
+                .iter()
+                .any(|e| phrase_in(e, &words) || phrase_in(&words, e))
+        })
+        .collect();
+    survivors.sort_by(|a, b| {
+        b.mentions
+            .cmp(&a.mentions)
+            .then(b.docs.cmp(&a.docs))
+            .then(a.key.cmp(&b.key))
+    });
+    survivors.truncate(MAX_SUGGESTIONS);
+
+    Ok(survivors
+        .into_iter()
+        .map(|c| BibleSuggestion {
+            name: c.surface,
+            key: c.key,
+            mentions: c.mentions,
+            docs: c.docs,
+            sample: c.sample,
+            first_doc: c.first_doc,
+        })
+        .collect())
+}
+
+/// Best-guess codex type for an accepted suggestion. Titles and two-word
+/// personal names read as characters; place/faction keywords decide the
+/// rest. The author can always retype the entry afterwards.
+fn infer_type(name: &str) -> CodexEntryType {
+    const PERSON_TITLES: &[&str] = &[
+        "lord", "lady", "king", "queen", "prince", "princess", "sir",
+        "madam", "monsieur", "madame", "commander", "captain", "general",
+        "colonel", "major", "ser", "knight", "doctor", "professor",
+        "father", "mother", "sister", "brother", "aunt", "uncle", "master",
+        "miss", "maester", "emperor", "empress", "sultan", "pharaoh",
+        "cardinal", "bishop", "judge", "sergeant", "corporal", "private",
+    ];
+    const PLACE_WORDS: &[&str] = &[
+        "city", "town", "village", "castle", "keep", "fort", "fortress",
+        "citadel", "palace", "manor", "estate", "island", "mountain",
+        "mount", "hill", "river", "stream", "forest", "woods", "grove",
+        "valley", "canyon", "desert", "sea", "ocean", "lake", "coast",
+        "bay", "cape", "cliff", "harbor", "harbour", "port", "dock",
+        "road", "street", "avenue", "boulevard", "square", "plaza",
+        "market", "bazaar", "temple", "shrine", "cathedral", "church",
+        "mosque", "monastery", "abbey", "tower", "bridge", "hall", "inn",
+        "tavern", "camp", "field", "farm", "garden", "park", "district",
+        "quarter", "province", "region", "kingdom", "realm", "land",
+        "country", "nation", "world", "cave", "cavern", "mine", "quarry",
+        "ruins", "landing", "holdfast", "stronghold", "sanctuary",
+    ];
+    const FACTION_WORDS: &[&str] = &[
+        "court", "guild", "house", "order", "syndicate", "clan", "tribe",
+        "empire", "republic", "union", "pact", "council", "brigade",
+        "company", "legion", "band", "sect", "cult", "academy", "school",
+        "college", "university", "institute", "bank", "fellowship",
+        "brotherhood", "sisterhood", "society", "alliance", "coalition",
+        "league", "confederation", "federation", "dominion", "throne",
+        "crown", "concord", "compact", "cartel", "mafia", "gang", "crew",
+        "fleet", "navy", "army", "regiment", "battalion", "squadron",
+        "troop",
+    ];
+
+    let words = key_words(name);
+    if words.is_empty() {
+        return CodexEntryType::Custom;
+    }
+    let first = words[0].as_str();
+    let last = words[words.len() - 1].as_str();
+    if PERSON_TITLES.contains(&first) {
+        return CodexEntryType::Character;
+    }
+    if PLACE_WORDS.contains(&first) || PLACE_WORDS.contains(&last) {
+        return CodexEntryType::Location;
+    }
+    if FACTION_WORDS.contains(&first) || FACTION_WORDS.contains(&last) {
+        return CodexEntryType::Faction;
+    }
+    CodexEntryType::Character
+}
+
+/// Accept a suggestion: create the codex entry in one click with an
+/// inferred type. The name then stops being suggested (coverage filter).
+#[tauri::command]
+pub fn accept_bible_suggestion(root: String, name: String) -> AppResult<CodexEntry> {
+    let trimmed = name.trim();
+    if trimmed.is_empty() {
+        return Err(AppError::validation("the suggested name is empty"));
+    }
+    if trimmed.chars().count() > 120 {
+        return Err(AppError::validation(
+            "that name is too long for a Story Bible entry",
+        ));
+    }
+    let type_str = match infer_type(trimmed) {
+        CodexEntryType::Character => "character",
+        CodexEntryType::Location => "location",
+        CodexEntryType::Item => "item",
+        CodexEntryType::Faction => "faction",
+        CodexEntryType::Subplot => "subplot",
+        CodexEntryType::Rule => "rule",
+        CodexEntryType::Promise => "promise",
+        CodexEntryType::Custom => "custom",
+    };
+    create_codex(root, type_str.to_string(), trimmed.to_string())
+}
+
+/// Hide a candidate for good: stored by key so the dismissal survives
+/// re-scans of the manuscript.
+#[tauri::command]
+pub fn dismiss_bible_suggestion(root: String, key: String) -> AppResult<()> {
+    let key = key.trim();
+    if key.is_empty() || key.chars().count() > 200 {
+        return Err(AppError::validation("that suggestion key is not usable"));
+    }
+    let conn = open_project_conn(&expand_tilde(&root))?;
+    conn.execute(
+        "INSERT OR IGNORE INTO bible_dismissals (key) VALUES (?1)",
+        params![key],
+    )?;
+    Ok(())
+}
+
+/// Bring back every dismissed candidate ("undo all dismissals").
+#[tauri::command]
+pub fn restore_bible_suggestions(root: String) -> AppResult<()> {
+    let conn = open_project_conn(&expand_tilde(&root))?;
+    conn.execute("DELETE FROM bible_dismissals", [])?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -606,5 +1223,144 @@ mod tests {
         let report = entry_mentions(root, entry.id).unwrap();
         assert_eq!(report.len(), 1);
         assert_eq!(report[0].count, 2);
+    }
+
+    #[test]
+    fn candidates_catch_names_and_ignore_noise() {
+        let text = "Aran Morveil entered. The Silver Court watched.\n\
+                    He said nothing. Suddenly, the hour struck. One morning, \
+                    the Iron Concord agreed.\nChapter Two begins here.";
+        let keys: Vec<String> = candidate_runs(text)
+            .iter()
+            .filter_map(|r| run_key(r))
+            .collect();
+        assert!(keys.contains(&"aran morveil".to_string()));
+        assert!(keys.contains(&"silver court".to_string()));
+        assert!(keys.contains(&"iron concord".to_string()));
+        // Sentence-opening noise never becomes a candidate.
+        assert!(!keys.contains(&"he".to_string()));
+        assert!(!keys.contains(&"suddenly".to_string()));
+        assert!(!keys.contains(&"one".to_string()));
+        assert!(!keys.contains(&"chapter two".to_string()));
+        // Runs never span a line break.
+        assert!(!keys.iter().any(|k| k.contains("struck")));
+    }
+
+    #[test]
+    fn apostrophes_and_hyphens_survive_tokenising() {
+        let text = "D'Ardenne met Jean-Luc and O'Brien at the gate.";
+        let keys: Vec<String> = candidate_runs(text)
+            .iter()
+            .filter_map(|r| run_key(r))
+            .collect();
+        assert!(keys.contains(&"d'ardenne".to_string()));
+        assert!(keys.contains(&"jean-luc".to_string()));
+        assert!(keys.contains(&"o'brien".to_string()));
+    }
+
+    #[test]
+    fn snippet_extracts_a_context_window() {
+        // Longer than SNIPPET_AFTER so the window truncates on both ends.
+        let raw = "Aran Morveil entered the hall quietly while the guards \
+                   looked the other way, and the Iron Concord watched him \
+                   from the far gallery windows of the old palace where \
+                   nothing ever stayed hidden for long.";
+        let lowered: Vec<char> = raw.to_lowercase().chars().collect();
+        let needle: Vec<char> = "aran morveil".chars().collect();
+        let at = find_first(&lowered, &needle).unwrap();
+        let s = snippet(raw, at, needle.len());
+        assert!(s.starts_with("Aran Morveil entered")); // No leading ellipsis.
+        assert!(s.ends_with('…')); // Truncated: more prose follows.
+
+        let needle2: Vec<char> = "iron concord".chars().collect();
+        let at2 = find_first(&lowered, &needle2).unwrap();
+        let s2 = snippet(raw, at2, needle2.len());
+        assert!(s2.starts_with('…')); // Mid-text: leading ellipsis.
+        assert!(s2.contains("Iron Concord"));
+    }
+
+    #[test]
+    fn infer_type_guesses_sensibly() {
+        assert_eq!(infer_type("Lord Vashkire"), CodexEntryType::Character);
+        assert_eq!(infer_type("the Silver Court"), CodexEntryType::Faction);
+        assert_eq!(infer_type("House Vashkire"), CodexEntryType::Faction);
+        assert_eq!(infer_type("Winter Keep"), CodexEntryType::Location);
+        assert_eq!(infer_type("Aran Morveil"), CodexEntryType::Character);
+        // Articles are stripped before guessing.
+        assert_eq!(infer_type("The Iron Concord"), CodexEntryType::Faction);
+    }
+
+    #[test]
+    fn suggestions_hide_covered_and_dismissed_names() {
+        let dir = temp_project();
+        let root = dir.to_string_lossy().to_string();
+        {
+            let conn = open_project_conn(&dir).unwrap();
+            conn.execute(
+                "INSERT INTO documents (id, doc_type, title, sort_order, file_path)
+                 VALUES ('d1', 'chapter', 'One', 1, 'ch1.md')",
+                [],
+            )
+            .unwrap();
+        }
+        std::fs::write(
+            dir.join("ch1.md"),
+            "Aran Morveil entered the hall. The Iron Concord watched from the \
+             gallery.\nAran Morveil said nothing. The Iron Concord agreed.",
+        )
+        .unwrap();
+
+        let suggestions = bible_suggestions(root.clone()).unwrap();
+        let keys: Vec<&str> = suggestions.iter().map(|s| s.key.as_str()).collect();
+        assert!(keys.contains(&"aran morveil"));
+        assert!(keys.contains(&"iron concord"));
+        let aran = suggestions.iter().find(|s| s.key == "aran morveil").unwrap();
+        assert_eq!(aran.mentions, 2);
+        assert_eq!(aran.first_doc, "One");
+        assert!(aran.sample.contains("Aran Morveil"));
+
+        // An entry named "Aran" covers "Aran Morveil" (phrase containment).
+        create_codex(root.clone(), "character".into(), "Aran".into()).unwrap();
+        let suggestions = bible_suggestions(root.clone()).unwrap();
+        assert!(!suggestions.iter().any(|s| s.key == "aran morveil"));
+        assert!(suggestions.iter().any(|s| s.key == "iron concord"));
+
+        // Dismissals persist across scans; restore brings them back.
+        dismiss_bible_suggestion(root.clone(), "iron concord".into()).unwrap();
+        let suggestions = bible_suggestions(root.clone()).unwrap();
+        assert!(!suggestions.iter().any(|s| s.key == "iron concord"));
+        restore_bible_suggestions(root.clone()).unwrap();
+        let suggestions = bible_suggestions(root.clone()).unwrap();
+        assert!(suggestions.iter().any(|s| s.key == "iron concord"));
+    }
+
+    #[test]
+    fn accept_creates_the_entry_and_stops_suggesting() {
+        let dir = temp_project();
+        let root = dir.to_string_lossy().to_string();
+        {
+            let conn = open_project_conn(&dir).unwrap();
+            conn.execute(
+                "INSERT INTO documents (id, doc_type, title, sort_order, file_path)
+                 VALUES ('d1', 'chapter', 'One', 1, 'ch1.md')",
+                [],
+            )
+            .unwrap();
+        }
+        std::fs::write(
+            dir.join("ch1.md"),
+            "The Iron Concord rose. The Iron Concord marched. History waited.",
+        )
+        .unwrap();
+
+        let entry = accept_bible_suggestion(root.clone(), "The Iron Concord".into()).unwrap();
+        assert_eq!(entry.entry_type, CodexEntryType::Faction);
+        assert_eq!(entry.name, "The Iron Concord");
+
+        let suggestions = bible_suggestions(root.clone()).unwrap();
+        assert!(!suggestions.iter().any(|s| s.key == "iron concord"));
+
+        // Junk input is rejected, not stored.
+        assert!(accept_bible_suggestion(root, "   ".into()).is_err());
     }
 }

@@ -418,6 +418,25 @@ pub struct KnowledgeMatrix {
 }
 
 
+/// One "you may want an entry for this" candidate from the manuscript scan
+/// (Living Story Bible, wishlist #803).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BibleSuggestion {
+    /// The candidate as it first appears in the prose (surface form).
+    pub name: String,
+    /// Lowercased, trimmed key — what dismissals are stored under.
+    pub key: String,
+    /// Times the name appears in the scanned prose.
+    pub mentions: u32,
+    /// Distinct documents the name appears in.
+    pub docs: u32,
+    /// One short prose window showing the name in use.
+    pub sample: String,
+    /// Title of the first document the name appeared in.
+    pub first_doc: String,
+}
+
 // ---------------------------------------------------------------------------
 // AI engine (Phase 6)
 // ---------------------------------------------------------------------------

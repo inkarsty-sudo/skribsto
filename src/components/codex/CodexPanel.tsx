@@ -1,6 +1,15 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { Highlighter, Plus } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronUp,
+  Highlighter,
+  Plus,
+  RefreshCw,
+  Sparkles,
+  X,
+} from "lucide-react";
+import { useBible } from "../../stores/bibleStore";
 import { useCodex } from "../../stores/codexStore";
 import { useUI } from "../../stores/uiStore";
 import { useI18n } from "../../lib/i18n";
@@ -43,6 +52,22 @@ export function CodexPanel() {
   const highlight = useCodex((s) => s.highlight);
   const setHighlight = useCodex((s) => s.setHighlight);
   const setViewMode = useUI((s) => s.setViewMode);
+
+  const suggestions = useBible((s) => s.suggestions) ?? [];
+  const bibleLoading = useBible((s) => s.loading);
+  const loadSuggestions = useBible((s) => s.load);
+  const acceptSuggestion = useBible((s) => s.accept);
+  const dismissSuggestion = useBible((s) => s.dismiss);
+  const restoreSuggestions = useBible((s) => s.restore);
+  // Auto-expand when candidates appear; an explicit click wins afterwards.
+  const [openOverride, setOpenOverride] = useState<boolean | null>(null);
+  const open = openOverride ?? suggestions.length > 0;
+
+  // Living Story Bible: rescan the manuscript whenever the tab opens and
+  // whenever the codex changes — coverage depends on its entries.
+  useEffect(() => {
+    void loadSuggestions();
+  }, [loadSuggestions, entries]);
 
   const grouped = useMemo(() => {
     const map = new Map<CodexEntryType, typeof entries>();
@@ -92,6 +117,115 @@ export function CodexPanel() {
           </DropdownMenu.Root>
         </div>
       </div>
+
+      {suggestions.length > 0 && (
+        <div className="shrink-0 border-b border-edge">
+          <button
+            type="button"
+            className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-layer"
+            aria-expanded={open}
+            onClick={() => setOpenOverride(!open)}
+          >
+            <Sparkles
+              className="h-3.5 w-3.5 shrink-0 text-accent"
+              aria-hidden
+            />
+            <span className="label-caps min-w-0 flex-1 truncate">
+              {t("codex.suggestions.title")}
+            </span>
+            <span className="shrink-0 rounded-full bg-layer-2 px-1.5 text-[10px] tabular-nums text-muted">
+              {suggestions.length}
+            </span>
+            {open ? (
+              <ChevronUp
+                className="h-3.5 w-3.5 shrink-0 text-faint"
+                aria-hidden
+              />
+            ) : (
+              <ChevronDown
+                className="h-3.5 w-3.5 shrink-0 text-faint"
+                aria-hidden
+              />
+            )}
+          </button>
+          {open && (
+            <div>
+              <ul className="max-h-64 overflow-y-auto pb-1">
+                {suggestions.map((s) => (
+                  <li
+                    key={s.key}
+                    className="px-3 py-1 hover:bg-layer"
+                  >
+                    <div className="flex items-center gap-1">
+                      <span
+                        className="min-w-0 flex-1 truncate text-sm"
+                        title={s.name}
+                      >
+                        {s.name}
+                      </span>
+                      <span
+                        className="shrink-0 text-[10px] tabular-nums text-faint"
+                        title={t("codex.suggestions.mentionsTip")
+                          .replace("{mentions}", String(s.mentions))
+                          .replace("{docs}", String(s.docs))}
+                      >
+                        {s.mentions}× · {s.docs}
+                      </span>
+                      <button
+                        type="button"
+                        className="btn-icon !h-5 !w-5"
+                        title={t("codex.suggestions.acceptTip")}
+                        aria-label={`${t("codex.suggestions.acceptTip")} — ${s.name}`}
+                        onClick={() => void acceptSuggestion(s.name)}
+                      >
+                        <Plus className="h-3 w-3" aria-hidden />
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-icon !h-5 !w-5"
+                        title={t("codex.suggestions.dismissTip")}
+                        aria-label={`${t("codex.suggestions.dismissTip")} — ${s.name}`}
+                        onClick={() => void dismissSuggestion(s.key)}
+                      >
+                        <X className="h-3 w-3" aria-hidden />
+                      </button>
+                    </div>
+                    {(s.sample || s.firstDoc) && (
+                      <p
+                        className="truncate text-[11px] text-faint"
+                        title={s.sample || undefined}
+                      >
+                        {s.sample || s.firstDoc}
+                      </p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              <div className="flex items-center justify-between gap-2 px-3 pb-2">
+                <button
+                  type="button"
+                  className="truncate text-[11px] text-faint underline-offset-2 hover:text-muted hover:underline"
+                  onClick={() => void restoreSuggestions()}
+                >
+                  {t("codex.suggestions.restore")}
+                </button>
+                <button
+                  type="button"
+                  className="btn-icon !h-5 !w-5 shrink-0"
+                  title={t("codex.suggestions.refresh")}
+                  aria-label={t("codex.suggestions.refresh")}
+                  onClick={() => void loadSuggestions()}
+                >
+                  <RefreshCw
+                    className={`h-3 w-3 ${bibleLoading ? "animate-spin" : ""}`}
+                    aria-hidden
+                  />
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="min-h-0 flex-1 overflow-y-auto pb-4">
         {(entries ?? []).length === 0 && (
