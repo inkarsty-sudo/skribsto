@@ -6,20 +6,25 @@
 import { useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
-import { X } from "lucide-react";
+import { Download, Loader, X } from "lucide-react";
 import {
   exportManuscript,
   formatTauriError,
   saveExport,
 } from "../../lib/tauri";
+import { useI18n } from "../../lib/i18n";
 import { useProject } from "../../stores/projectStore";
 import { useUI } from "../../stores/uiStore";
 import type { ExportFormat, ExportScope } from "../../types";
 
-const FORMATS: { value: ExportFormat; label: string; hint: string }[] = [
-  { value: "md", label: "Markdown", hint: "the manuscript's native tongue" },
-  { value: "txt", label: "Plain text", hint: "no markup, for anywhere" },
-  { value: "html", label: "Styled HTML", hint: "one page, set in serif" },
+const FORMATS: {
+  value: ExportFormat;
+  labelKey: string;
+  hintKey: string;
+}[] = [
+  { value: "md", labelKey: "export.markdown", hintKey: "export.hintMd" },
+  { value: "txt", labelKey: "export.text", hintKey: "export.hintTxt" },
+  { value: "html", labelKey: "export.html", hintKey: "export.hintHtml" },
 ];
 
 interface Props {
@@ -28,6 +33,7 @@ interface Props {
 }
 
 export function ExportDialog({ open, onOpenChange }: Props) {
+  const { t } = useI18n();
   const current = useProject((s) => s.current)!;
   const selectedId = useProject((s) => s.selectedId);
   const nodes = useProject((s) => s.current?.nodes ?? []);
@@ -58,7 +64,9 @@ export function ExportDialog({ open, onOpenChange }: Props) {
         return; // The author closed the save dialog: nothing was written.
       }
       await saveExport(path, bundle.content);
-      useUI.getState().toast("success", `Saved ${path}`);
+      useUI
+        .getState()
+        .toast("success", t("export.saved").replace("{path}", path));
       onOpenChange(false);
     } catch (err) {
       setError(formatTauriError(err));
@@ -74,23 +82,23 @@ export function ExportDialog({ open, onOpenChange }: Props) {
         <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-full max-w-md -translate-x-1/2 -translate-y-1/2 rounded-panel border border-edge bg-layer p-5 shadow-panel">
           <div className="flex items-center justify-between">
             <Dialog.Title className="font-serif text-lg">
-              Export the manuscript
+              {t("export.dialogTitle")}
             </Dialog.Title>
             <Dialog.Close
-              className="text-faint transition-colors hover:text-ink"
-              aria-label="Close"
+              className="btn-icon !h-7 !w-7 text-faint hover:text-ink"
+              aria-label={t("common.close")}
+              title={t("common.close")}
             >
               <X size={16} strokeWidth={1.75} />
             </Dialog.Close>
           </div>
           <Dialog.Description className="mt-1 text-xs leading-5 text-muted">
-            Research notes stay behind — only the book leaves the room. You
-            choose where it lands.
+            {t("export.description")}
           </Dialog.Description>
 
           <div className="mt-4 space-y-4">
             <div>
-              <p className="label-caps">Format</p>
+              <p className="label-caps">{t("export.format")}</p>
               <div className="mt-1.5 space-y-1">
                 {FORMATS.map((option) => (
                   <label
@@ -109,9 +117,11 @@ export function ExportDialog({ open, onOpenChange }: Props) {
                       checked={format === option.value}
                       onChange={() => setFormat(option.value)}
                     />
-                    <span className="text-sm text-ink">{option.label}</span>
+                    <span className="text-sm text-ink">
+                      {t(option.labelKey)}
+                    </span>
                     <span className="ml-auto text-[10px] text-faint">
-                      {option.hint}
+                      {t(option.hintKey)}
                     </span>
                   </label>
                 ))}
@@ -119,12 +129,12 @@ export function ExportDialog({ open, onOpenChange }: Props) {
             </div>
 
             <div>
-              <p className="label-caps">Scope</p>
+              <p className="label-caps">{t("export.scopeLabel")}</p>
               <div className="mt-1.5 flex gap-1">
                 {(
                   [
-                    { value: "book", label: "Whole book" },
-                    { value: "scene", label: "This scene" },
+                    { value: "book", label: t("export.wholeBook") },
+                    { value: "scene", label: t("export.thisScene") },
                   ] as { value: ExportScope; label: string }[]
                 ).map((option) => (
                   <button
@@ -152,17 +162,30 @@ export function ExportDialog({ open, onOpenChange }: Props) {
 
             {error ? <p className="text-xs text-danger">{error}</p> : null}
 
-            <div className="flex justify-end gap-2 pt-1">
-              <Dialog.Close className="btn-text !py-1 text-xs">
-                Cancel
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <Dialog.Close asChild>
+                <button
+                  type="button"
+                  className="btn-icon"
+                  title={t("common.cancel")}
+                  aria-label={t("common.cancel")}
+                >
+                  <X className="h-4 w-4" aria-hidden />
+                </button>
               </Dialog.Close>
               <button
                 type="button"
-                className="btn-primary !px-3 !py-1 text-xs"
+                className="btn-primary !px-3 !py-1.5"
                 disabled={busy}
                 onClick={() => void run()}
+                title={busy ? t("export.rendering") : t("export.run")}
+                aria-label={t("export.run")}
               >
-                {busy ? "Rendering…" : "Export…"}
+                {busy ? (
+                  <Loader className="h-4 w-4 animate-spin" aria-hidden />
+                ) : (
+                  <Download className="h-4 w-4" aria-hidden />
+                )}
               </button>
             </div>
           </div>

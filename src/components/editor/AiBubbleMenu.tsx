@@ -2,20 +2,38 @@
  * The selection bubble menu: seven line-editing moves that appear over any
  * selected prose. Each one streams a rewrite into the review card (see
  * TransformCard) — nothing is applied until the author accepts the diff.
+ *
+ * Buttons are icon-only (tooltips carry the meaning) so the menu stays
+ * compact over the selected text and reads the same in every language.
  */
 import { BubbleMenu } from "@tiptap/react";
 import type { Editor } from "@tiptap/core";
-import { Wand2 } from "lucide-react";
+import {
+  AlignLeft,
+  Briefcase,
+  FileText,
+  Maximize2,
+  Minimize2,
+  Shuffle,
+  SpellCheck,
+  Wand2,
+} from "lucide-react";
+import { useI18n } from "../../lib/i18n";
 import type { TransformAction } from "../../types";
 
-const ACTIONS: { action: TransformAction; label: string; title: string }[] = [
-  { action: "rephrase", label: "Rephrase", title: "Say it differently, same meaning" },
-  { action: "shorten", label: "Tighten", title: "Cut the fat, keep the teeth" },
-  { action: "expand", label: "Expand", title: "Add texture and detail" },
-  { action: "grammar", label: "Grammar", title: "Correct grammar and punctuation only" },
-  { action: "formal", label: "Formal", title: "Raise the register" },
-  { action: "plain", label: "Plain", title: "Colder, plainer prose" },
-  { action: "summarize", label: "Summarize", title: "Condense to two to four sentences" },
+const ACTIONS: {
+  action: TransformAction;
+  icon: typeof Shuffle;
+  labelKey: string;
+  tipKey: string;
+}[] = [
+  { action: "rephrase", icon: Shuffle, labelKey: "bubble.rephrase", tipKey: "bubble.rephraseTip" },
+  { action: "shorten", icon: Minimize2, labelKey: "bubble.tighten", tipKey: "bubble.tightenTip" },
+  { action: "expand", icon: Maximize2, labelKey: "bubble.expand", tipKey: "bubble.expandTip" },
+  { action: "grammar", icon: SpellCheck, labelKey: "bubble.grammar", tipKey: "bubble.grammarTip" },
+  { action: "formal", icon: Briefcase, labelKey: "bubble.formal", tipKey: "bubble.formalTip" },
+  { action: "plain", icon: AlignLeft, labelKey: "bubble.plain", tipKey: "bubble.plainTip" },
+  { action: "summarize", icon: FileText, labelKey: "bubble.summarize", tipKey: "bubble.summarizeTip" },
 ];
 
 interface Props {
@@ -25,6 +43,7 @@ interface Props {
 }
 
 export function AiBubbleMenu({ editor, busy, onAction }: Props) {
+  const { t } = useI18n();
   return (
     <BubbleMenu
       editor={editor}
@@ -42,19 +61,20 @@ export function AiBubbleMenu({ editor, busy, onAction }: Props) {
           className="mx-1 shrink-0 text-faint"
           aria-hidden="true"
         />
-        {ACTIONS.map(({ action, label, title }) => (
+        {ACTIONS.map(({ action, icon: Icon, labelKey, tipKey }) => (
           <span key={action} className="flex items-center">
             <span className="ai-bubble-sep" aria-hidden="true" />
             <button
               type="button"
-              className="ai-bubble-btn"
-              title={title}
+              className="ai-bubble-btn !px-1.5"
+              title={t(tipKey)}
+              aria-label={t(labelKey)}
               disabled={busy}
               onClick={() => onAction(action)}
               // Mousedown would collapse the selection before we read it.
               onMouseDown={(event) => event.preventDefault()}
             >
-              {label}
+              <Icon size={13} strokeWidth={1.75} aria-hidden="true" />
             </button>
           </span>
         ))}

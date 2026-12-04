@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
+import { Check, Link2, Plus, Trash2, X } from "lucide-react";
 import { useCodex } from "../../stores/codexStore";
 import { useUI } from "../../stores/uiStore";
+import { useI18n } from "../../lib/i18n";
 import type { CodexEntryType, InjectMode } from "../../types";
 
 interface Draft {
@@ -21,10 +23,10 @@ const TYPES: CodexEntryType[] = [
   "subplot",
   "custom",
 ];
-const INJECTS: { value: InjectMode; label: string }[] = [
-  { value: "always", label: "Always inject into AI" },
-  { value: "onMention", label: "Inject when mentioned" },
-  { value: "never", label: "Never inject" },
+const INJECTS: { value: InjectMode; labelKey: string }[] = [
+  { value: "always", labelKey: "codex.inject.always" },
+  { value: "onMention", labelKey: "codex.inject.onMention" },
+  { value: "never", labelKey: "codex.inject.never" },
 ];
 
 const FIELD =
@@ -80,6 +82,7 @@ function draftOf(entry: {
 
 /** The Story Bible entry editor: the center pane in Codex view. */
 export function CodexEntryEditor() {
+  const { t } = useI18n();
   const entries = useCodex((s) => s.entries);
   const links = useCodex((s) => s.links);
   const selectedId = useCodex((s) => s.selectedId);
@@ -122,14 +125,15 @@ export function CodexEntryEditor() {
       <section className="flex min-w-0 flex-1 items-center justify-center bg-[var(--editor-bg)]">
         <div className="max-w-sm text-center">
           <p className="font-serif text-lg italic text-muted">
-            The Story Bible is open. Add a character to begin.
+            {t("codex.emptyEditor")}
           </p>
           <button
             type="button"
             className="btn-text mt-4"
-            onClick={() => void create("character", "New character")}
+            onClick={() => void create("character", t("codex.newCharacter"))}
           >
-            New character
+            <Plus className="h-4 w-4" aria-hidden />
+            {t("codex.newCharacter")}
           </button>
         </div>
       </section>
@@ -146,11 +150,12 @@ export function CodexEntryEditor() {
   const outgoing = (links ?? []).filter((l) => l.sourceId === entry.id);
   const incoming = (links ?? []).filter((l) => l.targetId === entry.id);
   const nameOf = (id: string) =>
-    entries?.find((e) => e.id === id)?.name ?? "unknown";
+    entries?.find((e) => e.id === id)?.name ?? t("codex.unknown");
 
   const onSave = async () => {
     const ok = await save(entry.id, current);
-    if (ok) toast("success", `Saved “${current.name}”.`);
+    if (ok)
+      toast("success", t("codex.savedToast").replace("{name}", current.name));
   };
 
   return (
@@ -165,12 +170,12 @@ export function CodexEntryEditor() {
             className="mt-2 w-full border-b border-transparent bg-transparent font-serif text-2xl tracking-tight focus:border-edge focus:outline-none"
             value={draft.name}
             onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-            aria-label="Entry name"
+            aria-label={t("codex.ariaEntryName")}
           />
 
           <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
             <label className="flex items-baseline gap-2 text-xs text-faint">
-              type
+              {t("codex.typeWord")}
               <select
                 value={draft.entryType}
                 onChange={(e) =>
@@ -196,7 +201,7 @@ export function CodexEntryEditor() {
               >
                 {INJECTS.map((inject) => (
                   <option key={inject.value} value={inject.value}>
-                    {inject.label}
+                    {t(inject.labelKey)}
                   </option>
                 ))}
               </select>
@@ -204,35 +209,35 @@ export function CodexEntryEditor() {
           </div>
 
           <label className="mt-6 block">
-            <span className="label-caps">Aliases & nicknames</span>
+            <span className="label-caps">{t("codex.aliases")}</span>
             <input
               className={FIELD}
               value={aliasText}
-              placeholder="comma-separated"
+              placeholder={t("codex.aliasesPh")}
               onChange={(e) => setAliasText(e.target.value)}
             />
           </label>
 
           <label className="mt-4 block">
-            <span className="label-caps">Summary</span>
+            <span className="label-caps">{t("codex.summary")}</span>
             <textarea
               rows={3}
               className={`${FIELD} resize-none`}
               value={draft.summary}
-              placeholder="One paragraph the AI (and you) should never forget."
+              placeholder={t("codex.summaryPh")}
               onChange={(e) => setDraft({ ...draft, summary: e.target.value })}
             />
           </label>
 
           <div className="mt-6">
-            <span className="label-caps">Traits</span>
+            <span className="label-caps">{t("codex.traits")}</span>
             <div className="mt-2 space-y-2">
               {traitRows.map((row, index) => (
                 <div key={index} className="flex items-center gap-2">
                   <input
                     className={`${FIELD} !w-40 flex-none`}
                     value={row.key}
-                    placeholder="key"
+                    placeholder={t("codex.keyPh")}
                     onChange={(e) => {
                       const next = [...traitRows];
                       next[index] = { ...row, key: e.target.value };
@@ -242,7 +247,7 @@ export function CodexEntryEditor() {
                   <input
                     className={FIELD}
                     value={row.value}
-                    placeholder="value"
+                    placeholder={t("codex.valuePh")}
                     onChange={(e) => {
                       const next = [...traitRows];
                       next[index] = { ...row, value: e.target.value };
@@ -263,27 +268,29 @@ export function CodexEntryEditor() {
               ))}
               <button
                 type="button"
-                className="btn-text text-xs"
+                className="btn-icon !h-6 !w-6"
+                title={t("codex.addTrait")}
+                aria-label={t("codex.addTrait")}
                 onClick={() => setTraitRows([...traitRows, { key: "", value: "" }])}
               >
-                Add trait
+                <Plus className="h-3.5 w-3.5" aria-hidden />
               </button>
             </div>
           </div>
 
           <label className="mt-6 block">
-            <span className="label-caps">Notes (markdown)</span>
+            <span className="label-caps">{t("codex.notesMarkdown")}</span>
             <textarea
               rows={8}
               className={`${FIELD} resize-y font-mono text-xs leading-5`}
               value={draft.notes}
-              placeholder="History, wounds, secrets — whatever the page needs."
+              placeholder={t("codex.notesPh")}
               onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
             />
           </label>
 
           <div className="mt-8">
-            <span className="label-caps">Relationships</span>
+            <span className="label-caps">{t("codex.relationships")}</span>
             <ul className="mt-2 space-y-1">
               {outgoing.map((l) => (
                 <li key={`${l.targetId}-${l.relationLabel}`} className="flex items-baseline gap-2 text-sm">
@@ -291,10 +298,12 @@ export function CodexEntryEditor() {
                   <span className="flex-1 truncate text-muted">{nameOf(l.targetId)}</span>
                   <button
                     type="button"
-                    className="text-xs text-faint hover:text-danger"
+                    className="text-faint transition-colors hover:text-danger"
                     onClick={() => void unlink(entry.id, l.targetId, l.relationLabel)}
+                    title={t("codex.removeLink")}
+                    aria-label={t("codex.removeLink")}
                   >
-                    remove
+                    <X size={12} strokeWidth={1.75} aria-hidden />
                   </button>
                 </li>
               ))}
@@ -304,16 +313,18 @@ export function CodexEntryEditor() {
                   <span className="text-faint">→ {l.relationLabel}</span>
                   <button
                     type="button"
-                    className="text-xs text-faint hover:text-danger"
+                    className="text-faint transition-colors hover:text-danger"
                     onClick={() => void unlink(l.sourceId, entry.id, l.relationLabel)}
+                    title={t("codex.removeLink")}
+                    aria-label={t("codex.removeLink")}
                   >
-                    remove
+                    <X size={12} strokeWidth={1.75} aria-hidden />
                   </button>
                 </li>
               ))}
               {outgoing.length === 0 && incoming.length === 0 && (
                 <li className="text-sm italic text-faint">
-                  No relationships yet — a character alone is a stranger.
+                  {t("codex.noRelationships")}
                 </li>
               )}
             </ul>
@@ -322,9 +333,9 @@ export function CodexEntryEditor() {
                 value={linkTarget}
                 onChange={(e) => setLinkTarget(e.target.value)}
                 className={`${FIELD} !w-auto`}
-                aria-label="Link to entry"
+                aria-label={t("codex.ariaLinkTo")}
               >
-                <option value="">link to…</option>
+                <option value="">{t("codex.linkTo")}</option>
                 {(entries ?? [])
                   .filter((e) => e.id !== entry.id)
                   .map((e) => (
@@ -336,31 +347,44 @@ export function CodexEntryEditor() {
               <input
                 className={`${FIELD} !w-32`}
                 value={linkLabel}
-                placeholder="label"
+                placeholder={t("codex.linkLabel")}
                 onChange={(e) => setLinkLabel(e.target.value)}
-                aria-label="Relationship label"
+                aria-label={t("codex.ariaRelLabel")}
               />
               <button
                 type="button"
-                className="btn-ghost shrink-0 !px-2.5 !py-1 text-xs"
+                className="btn-ghost shrink-0 !px-2.5 !py-1.5"
                 disabled={!linkTarget || !linkLabel.trim()}
+                title={t("codex.linkTip")}
+                aria-label={t("codex.linkTip")}
                 onClick={() => {
                   void link(entry.id, linkTarget, linkLabel.trim());
                   setLinkTarget("");
                 }}
               >
-                Link
+                <Link2 className="h-4 w-4" aria-hidden />
               </button>
             </div>
           </div>
 
           <div className="mt-10 flex items-center gap-3 border-t border-edge pt-4">
-            <button type="button" className="btn-primary" disabled={!dirty} onClick={() => void onSave()}>
-              {dirty ? "Save entry" : "Saved"}
+            <button
+              type="button"
+              className="btn-primary !px-3"
+              disabled={!dirty}
+              title={dirty ? t("codex.saveEntry") : t("codex.savedState")}
+              aria-label={dirty ? t("codex.saveEntry") : t("codex.savedState")}
+              onClick={() => void onSave()}
+            >
+              <Check className="h-4 w-4" aria-hidden />
             </button>
             <button
               type="button"
-              className={`btn-text text-xs ${confirmDelete ? "!text-danger" : ""}`}
+              className={`btn-icon ${confirmDelete ? "!text-danger" : ""}`}
+              title={
+                confirmDelete ? t("binder.purgeSure") : t("codex.deleteEntry")
+              }
+              aria-label={t("codex.deleteEntry")}
               onClick={() => {
                 if (confirmDelete) {
                   void remove(entry.id);
@@ -369,7 +393,7 @@ export function CodexEntryEditor() {
                 }
               }}
             >
-              {confirmDelete ? "Delete forever?" : "Delete entry"}
+              <Trash2 className="h-4 w-4" aria-hidden />
             </button>
           </div>
         </div>

@@ -1,13 +1,15 @@
+import { Command, Crosshair, Feather, Keyboard } from "lucide-react";
 import { useEditorStore } from "../../stores/editorStore";
 import { useProject } from "../../stores/projectStore";
 import { useUI } from "../../stores/uiStore";
+import { useI18n } from "../../lib/i18n";
 
 const MODE = (active: boolean) =>
-  "btn-text !px-1 !py-0 text-[11px] " +
-  (active ? "!text-accent !decoration-accent" : "");
+  "btn-icon !h-6 !w-6 " + (active ? "text-accent" : "text-faint");
 
 /** Bottom hairline: writing modes, save state, live counts. */
 export function StatusBar() {
+  const { t } = useI18n();
   const zen = useUI((s) => s.zen);
   const setZen = useUI((s) => s.setZen);
   const typewriter = useUI((s) => s.typewriter);
@@ -25,47 +27,61 @@ export function StatusBar() {
   const todayWords = stats?.find((row) => row.date === today)?.netWords ?? 0;
 
   return (
-    <footer className="flex h-7 shrink-0 items-center gap-4 border-t border-edge px-4 text-[11px] text-faint">
+    <footer className="flex h-7 shrink-0 items-center gap-3 border-t border-edge px-4 text-[11px] text-faint">
       <button
         type="button"
         className={MODE(zen)}
         aria-pressed={zen}
+        aria-label={t("status.zen")}
+        title={t("status.zen")}
         onClick={() => setZen(!zen)}
       >
-        Zen
+        <Feather size={13} strokeWidth={1.75} aria-hidden />
       </button>
       <button
         type="button"
         className={MODE(typewriter)}
         aria-pressed={typewriter}
+        aria-label={t("status.typewriter")}
+        title={t("status.typewriter")}
         onClick={() => setTypewriter(!typewriter)}
       >
-        Typewriter
+        <Keyboard size={13} strokeWidth={1.75} aria-hidden />
       </button>
       <button
         type="button"
         className={MODE(focus)}
         aria-pressed={focus}
+        aria-label={t("status.focus")}
+        title={t("status.focus")}
         onClick={() => setFocus(!focus)}
       >
-        Focus
+        <Crosshair size={13} strokeWidth={1.75} aria-hidden />
       </button>
 
       <button
         type="button"
-        className="ml-2 font-mono text-[10px] transition-colors hover:text-muted"
+        className="btn-icon !h-6 !w-6 text-faint hover:text-muted"
+        aria-label={t("status.palette")}
+        title={t("status.palette")}
         onClick={() => setPaletteOpen(true)}
       >
-        ctrl+k
+        <Command size={12} strokeWidth={1.75} aria-hidden />
       </button>
 
       <span className="ml-auto" />
-      {saveState === "dirty" && <span>unsaved</span>}
-      {saveState === "saving" && <span>saving…</span>}
-      {saveState === "saved" && <span>saved {lastSavedAt}</span>}
-      <span className="font-mono">{liveWords.toLocaleString("en-US")} words</span>
+      {saveState === "dirty" && <span>{t("status.unsaved")}</span>}
+      {saveState === "saving" && <span>{t("status.saving")}</span>}
+      {saveState === "saved" && (
+        <span>
+          {t("status.saved")} {lastSavedAt}
+        </span>
+      )}
       <span className="font-mono">
-        today {todayWords >= 0 ? "+" : ""}
+        {liveWords.toLocaleString("en-US")} {t("status.words")}
+      </span>
+      <span className="font-mono">
+        {t("status.today")} {todayWords >= 0 ? "+" : ""}
         {todayWords.toLocaleString("en-US")}
       </span>
     </footer>

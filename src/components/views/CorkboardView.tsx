@@ -1,4 +1,6 @@
 import { useMemo } from "react";
+import { Plus } from "lucide-react";
+import { useI18n } from "../../lib/i18n";
 import {
   DndContext,
   PointerSensor,
@@ -95,6 +97,7 @@ function Card({
 
 /** Draggable index cards for one container's children. */
 export function CorkboardView() {
+  const { t } = useI18n();
   const current = useProject((s) => s.current)!;
   const select = useProject((s) => s.select);
   const moveDoc = useProject((s) => s.moveDoc);
@@ -186,9 +189,11 @@ export function CorkboardView() {
             <button
               type="button"
               onClick={() => void createDoc(container, "scene", "New scene")}
-              className="mt-3 flex h-48 w-full max-w-[220px] items-center justify-center rounded-panel border border-dashed border-edge text-sm text-faint transition-colors hover:border-accent hover:text-muted"
+              title={t("binder.addScene")}
+              aria-label={t("binder.addScene")}
+              className="mt-3 flex h-48 w-full max-w-[220px] items-center justify-center rounded-panel border border-dashed border-edge text-faint transition-colors hover:border-accent hover:text-muted"
             >
-              Add scene
+              <Plus className="h-5 w-5" aria-hidden />
             </button>
           )}
         </div>

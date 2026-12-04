@@ -9,6 +9,7 @@
 import { useMemo } from "react";
 import { Check, X } from "lucide-react";
 import { diffWords } from "../../lib/diff";
+import { useI18n } from "../../lib/i18n";
 import type { TransformAction } from "../../types";
 
 export interface TransformUi {
@@ -27,14 +28,14 @@ export interface TransformUi {
   requestId: string;
 }
 
-const ACTION_LABEL: Record<TransformAction, string> = {
-  rephrase: "Rephrase",
-  shorten: "Shorten",
-  expand: "Expand",
-  grammar: "Fix grammar",
-  formal: "Make formal",
-  plain: "Make plain",
-  summarize: "Summarize",
+const ACTION_LABEL_KEY: Record<TransformAction, string> = {
+  rephrase: "bubble.rephrase",
+  shorten: "bubble.tighten",
+  expand: "bubble.expand",
+  grammar: "bubble.grammar",
+  formal: "bubble.formal",
+  plain: "bubble.plain",
+  summarize: "bubble.summarize",
 };
 
 interface Props {
@@ -45,6 +46,7 @@ interface Props {
 }
 
 export function TransformCard({ transform, onAccept, onReject, onCancel }: Props) {
+  const { t } = useI18n();
   const segments = useMemo(
     () =>
       transform.result !== null
@@ -54,16 +56,16 @@ export function TransformCard({ transform, onAccept, onReject, onCancel }: Props
   );
 
   return (
-    <div className="ai-card" role="dialog" aria-label="Rewrite review">
+    <div className="ai-card" role="dialog" aria-label={t("transform.cardAria")}>
       <div className="flex items-center justify-between gap-3 border-b border-edge px-3 py-2">
         <p className="text-[11px] tracking-wide text-muted">
-          {ACTION_LABEL[transform.action]}
+          {t(ACTION_LABEL_KEY[transform.action])}
           <span className="ml-2 text-faint">
             {transform.phase === "streaming"
-              ? "— rewriting…"
+              ? `— ${t("transform.rewrite")}`
               : transform.phase === "review"
-                ? "— review the change"
-                : "— failed"}
+                ? `— ${t("transform.review")}`
+                : `— ${t("transform.failed")}`}
           </span>
         </p>
         <div className="flex items-center gap-1">
@@ -72,9 +74,10 @@ export function TransformCard({ transform, onAccept, onReject, onCancel }: Props
               type="button"
               className="btn-text !px-1.5 text-[11px] text-faint hover:text-danger"
               onClick={onCancel}
-              title="Stop the rewrite"
+              title={t("transform.stopRewrite")}
+              aria-label={t("transform.stopRewrite")}
             >
-              <X size={13} strokeWidth={1.75} />
+              <X size={13} strokeWidth={1.75} aria-hidden />
             </button>
           ) : (
             <>
@@ -83,19 +86,27 @@ export function TransformCard({ transform, onAccept, onReject, onCancel }: Props
                 className="btn-text !px-1.5 text-[11px] text-faint hover:text-ink"
                 onClick={onReject}
                 title={
-                  transform.phase === "error" ? "Dismiss" : "Keep the original"
+                  transform.phase === "error"
+                    ? t("transform.dismiss")
+                    : t("transform.keepOriginal")
+                }
+                aria-label={
+                  transform.phase === "error"
+                    ? t("transform.dismiss")
+                    : t("transform.keepOriginal")
                 }
               >
-                <X size={13} strokeWidth={1.75} />
+                <X size={13} strokeWidth={1.75} aria-hidden />
               </button>
               {transform.phase === "review" && transform.result ? (
                 <button
                   type="button"
                   className="btn-text !px-1.5 text-[11px] text-accent hover:opacity-80"
                   onClick={onAccept}
-                  title="Replace the selection with the rewrite"
+                  title={t("transform.acceptTip")}
+                  aria-label={t("transform.acceptTip")}
                 >
-                  <Check size={14} strokeWidth={2} />
+                  <Check size={14} strokeWidth={2} aria-hidden />
                 </button>
               ) : null}
             </>
@@ -111,7 +122,7 @@ export function TransformCard({ transform, onAccept, onReject, onCancel }: Props
           </p>
         ) : transform.phase === "error" ? (
           <p className="text-xs leading-5 text-danger">
-            {transform.error ?? "The rewrite failed."}
+            {transform.error ?? t("transform.error")}
           </p>
         ) : (
           <p className="whitespace-pre-wrap font-serif text-sm leading-6">
@@ -143,22 +154,25 @@ export function TransformCard({ transform, onAccept, onReject, onCancel }: Props
       {transform.phase === "review" && transform.result ? (
         <div className="flex items-center justify-end gap-2 border-t border-edge px-3 py-1.5">
           <span className="mr-auto text-[10px] text-faint">
-            the page changes only when you accept
+            {t("transform.note")}
           </span>
           <button
             type="button"
-            className="btn-text !py-0.5 text-[11px] text-faint hover:text-ink"
+            className="btn-icon !h-6 !w-6 text-faint hover:text-ink"
             onClick={onReject}
+            title={t("transform.reject")}
+            aria-label={t("transform.reject")}
           >
-            Reject
+            <X size={13} strokeWidth={1.75} aria-hidden />
           </button>
           <button
             type="button"
-            className="btn-primary !px-2.5 !py-0.5 text-[11px]"
+            className="btn-primary !px-2.5 !py-1"
             onClick={onAccept}
+            title={t("transform.accept")}
+            aria-label={t("transform.accept")}
           >
-            <Check size={12} strokeWidth={2} className="mr-1 inline-block align-[-1px]" />
-            Accept
+            <Check size={13} strokeWidth={2} aria-hidden />
           </button>
         </div>
       ) : null}

@@ -7,6 +7,7 @@ import { ScanText, Sparkles } from "lucide-react";
 import type { EditorView } from "@tiptap/pm/view";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { htmlToMd, mdToHtml } from "../../lib/markdownIO";
+import { useI18n } from "../../lib/i18n";
 import { aiTransform, cancelChatStream, continueWriting, formatTauriError } from "../../lib/tauri";
 import { useProject } from "../../stores/projectStore";
 import { useEditorStore } from "../../stores/editorStore";
@@ -137,6 +138,7 @@ interface HoverState {
  * Codex mentions are underlined live; hovering one opens the quick-look card.
  */
 export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
+  const { t } = useI18n();
   const saveContent = useProject((s) => s.saveContent);
   const markDirty = useEditorStore((s) => s.markDirty);
   const markSaving = useEditorStore((s) => s.markSaving);
@@ -648,7 +650,7 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
   ]);
 
   if (!editor) {
-    return <p className="text-sm text-faint">Setting the page…</p>;
+    return <p className="text-sm text-faint">{t("editor.settingPage")}</p>;
   }
 
   const hoveredEntry = hover
@@ -692,35 +694,40 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
         <div className="mb-2 flex items-center justify-end gap-0.5">
           <button
             type="button"
-            className="btn-text !px-1.5 text-[11px] text-faint hover:text-accent disabled:opacity-50"
+            className="btn-icon !h-6 !w-6 text-faint hover:text-accent disabled:opacity-50"
             onClick={() => startContinue()}
             disabled={ghostStreaming || transform !== null}
-            title="Continue the scene from the caret (Cmd/Ctrl+K). Tab accepts the ghost text, Escape dismisses it."
+            title={
+              ghostStreaming ? t("editor.writing") : t("editor.continueTip")
+            }
+            aria-label={t("editor.continueLabel")}
           >
             <Sparkles
-              size={12}
+              size={13}
               strokeWidth={1.75}
-              className="mr-1 inline-block align-[-1px]"
+              className={ghostStreaming ? "animate-pulse" : ""}
+              aria-hidden
             />
-            {ghostStreaming ? "writing…" : "continue"}
           </button>
           <button
             type="button"
-            className="btn-text !px-1.5 text-[11px] text-faint hover:text-accent disabled:opacity-50"
+            className="btn-icon relative !h-6 !w-6 text-faint hover:text-accent disabled:opacity-50"
             onClick={runAudit}
             disabled={auditRunning}
-            title="Ask the AI auditor to read the page for craft problems (Tier 2 — the page leaves the machine)"
+            title={auditRunning ? t("editor.auditing") : t("editor.auditTip")}
+            aria-label={t("editor.audit")}
           >
             <ScanText
-              size={12}
+              size={13}
               strokeWidth={1.75}
-              className="mr-1 inline-block align-[-1px]"
+              className={auditRunning ? "animate-pulse" : ""}
+              aria-hidden
             />
-            {auditRunning
-              ? "auditing…"
-              : auditHits.length > 0
-                ? `audit · ${auditHits.length}`
-                : "audit"}
+            {!auditRunning && auditHits.length > 0 && (
+              <span className="absolute -right-0.5 -top-0.5 flex h-2.5 w-2.5 items-center justify-center rounded-full bg-accent text-[7px] font-bold text-accent-fg">
+                {auditHits.length > 9 ? "9+" : auditHits.length}
+              </span>
+            )}
           </button>
         </div>
       )}

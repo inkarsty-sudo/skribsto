@@ -4,11 +4,23 @@
  * all inside a token budget you can inspect before sending.
  */
 import { useEffect, useRef, useState } from "react";
+import {
+  ArrowUp,
+  Check,
+  FileSearch,
+  Plus,
+  Settings2,
+  Square,
+  Trash2,
+  X,
+} from "lucide-react";
 import { useProject } from "../../stores/projectStore";
 import { useAiStore } from "../../stores/aiStore";
+import { useI18n } from "../../lib/i18n";
 import { ProfileDialog } from "./ProfileDialog";
 
 export function ChatPanel() {
+  const { t } = useI18n();
   const current = useProject((s) => s.current)!;
   const profiles = useAiStore((s) => s.profiles);
   const profilesLoaded = useAiStore((s) => s.profilesLoaded);
@@ -79,32 +91,37 @@ export function ChatPanel() {
           className="min-w-0 flex-1 border-b border-edge bg-transparent py-0.5 text-xs text-muted focus:border-accent focus:outline-none"
           value={activeProfileId ?? ""}
           onChange={(e) => setActiveProfile(e.target.value || null)}
-          title="Profile used for the next message"
+          title={t("chat.profileTip")}
+          aria-label={t("chat.profileTip")}
         >
           <option value="">
-            {noProfiles ? "no profile yet" : "default profile"}
+            {noProfiles ? t("chat.noProfile") : t("chat.defaultProfile")}
           </option>
           {profiles.map((profile) => (
             <option key={profile.id} value={profile.id}>
               {profile.name}
-              {profile.isDefault ? " (default)" : ""}
+              {profile.isDefault ? ` (${t("chat.default")})` : ""}
             </option>
           ))}
         </select>
         <button
           type="button"
-          className="btn-text shrink-0 !px-1 !py-0 text-[11px]"
+          className="btn-icon !h-6 !w-6 shrink-0"
           onClick={() => setManageOpen(true)}
+          title={t("chat.profiles")}
+          aria-label={t("chat.profiles")}
         >
-          manage
+          <Settings2 className="h-3.5 w-3.5" aria-hidden />
         </button>
         {messages.length > 0 ? (
           <button
             type="button"
             className={
-              "btn-text shrink-0 !px-1 !py-0 text-[11px] " +
+              "btn-icon !h-6 !w-6 shrink-0 " +
               (confirmClear ? "!text-danger" : "")
             }
+            title={confirmClear ? t("chat.clearConfirm") : t("chat.clear")}
+            aria-label={t("chat.clear")}
             onClick={() => {
               if (!confirmClear) {
                 setConfirmClear(true);
@@ -115,27 +132,30 @@ export function ChatPanel() {
             }}
             onBlur={() => setConfirmClear(false)}
           >
-            {confirmClear ? "clear all?" : "clear"}
+            <Trash2 className="h-3.5 w-3.5" aria-hidden />
           </button>
         ) : null}
       </div>
 
       {/* First-run hint */}
       {noProfiles ? (
-        <div className="shrink-0 border-b border-edge px-3 py-2 text-[11px] leading-5 text-faint">
-          No provider yet.{" "}
+        <div className="flex shrink-0 items-center gap-2 border-b border-edge px-3 py-2 text-[11px] leading-5 text-faint">
+          <span>{t("chat.noProfileHint")}</span>
           <button
             type="button"
-            className="btn-text !px-0 text-[11px]"
+            className="btn-icon !h-6 !w-6 shrink-0"
             onClick={() => setManageOpen(true)}
+            title={t("profiles.add")}
+            aria-label={t("profiles.add")}
           >
-            Add one
+            <Plus className="h-3.5 w-3.5" aria-hidden />
           </button>
           {ollama?.running ? (
-            <span>
-              {" "}
-              — Ollama is running locally with {ollama.models.length || "some"}{" "}
-              model{ollama.models.length === 1 ? "" : "s"}; it needs no key.
+            <span className="italic">
+              {t("chat.ollamaRunning").replace(
+                "{n}",
+                String(ollama.models.length || "some"),
+              )}
             </span>
           ) : null}
         </div>
@@ -145,16 +165,14 @@ export function ChatPanel() {
       <div ref={scrollRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-3 py-3">
         {messages.length === 0 && !streaming ? (
           <p className="font-serif text-sm italic leading-6 text-faint">
-            Ask about the book. Replies see the Story Bible, your Style DNA,
-            and the passages that match — within a token budget you can
-            inspect.
+            {t("chat.emptyHint")}
           </p>
         ) : null}
 
         {messages.map((message) =>
           message.role === "user" ? (
             <div key={message.id}>
-              <p className="label-caps text-faint">You</p>
+              <p className="label-caps text-faint">{t("chat.you")}</p>
               <p className="mt-0.5 whitespace-pre-wrap text-sm leading-6 text-ink">
                 {message.content}
               </p>
@@ -162,15 +180,17 @@ export function ChatPanel() {
           ) : (
             <div key={message.id}>
               <p className="label-caps text-faint">
-                {activeProfile?.name ?? "assistant"}
+                {activeProfile?.name ?? t("chat.assistant")}
               </p>
               <p className="mt-0.5 whitespace-pre-wrap text-sm leading-6 text-muted">
                 {message.content}
               </p>
               {message.contextTokens > 0 ? (
                 <p className="mt-0.5 font-mono text-[10px] text-faint">
-                  ≈ {message.contextTokens.toLocaleString("en-US")} tokens in
-                  context
+                  {t("chat.tokensInContext").replace(
+                    "{n}",
+                    message.contextTokens.toLocaleString("en-US"),
+                  )}
                 </p>
               ) : null}
             </div>
@@ -180,7 +200,7 @@ export function ChatPanel() {
         {streaming ? (
           <div>
             <p className="label-caps text-faint">
-              {activeProfile?.name ?? "assistant"}
+              {activeProfile?.name ?? t("chat.assistant")}
             </p>
             <p className="mt-0.5 whitespace-pre-wrap text-sm leading-6 text-muted">
               {streamText}
@@ -198,13 +218,15 @@ export function ChatPanel() {
       {inspectOpen ? (
         <div className="shrink-0 border-t border-edge px-3 py-2">
           <div className="flex items-center justify-between">
-            <p className="label-caps">The prompt, as sent</p>
+            <p className="label-caps">{t("chat.promptAsSent")}</p>
             <button
               type="button"
-              className="btn-text !px-1 !py-0 text-[11px]"
+              className="btn-icon !h-6 !w-6"
               onClick={() => setInspectOpen(false)}
+              title={t("chat.close")}
+              aria-label={t("chat.close")}
             >
-              close
+              <X className="h-3.5 w-3.5" aria-hidden />
             </button>
           </div>
           {lastContext ? (
@@ -222,7 +244,7 @@ export function ChatPanel() {
                   </li>
                 ))}
                 <li className="flex items-baseline justify-between border-t border-edge pt-0.5 text-[11px]">
-                  <span className="text-muted">Total</span>
+                  <span className="text-muted">{t("chat.total")}</span>
                   <span className="font-mono text-faint">
                     ≈ {lastContext.estimatedTokens.toLocaleString("en-US")} tok
                   </span>
@@ -235,7 +257,7 @@ export function ChatPanel() {
               ) : null}
             </>
           ) : (
-            <p className="mt-1 text-[11px] text-faint">assembling…</p>
+            <p className="mt-1 text-[11px] text-faint">{t("chat.assembling")}</p>
           )}
         </div>
       ) : null}
@@ -243,7 +265,7 @@ export function ChatPanel() {
       {/* Style DNA */}
       <details className="shrink-0 border-t border-edge px-3 py-1.5">
         <summary className="label-caps cursor-pointer select-none text-faint">
-          Style DNA
+          {t("chat.styleDna")}
         </summary>
         <StyleDnaEditor
           value={styleDna}
@@ -259,8 +281,8 @@ export function ChatPanel() {
           value={draft}
           placeholder={
             noProfiles
-              ? "add a provider first — then ask anything about the book"
-              : "Ask about the book… (Enter sends, Shift+Enter newline)"
+              ? t("chat.placeholderNoProfile")
+              : t("chat.placeholder")
           }
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
@@ -274,29 +296,37 @@ export function ChatPanel() {
         <div className="mt-1 flex items-center justify-between">
           <button
             type="button"
-            className="btn-text !px-0 text-[11px]"
+            className="btn-icon !h-6 !w-6"
             onClick={openInspect}
+            title={t("chat.inspectPrompt")}
+            aria-label={t("chat.inspectPrompt")}
           >
-            inspect prompt
+            <FileSearch className="h-3.5 w-3.5" aria-hidden />
           </button>
-          {streaming ? (
-            <button
-              type="button"
-              className="btn-text !px-0 text-[11px] !text-danger"
-              onClick={cancel}
-            >
-              stop
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="btn-text !px-0 text-[11px]"
-              onClick={submit}
-              disabled={!draft.trim()}
-            >
-              send
-            </button>
-          )}
+          <div className="flex items-center gap-1">
+            {streaming ? (
+              <button
+                type="button"
+                className="btn-icon !h-6 !w-6 !text-danger"
+                onClick={cancel}
+                title={t("chat.stop")}
+                aria-label={t("chat.stop")}
+              >
+                <Square className="h-3 w-3" aria-hidden />
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn-icon !h-6 !w-6"
+                onClick={submit}
+                disabled={!draft.trim()}
+                title={t("chat.send")}
+                aria-label={t("chat.send")}
+              >
+                <ArrowUp className="h-3.5 w-3.5" aria-hidden />
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -314,6 +344,7 @@ function StyleDnaEditor({
   loaded: boolean;
   onSave: (dna: string) => void;
 }) {
+  const { t } = useI18n();
   const [draft, setDraft] = useState(value);
   const [wasLoaded, setWasLoaded] = useState(loaded);
   if (loaded && !wasLoaded) {
@@ -325,20 +356,20 @@ function StyleDnaEditor({
       <textarea
         rows={3}
         value={draft}
-        placeholder={
-          "The book's voice in a few lines — POV, tense, rhythm, taboos.\nInjected into every prompt."
-        }
+        placeholder={t("chat.dnaPlaceholder")}
         onChange={(e) => setDraft(e.target.value)}
         className="w-full resize-none border-b border-edge bg-transparent py-1 text-xs leading-5 text-muted placeholder:text-faint focus:border-accent focus:outline-none"
       />
       <div className="mt-1 flex justify-end">
         <button
           type="button"
-          className="btn-text !px-0 text-[11px]"
+          className="btn-icon !h-6 !w-6"
           disabled={draft.trim() === value}
           onClick={() => onSave(draft)}
+          title={t("chat.saveDna")}
+          aria-label={t("chat.saveDna")}
         >
-          Save DNA
+          <Check className="h-3.5 w-3.5" aria-hidden />
         </button>
       </div>
     </div>

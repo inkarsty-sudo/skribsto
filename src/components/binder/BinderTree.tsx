@@ -16,6 +16,8 @@ import { CSS } from "@dnd-kit/utilities";
 import * as ContextMenu from "@radix-ui/react-context-menu";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { Check, Plus, RotateCcw, Trash2, X } from "lucide-react";
+import { useI18n } from "../../lib/i18n";
 import { useProject } from "../../stores/projectStore";
 import type { DocStatus, DocType, DocumentNode } from "../../types";
 
@@ -33,11 +35,11 @@ const STATUS_DOT: Record<DocStatus, string> = {
   final: "var(--ink)",
 };
 
-const TYPE_LABEL: Record<DocType, string> = {
-  part: "Act",
-  chapter: "Chapter",
-  scene: "Scene",
-  research: "Note",
+const TYPE_KEY: Record<DocType, string> = {
+  part: "binder.type.part",
+  chapter: "binder.type.chapter",
+  scene: "binder.type.scene",
+  research: "binder.type.research",
 };
 
 interface Row {
@@ -94,6 +96,7 @@ interface RowProps {
 }
 
 function BinderRow({ row, selected, onSelect, onNewUnder, onRename, onTrash }: RowProps) {
+  const { t } = useI18n();
   const { node, depth } = row;
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: node.id });
@@ -113,7 +116,7 @@ function BinderRow({ row, selected, onSelect, onNewUnder, onRename, onTrash }: R
             {...attributes}
             {...listeners}
             onClick={() => onSelect(node.id)}
-            title={`${TYPE_LABEL[node.docType]} · ${node.status}`}
+            title={`${t(TYPE_KEY[node.docType])} · ${node.status}`}
             className={`flex cursor-grab items-center gap-2 border-l-2 py-1.5 pr-2 active:cursor-grabbing ${
               selected
                 ? "border-accent bg-layer-2"
@@ -137,15 +140,15 @@ function BinderRow({ row, selected, onSelect, onNewUnder, onRename, onTrash }: R
         <ContextMenu.Content className={MENU}>
           {(node.docType === "part" || node.docType === "chapter") && (
             <ContextMenu.Item className={ITEM} onSelect={() => onNewUnder(node)}>
-              New scene under
+              {t("binder.menuNewScene")}
             </ContextMenu.Item>
           )}
           <ContextMenu.Item className={ITEM} onSelect={() => onRename(node)}>
-            Rename…
+            {t("binder.menuRename")}
           </ContextMenu.Item>
           <ContextMenu.Separator className="my-1 h-px bg-edge" />
           <ContextMenu.Item className={ITEM_DANGER} onSelect={() => onTrash(node.id)}>
-            Move to trash
+            {t("binder.menuTrash")}
           </ContextMenu.Item>
         </ContextMenu.Content>
       </ContextMenu.Root>
@@ -153,15 +156,16 @@ function BinderRow({ row, selected, onSelect, onNewUnder, onRename, onTrash }: R
   );
 }
 
-const NEW_ITEMS: { type: DocType; label: string; title: string }[] = [
-  { type: "part", label: "Act / Part", title: "Act I" },
-  { type: "chapter", label: "Chapter", title: "Chapter" },
-  { type: "scene", label: "Scene", title: "New scene" },
-  { type: "research", label: "Research note", title: "Research note" },
+const NEW_ITEMS: { type: DocType; key: string }[] = [
+  { type: "part", key: "binder.addPart" },
+  { type: "chapter", key: "binder.addChapter" },
+  { type: "scene", key: "binder.addScene" },
+  { type: "research", key: "binder.addResearch" },
 ];
 
 /** Left pane: the Binder tree with drag-and-drop, rename, trash. */
 export function BinderTree() {
+  const { t } = useI18n();
   const current = useProject((s) => s.current)!;
   const selectedId = useProject((s) => s.selectedId);
   const select = useProject((s) => s.select);
@@ -260,11 +264,17 @@ export function BinderTree() {
   return (
     <aside className="flex h-full w-full flex-col border-r border-edge">
       <div className="flex items-center justify-between px-3 pb-2 pt-3">
-        <span className="label-caps">Binder</span>
+        <span className="label-caps">{t("binder.heading")}</span>
         <DropdownMenu.Root>
           <DropdownMenu.Trigger asChild>
-            <button type="button" className="btn-text !px-1 !py-0 text-xs">
-              New
+            <button
+              type="button"
+              className="btn-icon !h-6 !w-6"
+              title={t("binder.new")}
+              aria-label={t("binder.new")}
+              aria-haspopup="menu"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden />
             </button>
           </DropdownMenu.Trigger>
           <DropdownMenu.Content align="end" className={MENU}>
@@ -273,10 +283,10 @@ export function BinderTree() {
                 key={item.type}
                 className={ITEM}
                 onSelect={() =>
-                  void createDoc(newUnder(null), item.type, item.title)
+                  void createDoc(newUnder(null), item.type, t(item.key))
                 }
               >
-                {item.label}
+                {t(item.key)}
               </DropdownMenu.Item>
             ))}
           </DropdownMenu.Content>
@@ -300,7 +310,9 @@ export function BinderTree() {
                   row={row}
                   selected={row.node.id === selectedId}
                   onSelect={(id) => void select(id)}
-                  onNewUnder={(node) => void createDoc(node.id, "scene", "New scene")}
+                  onNewUnder={(node) =>
+                    void createDoc(node.id, "scene", t("binder.addScene"))
+                  }
                   onRename={(node) => {
                     setRenameTarget(node);
                     setRenameValue(node.title);
@@ -313,7 +325,7 @@ export function BinderTree() {
         </DndContext>
         {rows.length === 0 && (
           <p className="px-4 py-8 font-serif text-sm italic text-faint">
-            An empty binder. Add an act, a chapter, or a scene.
+            {t("binder.emptyShort")}
           </p>
         )}
       </div>
@@ -321,15 +333,29 @@ export function BinderTree() {
       <div className="border-t border-edge px-3 py-2">
         <button
           type="button"
-          className="label-caps transition-colors hover:text-muted"
+          className="btn-icon !h-6 !w-6 text-faint hover:text-muted"
+          aria-expanded={showTrash}
+          aria-label={t("binder.trash")}
+          title={
+            trashedRoots.length > 0
+              ? `${t("binder.trash")} (${trashedRoots.length})`
+              : t("binder.trash")
+          }
           onClick={() => setShowTrash((v) => !v)}
         >
-          Trash{trashedRoots.length > 0 ? ` (${trashedRoots.length})` : ""}
+          <span className="relative inline-flex">
+            <Trash2 className="h-3.5 w-3.5" aria-hidden />
+            {trashedRoots.length > 0 && (
+              <span className="absolute -right-2 -top-1.5 font-mono text-[9px] text-faint">
+                {trashedRoots.length}
+              </span>
+            )}
+          </span>
         </button>
         {showTrash && (
           <ul className="mt-2 space-y-1">
             {trashedRoots.length === 0 && (
-              <li className="text-xs text-faint">Nothing in the trash.</li>
+              <li className="text-xs text-faint">{t("binder.trashEmpty")}</li>
             )}
             {trashedRoots.map((node) => (
               <li key={node.id} className="flex items-center gap-2">
@@ -338,14 +364,16 @@ export function BinderTree() {
                 </span>
                 <button
                   type="button"
-                  className="btn-text !px-1 !py-0 text-xs"
+                  className="btn-icon !h-6 !w-6"
                   onClick={() => void restoreDoc(node.id)}
+                  title={t("binder.restoreTip")}
+                  aria-label={t("binder.restoreTip")}
                 >
-                  Restore
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden />
                 </button>
                 <button
                   type="button"
-                  className="btn-text !px-1 !py-0 text-xs !text-danger"
+                  className={`btn-icon !h-6 !w-6 ${purgePending === node.id ? "!text-danger" : ""}`}
                   onClick={() => {
                     if (purgePending === node.id) {
                       setPurgePending(null);
@@ -354,8 +382,14 @@ export function BinderTree() {
                       setPurgePending(node.id);
                     }
                   }}
+                  title={
+                    purgePending === node.id
+                      ? t("binder.purgeSure")
+                      : t("binder.purgeTip")
+                  }
+                  aria-label={t("binder.purgeTip")}
                 >
-                  {purgePending === node.id ? "Sure?" : "Delete forever"}
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden />
                 </button>
               </li>
             ))}
@@ -370,24 +404,35 @@ export function BinderTree() {
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40" />
           <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-full max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-panel border border-edge bg-layer p-5 shadow-panel">
-            <Dialog.Title className="font-serif text-lg">Rename</Dialog.Title>
+            <Dialog.Title className="font-serif text-lg">
+              {t("binder.rename")}
+            </Dialog.Title>
             <input
               className="mt-3 w-full border-b border-edge bg-transparent py-1.5 text-sm focus:border-accent focus:outline-none"
               value={renameValue}
               autoFocus
+              aria-label={t("binder.rename")}
               onChange={(e) => setRenameValue(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && commitRename()}
             />
-            <div className="mt-5 flex justify-end gap-2">
+            <div className="mt-5 flex items-center justify-end gap-2">
               <button
                 type="button"
-                className="btn-ghost"
+                className="btn-icon"
                 onClick={() => setRenameTarget(null)}
+                title={t("common.cancel")}
+                aria-label={t("common.cancel")}
               >
-                Cancel
+                <X className="h-4 w-4" aria-hidden />
               </button>
-              <button type="button" className="btn-primary" onClick={commitRename}>
-                Rename
+              <button
+                type="button"
+                className="btn-primary !px-3"
+                onClick={commitRename}
+                title={t("binder.rename")}
+                aria-label={t("binder.rename")}
+              >
+                <Check className="h-4 w-4" aria-hidden />
               </button>
             </div>
           </Dialog.Content>

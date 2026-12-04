@@ -1,6 +1,20 @@
 import { useEffect, useRef, useState } from "react";
-import { Download, PanelRight, Search } from "lucide-react";
+import {
+  BookMarked,
+  Columns2,
+  Download,
+  Library,
+  ListTree,
+  PanelRight,
+  PenLine,
+  RefreshCw,
+  ScrollText,
+  Search,
+  Table,
+  X,
+} from "lucide-react";
 import { highlightParts } from "../../lib/highlight";
+import { useI18n } from "../../lib/i18n";
 import { useEditorStore } from "../../stores/editorStore";
 import { useCodex } from "../../stores/codexStore";
 import { useProject } from "../../stores/projectStore";
@@ -17,15 +31,20 @@ import { CorkboardView } from "../views/CorkboardView";
 import { OutlinerView } from "../views/OutlinerView";
 import { ScriveningsView } from "../views/ScriveningsView";
 import { SplitView } from "../views/SplitView";
+import { LanguagePicker } from "../ui/LanguagePicker";
 import { ExportDialog } from "./ExportDialog";
 
-const VIEWS: { id: ViewMode; label: string }[] = [
-  { id: "editor", label: "Editor" },
-  { id: "corkboard", label: "Cards" },
-  { id: "outliner", label: "Table" },
-  { id: "scrivenings", label: "Continuous" },
-  { id: "split", label: "Split" },
-  { id: "codex", label: "Codex" },
+const VIEWS: {
+  id: ViewMode;
+  icon: typeof PenLine;
+  labelKey: string;
+}[] = [
+  { id: "editor", icon: PenLine, labelKey: "view.editor" },
+  { id: "corkboard", icon: Table, labelKey: "view.corkboard" },
+  { id: "outliner", icon: ListTree, labelKey: "view.outliner" },
+  { id: "scrivenings", icon: ScrollText, labelKey: "view.scrivenings" },
+  { id: "split", icon: Columns2, labelKey: "view.split" },
+  { id: "codex", icon: BookMarked, labelKey: "view.codex" },
 ];
 
 function Highlighted({ text, query }: { text: string; query: string }) {
@@ -43,6 +62,7 @@ function Highlighted({ text, query }: { text: string; query: string }) {
 }
 
 function ResizeHandle({ side }: { side: "left" | "right" }) {
+  const { t } = useI18n();
   const panes = useUI((s) => s.panes);
   const setPaneWidth = useUI((s) => s.setPaneWidth);
   const startRef = useRef<{ x: number; width: number } | null>(null);
@@ -51,7 +71,7 @@ function ResizeHandle({ side }: { side: "left" | "right" }) {
     <div
       role="separator"
       aria-orientation="vertical"
-      aria-label={`Resize ${side} pane`}
+      aria-label={t(side === "left" ? "workspace.resizeLeft" : "workspace.resizeRight")}
       className="w-1 shrink-0 cursor-col-resize transition-colors hover:bg-edge"
       onPointerDown={(event) => {
         event.currentTarget.setPointerCapture(event.pointerId);
@@ -76,6 +96,7 @@ function ResizeHandle({ side }: { side: "left" | "right" }) {
 
 /** The three-pane studio: binder/codex, the active view, inspector. */
 export function Workspace() {
+  const { t } = useI18n();
   const current = useProject((s) => s.current)!;
   const close = useProject((s) => s.close);
   const select = useProject((s) => s.select);
@@ -99,6 +120,7 @@ export function Workspace() {
   const [openResults, setOpenResults] = useState(false);
   const [zenCountVisible, setZenCountVisible] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [reindexing, setReindexing] = useState(false);
   const zenCountTimer = useRef<number | null>(null);
   const searchBoxRef = useRef<HTMLDivElement>(null);
 
@@ -138,17 +160,33 @@ export function Workspace() {
             zenCountVisible ? "opacity-100" : "opacity-0"
           }`}
         >
-          {liveWords.toLocaleString("en-US")} words
+          {liveWords.toLocaleString("en-US")} {t("status.words")}
         </div>
       </div>
     );
   }
 
+  const runReindex = async () => {
+    if (reindexing) return;
+    setReindexing(true);
+    try {
+      await reindex();
+    } finally {
+      setReindexing(false);
+    }
+  };
+
   return (
     <div className="flex h-screen flex-col">
-      <header className="flex h-12 shrink-0 items-center gap-3 border-b border-edge px-4">
-        <button type="button" className="btn-text !px-0" onClick={close}>
-          Shelf
+      <header className="flex h-12 shrink-0 items-center gap-2 border-b border-edge px-4">
+        <button
+          type="button"
+          className="btn-icon"
+          title={t("workspace.shelfTip")}
+          aria-label={t("workspace.shelfTip")}
+          onClick={close}
+        >
+          <Library className="h-4 w-4" aria-hidden />
         </button>
         <span aria-hidden className="h-4 w-px bg-edge" />
         <h1 className="truncate font-serif text-base">{current.meta.title}</h1>
@@ -159,7 +197,7 @@ export function Workspace() {
         )}
 
         <nav
-          aria-label="Views"
+          aria-label={t("view.group")}
           className="ml-4 hidden items-center gap-0.5 rounded-lg border border-edge p-0.5 lg:flex"
         >
           {VIEWS.map((view) => (
@@ -167,44 +205,49 @@ export function Workspace() {
               key={view.id}
               type="button"
               aria-pressed={viewMode === view.id}
+              aria-label={t(view.labelKey)}
+              title={t(view.labelKey)}
               onClick={() => setViewMode(view.id)}
-              className={`rounded-md px-2 py-0.5 text-xs transition-colors ${
+              className={`flex h-6 w-7 items-center justify-center rounded-md transition-colors ${
                 viewMode === view.id
                   ? "bg-layer-2 text-ink"
                   : "text-faint hover:text-muted"
               }`}
             >
-              {view.label}
+              <view.icon className="h-3.5 w-3.5" aria-hidden />
             </button>
           ))}
         </nav>
 
-        <div className="ml-auto flex items-center gap-4">
+        <div className="ml-auto flex items-center gap-1.5">
           <button
             type="button"
-            className="btn-text !px-0 text-xs"
-            title="Export the manuscript as Markdown, plain text, or styled HTML"
+            className="btn-icon"
+            title={t("workspace.exportTip")}
+            aria-label={t("workspace.exportTip")}
             onClick={() => setExportOpen(true)}
           >
-            <Download
-              className="mr-1 inline-block h-3 w-3 align-[-1px]"
+            <Download className="h-4 w-4" aria-hidden />
+          </button>
+          <button
+            type="button"
+            className="btn-icon"
+            title={t("workspace.reindexTip")}
+            aria-label={t("workspace.reindexTip")}
+            disabled={reindexing}
+            onClick={() => void runReindex()}
+          >
+            <RefreshCw
+              className={`h-4 w-4 ${reindexing ? "animate-spin" : ""}`}
               aria-hidden
             />
-            Export
           </button>
           <button
             type="button"
-            className="btn-text !px-0 text-xs"
-            title="Rebuild the index from the Markdown on disk"
-            onClick={() => void reindex()}
-          >
-            Re-index
-          </button>
-          <button
-            type="button"
-            aria-label={rightOpen ? "Hide inspector" : "Show inspector"}
+            aria-label={t("workspace.inspectorTip")}
+            title={t("workspace.inspectorTip")}
             aria-pressed={rightOpen}
-            className={`transition-colors ${rightOpen ? "text-accent" : "text-faint hover:text-muted"}`}
+            className={`btn-icon ${rightOpen ? "text-accent" : ""}`}
             onClick={toggleRight}
           >
             <PanelRight className="h-4 w-4" aria-hidden />
@@ -226,16 +269,30 @@ export function Workspace() {
                   (e.target as HTMLInputElement).blur();
                 }
               }}
-              placeholder="Search the manuscript…"
-              aria-label="Search the manuscript"
-              className="w-56 border-b border-edge bg-transparent py-1 pl-5 text-sm placeholder:text-faint focus:border-accent focus:outline-none xl:w-72"
+              placeholder={t("workspace.searchPlaceholder")}
+              aria-label={t("workspace.search")}
+              className="w-56 border-b border-edge bg-transparent py-1 pl-5 pr-5 text-sm placeholder:text-faint focus:border-accent focus:outline-none xl:w-72"
             />
+            {query && (
+              <button
+                type="button"
+                className="absolute right-0 top-1/2 -translate-y-1/2 text-faint transition-colors hover:text-ink"
+                aria-label={t("workspace.clearSearch")}
+                title={t("workspace.clearSearch")}
+                onClick={() => {
+                  clearSearch();
+                  setOpenResults(false);
+                }}
+              >
+                <X className="h-3 w-3" aria-hidden />
+              </button>
+            )}
 
             {openResults && results !== null && (
               <div className="panel absolute right-0 top-full z-30 mt-2 max-h-96 w-full min-w-80 overflow-y-auto p-1">
                 {results.length === 0 ? (
                   <p className="px-3 py-4 font-serif text-sm italic text-faint">
-                    Nothing in the manuscript answers to that.
+                    {t("workspace.noResults")}
                   </p>
                 ) : (
                   results.map((hit) => (
@@ -268,6 +325,8 @@ export function Workspace() {
               </div>
             )}
           </div>
+
+          <LanguagePicker compact />
         </div>
       </header>
 
@@ -279,21 +338,24 @@ export function Workspace() {
           <div className="flex shrink-0 border-b border-edge">
             {(
               [
-                ["binder", "Binder"],
-                ["codex", "Codex"],
+                ["binder", t("binder.heading"), Library],
+                ["codex", t("view.codex"), BookMarked],
               ] as const
-            ).map(([tab, label]) => (
+            ).map(([tab, label, Icon]) => (
               <button
                 key={tab}
                 type="button"
                 aria-pressed={leftTab === tab}
+                title={label}
+                aria-label={label}
                 onClick={() => setLeftTab(tab)}
-                className={`flex-1 border-b px-3 py-2 text-xs transition-colors ${
+                className={`flex flex-1 items-center justify-center gap-1.5 border-b px-3 py-2 text-xs transition-colors ${
                   leftTab === tab
                     ? "border-accent text-ink"
                     : "border-transparent text-faint hover:text-muted"
                 }`}
               >
+                <Icon className="h-3.5 w-3.5" aria-hidden />
                 {label}
               </button>
             ))}

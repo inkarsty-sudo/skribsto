@@ -11,19 +11,21 @@ import {
   type AuditHit,
   type AuditSpan,
 } from "../../stores/auditStore";
+import { RefreshCw, Check } from "lucide-react";
 import { useUI } from "../../stores/uiStore";
 import { useProject } from "../../stores/projectStore";
+import { useI18n } from "../../lib/i18n";
 import { snapshotBeforeAiEdit } from "../../stores/snapshotStore";
 
-const RULES: { rule: ProseRule; label: string }[] = [
-  { rule: "slop", label: "AI-isms" },
-  { rule: "custom", label: "Your list" },
-  { rule: "glue", label: "Essay glue" },
-  { rule: "adverb", label: "Adverbs & intensifiers" },
-  { rule: "filter", label: "Filter words" },
-  { rule: "passive", label: "Passive voice" },
-  { rule: "echo-word", label: "Repeats" },
-  { rule: "echo-starter", label: "Same opening" },
+const RULES: { rule: ProseRule; labelKey: string }[] = [
+  { rule: "slop", labelKey: "prose.rule.slop" },
+  { rule: "custom", labelKey: "prose.rule.custom" },
+  { rule: "glue", labelKey: "prose.rule.glue" },
+  { rule: "adverb", labelKey: "prose.rule.adverb" },
+  { rule: "filter", labelKey: "prose.rule.filter" },
+  { rule: "passive", labelKey: "prose.rule.passive" },
+  { rule: "echo-word", labelKey: "prose.rule.echo-word" },
+  { rule: "echo-starter", labelKey: "prose.rule.echo-starter" },
 ];
 
 const ROWS_PER_GROUP = 30;
@@ -34,6 +36,7 @@ const SEVERITY_COLOR: Record<Severity, string> = {
 };
 
 export function ProsePanel() {
+  const { t } = useI18n();
   const stats = useDetectorStore((s) => s.stats);
   const findings = useDetectorStore((s) => s.findings);
   const running = useDetectorStore((s) => s.running);
@@ -74,20 +77,21 @@ export function ProsePanel() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <p className="label-caps">Reading the page</p>
+        <p className="label-caps">{t("prose.panelTitle")}</p>
         <div className="flex items-center gap-2">
           {running ? (
             <span className="font-serif text-[11px] italic text-faint">
-              reading…
+              {t("prose.readingNow")}
             </span>
           ) : (
             <button
               type="button"
-              className="btn-text !px-1 !py-0 text-[11px]"
-              title="Run the analysis again"
+              className="btn-icon !h-6 !w-6"
+              title={t("prose.rerunTip")}
+              aria-label={t("prose.rerunTip")}
               onClick={rerun}
             >
-              re-read
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden />
             </button>
           )}
         </div>
@@ -98,7 +102,7 @@ export function ProsePanel() {
       ) : null}
 
       <label className="flex cursor-pointer items-center justify-between gap-2 text-xs text-muted">
-        Underline in the manuscript
+        {t("prose.underline")}
         <input
           type="checkbox"
           checked={decorationsOn}
@@ -109,36 +113,33 @@ export function ProsePanel() {
 
       {!stats ? (
         <p className="font-serif text-sm italic leading-6 text-faint">
-          {running
-            ? "Reading the page…"
-            : "Open a scene and the detector reads along — locally, and never over the network."}
+          {running ? t("prose.readingPage") : t("prose.localHint")}
         </p>
       ) : (
         <>
           <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
-            <Stat label="Words" value={stats.words.toLocaleString("en-US")} />
-            <Stat label="Sentences" value={stats.sentences.toLocaleString("en-US")} />
+            <Stat label={t("prose.stat.words")} value={stats.words.toLocaleString("en-US")} />
+            <Stat label={t("prose.stat.sentences")} value={stats.sentences.toLocaleString("en-US")} />
             <Stat
-              label="Avg sentence"
-              value={`${Math.round(stats.avgSentenceLength)} words`}
+              label={t("prose.stat.avgSentence")}
+              value={`${Math.round(stats.avgSentenceLength)} ${t("prose.wordsUnit")}`}
             />
             <Stat
-              label="Reading level"
+              label={t("prose.stat.readingLevel")}
               value={stats.fleschKincaidGrade.toFixed(1)}
-              title="Flesch–Kincaid grade, estimated"
+              title={t("prose.fkTitle")}
             />
             <Stat
-              label="Rhythm"
-              value={stats.uniformRhythm ? "flat" : `${Math.round(stats.burstiness * 100)}%`}
-              title="Variation across sentence lengths"
+              label={t("prose.stat.rhythm")}
+              value={stats.uniformRhythm ? t("prose.rhythmFlat") : `${Math.round(stats.burstiness * 100)}%`}
+              title={t("prose.rhythmTitle")}
             />
-            <Stat label="Marks" value={totalMarks.toLocaleString("en-US")} />
+            <Stat label={t("prose.stat.marks")} value={totalMarks.toLocaleString("en-US")} />
           </dl>
 
           {stats.uniformRhythm ? (
             <p className="border-l-2 border-[var(--diag-echo)] pl-3 font-serif text-xs italic leading-5 text-muted">
-              The sentences run at a metronome. A short one, then a long one,
-              then a short one — the ear forgives almost anything but a drum.
+              {t("prose.metronome")}
             </p>
           ) : null}
 
@@ -148,14 +149,14 @@ export function ProsePanel() {
             onJump={jump}
           />
 
-          {RULES.map(({ rule, label }) => {
+          {RULES.map(({ rule, labelKey }) => {
             const ruleFindings = groups.get(rule) ?? [];
             if (ruleFindings.length === 0) return null;
             const count = stats.counts[rule];
             return (
               <section key={rule}>
                 <p className="label-caps flex items-baseline justify-between">
-                  {label}
+                  {t(labelKey)}
                   <span className="font-mono text-[10px] normal-case text-faint">
                     {count}
                   </span>
@@ -171,8 +172,10 @@ export function ProsePanel() {
                 </ul>
                 {count > ROWS_PER_GROUP ? (
                   <p className="mt-1 text-[10px] text-faint">
-                    …and {(count - ROWS_PER_GROUP).toLocaleString("en-US")} more in the
-                    margin
+                    {t("prose.moreInMargin").replace(
+                      "{n}",
+                      (count - ROWS_PER_GROUP).toLocaleString("en-US"),
+                    )}
                   </p>
                 ) : null}
               </section>
@@ -181,7 +184,7 @@ export function ProsePanel() {
 
           {groups.size === 0 ? (
             <p className="font-serif text-sm italic text-faint">
-              Nothing to report. The page reads clean.
+              {t("prose.clean")}
             </p>
           ) : null}
         </>
@@ -189,21 +192,20 @@ export function ProsePanel() {
 
       <section className="border-t border-edge pt-4">
         <p className="label-caps flex items-baseline justify-between">
-          The auditor
+          {t("prose.auditor")}
           <span className="font-mono text-[10px] normal-case text-faint">
-            tier 2 · over the network
+            {t("prose.tier2")}
           </span>
         </p>
         {auditRunning ? (
           <p className="mt-1.5 font-serif text-sm italic leading-6 text-faint">
-            The auditor is reading the page…
+            {t("prose.auditorReading")}
           </p>
         ) : auditError ? (
           <p className="mt-1.5 text-xs text-danger">{auditError}</p>
         ) : auditHits.length === 0 ? (
           <p className="mt-1.5 font-serif text-sm italic leading-6 text-faint">
-            No audit yet. Run one from the manuscript toolbar — the page is
-            sent to your AI provider, never anywhere else.
+            {t("prose.auditEmpty")}
           </p>
         ) : (
           <ul className="mt-1.5 space-y-2.5">
@@ -220,11 +222,11 @@ export function ProsePanel() {
       </section>
 
       <section className="border-t border-edge pt-4">
-        <p className="label-caps">Your tired words</p>
+        <p className="label-caps">{t("prose.tiredWords")}</p>
         <textarea
           rows={3}
           value={slopDraft}
-          placeholder={"one word or phrase per line\n(e.g. nestled, a testament to)"}
+          placeholder={t("prose.tiredPlaceholder")}
           onChange={(e) => setSlopDraft(e.target.value)}
           className="mt-1.5 w-full resize-none border-b border-edge bg-transparent py-1 text-xs text-muted placeholder:text-faint focus:border-accent focus:outline-none"
         />
@@ -234,8 +236,10 @@ export function ProsePanel() {
           </p>
           <button
             type="button"
-            className="btn-text !px-1 !py-0 text-[11px]"
+            className="btn-icon !h-6 !w-6"
             disabled={slopDraft === customWords.join("\n")}
+            title={t("prose.saveList")}
+            aria-label={t("prose.saveList")}
             onClick={() =>
               void saveCustomWords(
                 slopDraft
@@ -245,7 +249,7 @@ export function ProsePanel() {
               )
             }
           >
-            Save list
+            <Check className="h-3.5 w-3.5" aria-hidden />
           </button>
         </div>
       </section>
@@ -280,6 +284,7 @@ function RhythmStrip({
   average: number;
   onJump: (start: number, end: number) => void;
 }) {
+  const { t } = useI18n();
   const bars = useMemo(() => {
     if (sentences.length <= 200) return sentences;
     const stride = sentences.length / 200;
@@ -295,13 +300,13 @@ function RhythmStrip({
 
   return (
     <section>
-      <p className="label-caps">Sentence rhythm</p>
+      <p className="label-caps">{t("prose.sentenceRhythm")}</p>
       <div className="mt-1.5 flex h-14 items-end gap-px overflow-hidden">
         {bars.map((bar, index) => (
           <button
             key={index}
             type="button"
-            title={`${bar.words} words`}
+            title={`${bar.words} ${t("prose.wordsUnit")}`}
             onClick={() => onJump(bar.start, bar.end)}
             className="w-[3px] shrink-0 transition-opacity hover:opacity-100"
             style={{
@@ -315,9 +320,7 @@ function RhythmStrip({
           />
         ))}
       </div>
-      <p className="mt-1 text-[10px] text-faint">
-        one bar per sentence · gold runs long · click to jump
-      </p>
+      <p className="mt-1 text-[10px] text-faint">{t("prose.rhythmHint")}</p>
     </section>
   );
 }
@@ -332,6 +335,7 @@ function AuditHitRow({
   docId: string | null;
   onJump: (start: number, end: number) => void;
 }) {
+  const { t } = useI18n();
   const { finding } = hit;
   const span = hit.spans[0];
 
@@ -348,10 +352,10 @@ function AuditHitRow({
     if (!ok) {
       useUI
         .getState()
-        .toast("error", "The page changed since the audit — run it again.");
+        .toast("error", t("prose.staleError"));
       return;
     }
-    useUI.getState().toast("success", "Rewrite applied.");
+    useUI.getState().toast("success", t("prose.applied"));
     // The applied span (and anything past it) is now stale; drop just that.
     useAuditStore.setState((state) => ({
       hits: state.hits
@@ -381,7 +385,7 @@ function AuditHitRow({
         <button
           type="button"
           className="min-w-0 flex-1 text-left"
-          title="Jump to this passage"
+          title={t("prose.jumpPassage")}
           onClick={() => span && onJump(span.start, span.end)}
         >
           <span className="font-serif text-xs italic leading-5 text-muted">
@@ -400,7 +404,7 @@ function AuditHitRow({
               key={index}
               type="button"
               className="block w-full rounded border border-edge px-2 py-1 text-left font-serif text-[11px] italic leading-5 text-muted transition-colors hover:border-accent hover:text-ink"
-              title="Replace the passage with this rewrite"
+              title={t("prose.replaceTip")}
               onClick={() => span && apply(span, suggestion)}
             >
               {suggestion}
@@ -419,6 +423,7 @@ function FindingRow({
   finding: Finding;
   onJump: (start: number, end: number) => void;
 }) {
+  const { t } = useI18n();
   const span = finding.spans[0];
   if (!span) {
     // Document-level findings (rhythm) render as a plain note.
@@ -433,7 +438,7 @@ function FindingRow({
         type="button"
         className="group flex w-full items-baseline gap-1.5 text-left"
         onClick={() => onJump(span.start, span.end)}
-        title="Jump to this spot"
+        title={t("prose.jumpSpot")}
       >
         <span
           className="mt-0.5 h-1.5 w-1.5 shrink-0 rounded-full"

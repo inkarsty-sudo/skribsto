@@ -1,7 +1,9 @@
 import { useMemo } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { Highlighter, Plus } from "lucide-react";
 import { useCodex } from "../../stores/codexStore";
 import { useUI } from "../../stores/uiStore";
+import { useI18n } from "../../lib/i18n";
 import type { CodexEntryType } from "../../types";
 
 const MENU =
@@ -9,26 +11,27 @@ const MENU =
 const ITEM =
   "cursor-pointer rounded px-2.5 py-1.5 text-sm text-muted outline-none focus:bg-layer-2 focus:text-ink";
 
-const TYPE_ORDER: { type: CodexEntryType; label: string }[] = [
-  { type: "character", label: "Characters" },
-  { type: "location", label: "Locations" },
-  { type: "item", label: "Items & artifacts" },
-  { type: "faction", label: "Factions & lore" },
-  { type: "subplot", label: "Subplots" },
-  { type: "custom", label: "Custom" },
+const TYPE_ORDER: { type: CodexEntryType; labelKey: string }[] = [
+  { type: "character", labelKey: "codex.type.character" },
+  { type: "location", labelKey: "codex.type.location" },
+  { type: "item", labelKey: "codex.type.item" },
+  { type: "faction", labelKey: "codex.type.faction" },
+  { type: "subplot", labelKey: "codex.type.subplot" },
+  { type: "custom", labelKey: "codex.type.custom" },
 ];
 
-const NEW_NAMES: Record<CodexEntryType, string> = {
-  character: "New character",
-  location: "New location",
-  item: "New item",
-  faction: "New faction",
-  subplot: "New subplot",
-  custom: "New entry",
+const NEW_NAME_KEYS: Record<CodexEntryType, string> = {
+  character: "codex.newCharacter",
+  location: "codex.newLocation",
+  item: "codex.newItem",
+  faction: "codex.newFaction",
+  subplot: "codex.newSubplot",
+  custom: "codex.addEntry",
 };
 
 /** Left-pane tab: the Story Bible at a glance. */
 export function CodexPanel() {
+  const { t } = useI18n();
   const entries = useCodex((s) => s.entries);
   const selectedId = useCodex((s) => s.selectedId);
   const select = useCodex((s) => s.select);
@@ -47,31 +50,38 @@ export function CodexPanel() {
   return (
     <div className="flex h-full flex-col">
       <div className="flex shrink-0 items-center justify-between px-3 pb-2 pt-3">
-        <span className="label-caps">Story Bible</span>
-        <div className="flex items-center gap-2">
+        <span className="label-caps">{t("codex.heading")}</span>
+        <div className="flex items-center gap-1">
           <button
             type="button"
-            className="btn-text !px-1 !py-0 text-[11px]"
+            className={`btn-icon !h-6 !w-6 ${highlight ? "text-accent" : "text-faint"}`}
             aria-pressed={highlight}
-            title="Underline names and aliases in the editor"
+            title={highlight ? t("codex.mentionsOn") : t("codex.mentionsOff")}
+            aria-label={t("codex.mentionsOn")}
             onClick={() => setHighlight(!highlight)}
           >
-            mentions {highlight ? "on" : "off"}
+            <Highlighter className="h-3.5 w-3.5" aria-hidden />
           </button>
           <DropdownMenu.Root>
             <DropdownMenu.Trigger asChild>
-              <button type="button" className="btn-text !px-1 !py-0 text-xs">
-                New
+              <button
+                type="button"
+                className="btn-icon !h-6 !w-6"
+                title={t("codex.addEntryTip")}
+                aria-label={t("codex.addEntryTip")}
+                aria-haspopup="menu"
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden />
               </button>
             </DropdownMenu.Trigger>
             <DropdownMenu.Content align="end" className={MENU}>
-              {TYPE_ORDER.map(({ type, label }) => (
+              {TYPE_ORDER.map(({ type, labelKey }) => (
                 <DropdownMenu.Item
                   key={type}
                   className={ITEM}
-                  onSelect={() => void create(type, NEW_NAMES[type])}
+                  onSelect={() => void create(type, t(NEW_NAME_KEYS[type]))}
                 >
-                  {label}
+                  {t(labelKey)}
                 </DropdownMenu.Item>
               ))}
             </DropdownMenu.Content>
@@ -82,17 +92,16 @@ export function CodexPanel() {
       <div className="min-h-0 flex-1 overflow-y-auto pb-4">
         {(entries ?? []).length === 0 && (
           <p className="px-4 py-6 font-serif text-sm italic text-faint">
-            No entries yet. Characters first — everything else grows around
-            them.
+            {t("codex.emptyLong")}
           </p>
         )}
-        {TYPE_ORDER.map(({ type, label }) => {
+        {TYPE_ORDER.map(({ type, labelKey }) => {
           const list = grouped.get(type) ?? [];
           if (list.length === 0) return null;
           return (
             <div key={type} className="mt-3 first:mt-1">
               <p className="label-caps px-3 pb-1">
-                {label} · {list.length}
+                {t(labelKey)} · {list.length}
               </p>
               <ul>
                 {list.map((entry) => (

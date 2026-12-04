@@ -1,7 +1,9 @@
 import { useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { open as openFolderDialog } from "@tauri-apps/plugin-dialog";
+import { ArrowRight, FolderOpen, X } from "lucide-react";
 import { isTauri } from "../../lib/tauri";
+import { useI18n } from "../../lib/i18n";
 import { useProject } from "../../stores/projectStore";
 import { useUI } from "../../stores/uiStore";
 
@@ -24,6 +26,7 @@ function slugify(title: string): string {
 
 /** "Begin a new novel": a folder on disk and two lines of metadata. */
 export function NewProjectDialog({ open, onOpenChange }: Props) {
+  const { t } = useI18n();
   const createAndOpen = useProject((s) => s.createAndOpen);
   const busy = useProject((s) => s.busy);
   const toast = useUI((s) => s.toast);
@@ -33,11 +36,11 @@ export function NewProjectDialog({ open, onOpenChange }: Props) {
 
   const submit = async () => {
     if (!title.trim()) {
-      toast("error", "Give the novel a title first.");
+      toast("error", t("np.errorTitle"));
       return;
     }
     if (!folder.trim()) {
-      toast("error", "Choose a folder for the novel.");
+      toast("error", t("np.errorFolder"));
       return;
     }
     const ok = await createAndOpen(folder.trim(), title.trim(), author.trim());
@@ -54,7 +57,7 @@ export function NewProjectDialog({ open, onOpenChange }: Props) {
       const picked = await openFolderDialog({
         directory: true,
         multiple: false,
-        title: "Choose a folder for the novel",
+        title: t("np.folderDialogTitle"),
       });
       if (typeof picked === "string" && picked) setFolder(picked);
     } catch (err) {
@@ -71,73 +74,84 @@ export function NewProjectDialog({ open, onOpenChange }: Props) {
           onEscapeKeyDown={() => undefined}
         >
           <Dialog.Title className="font-serif text-xl">
-            Begin a new novel
+            {t("np.title")}
           </Dialog.Title>
           <Dialog.Description className="mt-1 text-sm text-muted">
-            One folder on your disk: Markdown files, a rebuildable SQLite
-            index, nothing else.
+            {t("np.description")}
           </Dialog.Description>
 
           <div className="mt-6 space-y-4">
             <label className="block">
-              <span className="label-caps">Title</span>
+              <span className="label-caps">{t("np.nameLabel")}</span>
               <input
                 className={FIELD}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="The Long Book"
+                placeholder={t("np.titlePlaceholder")}
                 autoFocus
               />
             </label>
             <label className="block">
-              <span className="label-caps">Author</span>
+              <span className="label-caps">{t("np.authorLabel")}</span>
               <input
                 className={FIELD}
                 value={author}
                 onChange={(e) => setAuthor(e.target.value)}
-                placeholder="Your name"
+                placeholder={t("np.authorPlaceholder")}
               />
             </label>
             <div className="block">
-              <span className="label-caps">Folder</span>
+              <span className="label-caps">{t("np.folderLabel")}</span>
               <div className="flex items-center gap-2">
                 <input
                   className={FIELD}
                   value={folder}
                   onChange={(e) => setFolder(e.target.value)}
                   placeholder={
-                    isTauri() ? "Browse… or paste a path" : "~/Documents/my-novel"
+                    isTauri() ? t("common.browse") : t("np.folderPlaceholder")
                   }
                 />
                 {isTauri() && (
                   <button
                     type="button"
-                    className="btn-ghost shrink-0 !px-2.5 !py-1 text-xs"
+                    className="btn-ghost shrink-0 !px-2.5 !py-1.5"
                     onClick={() => void browse()}
+                    title={t("common.browse")}
+                    aria-label={t("common.browse")}
                   >
-                    Browse…
+                    <FolderOpen className="h-4 w-4" aria-hidden />
                   </button>
                 )}
               </div>
               <p className="mt-1.5 text-[11px] text-faint">
-                Suggested: ~/Documents/{slugify(title || "my-novel")}
+                {t("np.suggested")} ~/Documents/{slugify(title || "my-novel")}
               </p>
             </div>
           </div>
 
-          <div className="mt-7 flex justify-end gap-2">
+          <div className="mt-7 flex items-center justify-end gap-2">
             <Dialog.Close asChild>
-              <button type="button" className="btn-ghost">
-                Not yet
+              <button
+                type="button"
+                className="btn-icon"
+                title={t("np.notYet")}
+                aria-label={t("np.notYet")}
+              >
+                <X className="h-4 w-4" aria-hidden />
               </button>
             </Dialog.Close>
             <button
               type="button"
-              className="btn-primary"
+              className="btn-primary !px-3"
               disabled={busy}
+              title={busy ? t("np.opening") : t("np.openStudio")}
+              aria-label={t("np.openStudio")}
               onClick={() => void submit()}
             >
-              {busy ? "Opening…" : "Open the studio"}
+              <ArrowRight
+                className={`h-4 w-4 ${busy ? "animate-pulse" : ""}`}
+                aria-hidden
+              />
             </button>
           </div>
         </Dialog.Content>
