@@ -774,7 +774,7 @@ pub fn bible_suggestions(root: String) -> AppResult<Vec<BibleSuggestion>> {
 
     let mut dismissed: HashSet<String> = HashSet::new();
     {
-        let stmt = conn.prepare("SELECT key FROM bible_dismissals")?;
+        let mut stmt = conn.prepare("SELECT key FROM bible_dismissals")?;
         let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
         for key in rows {
             dismissed.insert(key?);
