@@ -14,7 +14,16 @@ use crate::models::{CodexEntry, CodexEntryType, CodexLink, InjectMode};
 const CODEX_COLS: &str = "id, entry_type, name, aliases_json, summary, traits_json, \
                           notes, inject_mode, image_path, file_path, created_at, updated_at";
 
-const ENTRY_TYPES: [&str; 6] = ["character", "location", "item", "faction", "subplot", "custom"];
+const ENTRY_TYPES: [&str; 8] = [
+    "character",
+    "location",
+    "item",
+    "faction",
+    "subplot",
+    "rule",
+    "promise",
+    "custom",
+];
 const INJECT_MODES: [&str; 3] = ["always", "onMention", "never"];
 
 fn row_to_entry(row: &Row) -> rusqlite::Result<CodexEntry> {
@@ -25,6 +34,8 @@ fn row_to_entry(row: &Row) -> rusqlite::Result<CodexEntry> {
             "item" => CodexEntryType::Item,
             "faction" => CodexEntryType::Faction,
             "subplot" => CodexEntryType::Subplot,
+            "rule" => CodexEntryType::Rule,
+            "promise" => CodexEntryType::Promise,
             "custom" => CodexEntryType::Custom,
             _ => CodexEntryType::Character,
         },
@@ -87,6 +98,8 @@ fn entry_type_str(value: &CodexEntryType) -> &'static str {
         CodexEntryType::Item => "item",
         CodexEntryType::Faction => "faction",
         CodexEntryType::Subplot => "subplot",
+        CodexEntryType::Rule => "rule",
+        CodexEntryType::Promise => "promise",
         CodexEntryType::Custom => "custom",
     }
 }
@@ -305,4 +318,108 @@ pub fn unlink_codex(
         params![source_id, target_id, relation_label],
     )?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    /// A throwaway novel folder that `open_project_conn` accepts.
+    fn temp_project() -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("skribsto-codex-{}", ulid::Ulid::new()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("project.json"), "{}\n").unwrap();
+        dir
+    }
+
+    #[test]
+    fn rule_and_promise_types_round_trip() {
+        let dir = temp_project();
+        let root = dir.to_string_lossy().to_string();
+
+        let rule = create_codex(root.clone(), "rule".into(), "No resurrection".into()).unwrap();
+        assert_eq!(rule.entry_type, CodexEntryType::Rule);
+        let promise =
+            create_codex(root.clone(), "promise".into(), "The locket".into()).unwrap();
+        assert_eq!(promise.entry_type, CodexEntryType::Promise);
+
+        // The .md file on disk records the widened type.
+        let file = std::fs::read_to_string(dir.join(&rule.file_path)).unwrap();
+        assert!(file.contains("rule"));
+
+        assert!(create_codex(root, "wizard".into(), "X".into()).is_err());
+    }
+
+    #[test]
+    fn migration_five_preserves_data_and_widens_types() {
+        let dir = temp_project();
+        let root = dir.to_string_lossy().to_string();
+
+        // Build the database exactly as v0.1.5 left it: schema version 4,
+        // two entries, one link between them.
+        let db_path = crate::commands::project::project_db_path(&dir);
+        std::fs::create_dir_all(db_path.parent().unwrap()).unwrap();
+        {
+            let conn = rusqlite::Connection::open(&db_path).unwrap();
+            for migration in &crate::db::MIGRATIONS[..4] {
+                conn.execute_batch(migration.sql).unwrap();
+            }
+            conn.pragma_update(None, "user_version", 4).unwrap();
+            conn.execute(
+                "INSERT INTO codex_entries (id, entry_type, name, file_path)
+                 VALUES ('e1', 'character', 'Elara', 'codex/e1.md')",
+                [],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO codex_entries (id, entry_type, name, file_path)
+                 VALUES ('e2', 'location', 'The Bridge', 'codex/e2.md')",
+                [],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO codex_links (source_id, target_id, relation_label)
+                 VALUES ('e1', 'e2', 'crosses')",
+                [],
+            )
+            .unwrap();
+        }
+
+        // Reopening through the normal path runs migration 5: entries and
+        // links must survive the table rebuild untouched.
+        let entries = list_codex(root.clone()).unwrap();
+        assert_eq!(entries.len(), 2);
+        let links = list_codex_links(root.clone()).unwrap();
+        assert_eq!(links.len(), 1);
+        assert_eq!(links[0].relation_label, "crosses");
+
+        // The widened CHECK accepts the new types.
+        let rule =
+            create_codex(root.clone(), "rule".into(), "No resurrection".into()).unwrap();
+        assert_eq!(rule.entry_type, CodexEntryType::Rule);
+
+        // ON DELETE CASCADE still fires after the rebuild: linking the new
+        // entry and deleting it must take the link with it.
+        {
+            let conn = open_project_conn(&dir).unwrap();
+            conn.execute(
+                "INSERT INTO codex_links (source_id, target_id, relation_label)
+                 VALUES (?1, 'e1', 'forbids')",
+                params![rule.id],
+            )
+            .unwrap();
+            conn.execute("DELETE FROM codex_entries WHERE id = ?1", params![rule.id])
+                .unwrap();
+            let remaining: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM codex_links WHERE source_id = ?1 OR target_id = ?1",
+                    params![rule.id],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            assert_eq!(remaining, 0);
+        }
+    }
 }

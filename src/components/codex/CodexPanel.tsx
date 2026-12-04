@@ -17,6 +17,8 @@ const TYPE_ORDER: { type: CodexEntryType; labelKey: string }[] = [
   { type: "item", labelKey: "codex.type.item" },
   { type: "faction", labelKey: "codex.type.faction" },
   { type: "subplot", labelKey: "codex.type.subplot" },
+  { type: "rule", labelKey: "codex.type.rule" },
+  { type: "promise", labelKey: "codex.type.promise" },
   { type: "custom", labelKey: "codex.type.custom" },
 ];
 
@@ -26,6 +28,8 @@ const NEW_NAME_KEYS: Record<CodexEntryType, string> = {
   item: "codex.newItem",
   faction: "codex.newFaction",
   subplot: "codex.newSubplot",
+  rule: "codex.newRule",
+  promise: "codex.newPromise",
   custom: "codex.addEntry",
 };
 

@@ -6,6 +6,8 @@ const TYPE_LABEL: Record<CodexEntry["entryType"], string> = {
   item: "Item",
   faction: "Faction",
   subplot: "Subplot",
+  rule: "Rule",
+  promise: "Promise",
   custom: "Custom",
 };
 

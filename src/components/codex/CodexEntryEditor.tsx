@@ -21,6 +21,8 @@ const TYPES: CodexEntryType[] = [
   "item",
   "faction",
   "subplot",
+  "rule",
+  "promise",
   "custom",
 ];
 const INJECTS: { value: InjectMode; labelKey: string }[] = [

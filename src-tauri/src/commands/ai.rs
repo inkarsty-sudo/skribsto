@@ -18,8 +18,8 @@ use crate::ai::{context, credentials, providers};
 use crate::commands::project::{app_conn, expand_tilde, open_project_conn};
 use crate::error::{AppError, AppResult};
 use crate::models::{
-    AiChunk, AiConversation, AiMessage, AiProfile, AuditFinding, ChatTurn, ContextPreview,
-    OllamaStatus, ProfileKind, ProfileTest,
+    AiChunk, AiConversation, AiMessage, AiProfile, AuditFinding, ChatTurn, ContinuityFinding,
+    ContextPreview, OllamaStatus, ProfileKind, ProfileTest,
 };
 use crate::AppState;
 
@@ -934,6 +934,115 @@ pub async fn audit_prose(
         return Err(AppError::validation("audit cancelled"));
     }
     crate::ai::audit::parse_findings(&raw)
+}
+
+/// Assemble the canon-facts block for the continuity guardian: every Story
+/// Bible entry as one line, capped so the prompt can never balloon. An empty
+/// Story Bible is a kind error — there would be nothing to check against.
+fn continuity_facts(root: &str) -> AppResult<String> {
+    let dir = expand_tilde(root);
+    let conn = open_project_conn(&dir)?;
+    let mut stmt = conn.prepare(
+        "SELECT name, entry_type, summary, aliases_json
+           FROM codex_entries ORDER BY entry_type, name",
+    )?;
+    let rows = stmt.query_map([], |row| {
+        Ok((
+            row.get::<_, String>(0)?,
+            row.get::<_, String>(1)?,
+            row.get::<_, String>(2)?,
+            row.get::<_, String>(3)?,
+        ))
+    })?;
+
+    let mut out = String::new();
+    for row in rows {
+        let (name, entry_type, summary, aliases_json) = row?;
+        let aliases: Vec<String> = serde_json::from_str(&aliases_json).unwrap_or_default();
+        let mut line = format!("- {name} ({entry_type})");
+        if !aliases.is_empty() {
+            line.push_str(&format!(" [aka {}]", aliases.join(", ")));
+        }
+        if !summary.trim().is_empty() {
+            line.push_str(": ");
+            line.push_str(summary.trim());
+        }
+        out.push_str(&line);
+        out.push('\n');
+        if out.len() > 8_000 {
+            out.push_str("- …(truncated)\n");
+            break;
+        }
+    }
+    if out.trim().is_empty() {
+        return Err(AppError::validation(
+            "the Story Bible is empty — add entries before running the continuity guardian",
+        ));
+    }
+    Ok(out)
+}
+
+/// The Continuity Guardian: cross-check a passage against the Story Bible,
+/// streaming progress over the channel and returning structured findings.
+/// Nothing is persisted — the panel triages, the author decides.
+#[tauri::command]
+pub async fn continuity_check(
+    state: State<'_, AppState>,
+    root: String,
+    profile_id: Option<String>,
+    text: String,
+    request_id: String,
+    channel: Channel<AiChunk>,
+) -> AppResult<Vec<ContinuityFinding>> {
+    let facts = continuity_facts(&root)?;
+    let profile = resolve_profile(&state, profile_id.as_deref())?;
+    let api_key = credentials::load_key(&profile.id)?;
+
+    // Same cap as the prose audit: one check reads at most ~24k characters.
+    let capped: String = text.chars().take(24_000).collect();
+    if capped.trim().is_empty() {
+        return Err(AppError::validation("the page is empty"));
+    }
+
+    let flag = Arc::new(AtomicBool::new(false));
+    cancels()
+        .lock()
+        .map_err(|_| AppError::ai("cancellation registry unavailable"))?
+        .insert(request_id.clone(), Arc::clone(&flag));
+
+    let client = providers::chat_client()?;
+    let system = crate::ai::continuity::system_prompt(&facts);
+    let request = providers::ChatRequest {
+        kind: profile.kind,
+        base_url: profile.base_url.as_str(),
+        model: profile.model.as_str(),
+        api_key: api_key.as_deref(),
+        temperature: 0.2,
+        max_tokens: 2048,
+        system: system.as_str(),
+        history: &[],
+        question: capped.as_str(),
+    };
+
+    let result = providers::stream_chat(&client, &request, |delta| {
+        channel
+            .send(AiChunk::Delta {
+                text: delta.to_string(),
+            })
+            .map_err(|err| AppError::ai(format!("channel: {err}")))?;
+        Ok(flag.load(Ordering::SeqCst))
+    })
+    .await;
+
+    if let Ok(mut registry) = cancels().lock() {
+        registry.remove(&request_id);
+    }
+
+    let (raw, cancelled) = result?;
+    if cancelled {
+        return Err(AppError::validation("continuity check cancelled"));
+    }
+    crate::ai::continuity::parse_findings(&raw)
 }
 
 #[cfg(test)]
