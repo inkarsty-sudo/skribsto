@@ -270,6 +270,7 @@ export type EditorViewMode =
   | "outliner"
   | "split"
   | "scrivenings"
+  | "timeline"
   | "codex";
 
 export type ViewMode = EditorViewMode;

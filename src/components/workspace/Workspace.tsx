@@ -8,6 +8,7 @@ import {
   PanelRight,
   PenLine,
   RefreshCw,
+  Route,
   ScrollText,
   Search,
   Table,
@@ -32,6 +33,7 @@ import { CorkboardView } from "../views/CorkboardView";
 import { OutlinerView } from "../views/OutlinerView";
 import { ScriveningsView } from "../views/ScriveningsView";
 import { SplitView } from "../views/SplitView";
+import { TimelineView } from "../views/TimelineView";
 import { LanguagePicker } from "../ui/LanguagePicker";
 import { ExportDialog } from "./ExportDialog";
 
@@ -44,6 +46,7 @@ const VIEWS: {
   { id: "corkboard", icon: Table, labelKey: "view.corkboard" },
   { id: "outliner", icon: ListTree, labelKey: "view.outliner" },
   { id: "scrivenings", icon: ScrollText, labelKey: "view.scrivenings" },
+  { id: "timeline", icon: Route, labelKey: "view.timeline" },
   { id: "split", icon: Columns2, labelKey: "view.split" },
   { id: "codex", icon: BookMarked, labelKey: "view.codex" },
 ];
@@ -373,6 +376,7 @@ export function Workspace() {
         {viewMode === "corkboard" && <CorkboardView />}
         {viewMode === "outliner" && <OutlinerView />}
         {viewMode === "scrivenings" && <ScriveningsView />}
+        {viewMode === "timeline" && <TimelineView />}
         {viewMode === "split" && <SplitView />}
         {viewMode === "codex" && <CodexEntryEditor />}
 

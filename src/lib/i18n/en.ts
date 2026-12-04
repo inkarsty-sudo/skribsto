@@ -41,8 +41,25 @@ export const en: Record<string, string> = {
   "view.outliner": "Table",
   "view.scrivenings": "Continuous",
   "view.split": "Split",
+  "view.timeline": "Timeline",
   "view.codex": "Codex",
   "view.group": "Views",
+
+  // ---- timeline view -------------------------------------------------------
+  "timeline.chipScenes": "{n} scenes",
+  "timeline.chipDrafted": "{p}% drafted",
+  "timeline.chipNoPov": "{n} without POV",
+  "timeline.chipWords": "{a} / {b} words",
+  "timeline.filterStatus": "Filter by status",
+  "timeline.filterAll": "All statuses",
+  "timeline.filterNoPov": "Missing POV",
+  "timeline.filterBelow": "Below target",
+  "timeline.noScenes": "Nothing to timeline yet — scenes you add to the binder appear here as beats.",
+  "timeline.chapterMeta": "{scenes} scenes · {words} words",
+  "timeline.povLabel": "POV",
+  "timeline.noPovTag": "No POV",
+  "timeline.progressTitle": "Words written vs. the scene's target",
+  "timeline.justNow": "just now",
 
   // ---- workspace top bar ---------------------------------------------------
   "workspace.shelf": "Shelf",
