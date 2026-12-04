@@ -18,9 +18,10 @@ import { highlightParts } from "../../lib/highlight";
 import { useI18n } from "../../lib/i18n";
 import { useEditorStore } from "../../stores/editorStore";
 import { useCodex } from "../../stores/codexStore";
+import { useAiStore } from "../../stores/aiStore";
 import { useProject } from "../../stores/projectStore";
 import { useUI } from "../../stores/uiStore";
-import type { ViewMode } from "../../types";
+import type { SearchEverythingHit, ViewMode } from "../../types";
 import { BinderTree } from "../binder/BinderTree";
 import { CodexEntryEditor } from "../codex/CodexEntryEditor";
 import { CodexPanel } from "../codex/CodexPanel";
@@ -118,6 +119,39 @@ export function Workspace() {
   const setViewMode = useUI((s) => s.setViewMode);
   const leftTab = useUI((s) => s.leftTab);
   const setLeftTab = useUI((s) => s.setLeftTab);
+  const setInspectorTab = useUI((s) => s.setInspectorTab);
+
+  /** The small badge on a search row: doc type, entry type, or chat role. */
+  const badgeLabel = (hit: SearchEverythingHit): string => {
+    if (hit.kind === "codex") return t(`codex.type.${hit.subtitle}`);
+    if (hit.kind === "message") {
+      return hit.subtitle === "user" ? t("search.you") : t("search.assistant");
+    }
+    return hit.subtitle;
+  };
+
+  /** Jump to a search hit: manuscript opens, codex selects, chat switches. */
+  const openHit = (hit: SearchEverythingHit) => {
+    setOpenResults(false);
+    if (hit.kind === "manuscript") {
+      void select(hit.id);
+      setViewMode("editor");
+      return;
+    }
+    if (hit.kind === "codex") {
+      useCodex.getState().select(hit.id);
+      setViewMode("codex");
+      return;
+    }
+    if (hit.conversationId) {
+      const root = useProject.getState().current?.root;
+      if (root) {
+        void useAiStore.getState().selectConversation(root, hit.conversationId);
+      }
+      setInspectorTab("chat");
+      if (!rightOpen) toggleRight();
+    }
+  };
   const syncOpen = useUI((s) => s.syncOpen);
   const setSyncOpen = useUI((s) => s.setSyncOpen);
 
@@ -301,32 +335,42 @@ export function Workspace() {
                     {t("workspace.noResults")}
                   </p>
                 ) : (
-                  results.map((hit) => (
-                    <button
-                      key={hit.documentId}
-                      type="button"
-                      className="block w-full rounded px-2.5 py-2 text-left hover:bg-layer-2"
-                      onClick={() => {
-                        void select(hit.documentId);
-                        setViewMode("editor");
-                        setOpenResults(false);
-                      }}
-                    >
-                      <span className="flex items-baseline gap-2">
-                        <span className="min-w-0 flex-1 truncate text-sm">
-                          <Highlighted text={hit.title} query={query} />
-                        </span>
-                        <span className="shrink-0 text-[10px] uppercase tracking-wider text-faint">
-                          {hit.docType}
-                        </span>
-                      </span>
-                      {hit.snippet.trim() && (
-                        <span className="mt-0.5 block truncate text-xs text-muted">
-                          <Highlighted text={hit.snippet} query={query} />
-                        </span>
-                      )}
-                    </button>
-                  ))
+                  (["manuscript", "codex", "message"] as const).map((kind) => {
+                    const hits = results.filter((hit) => hit.kind === kind);
+                    if (hits.length === 0) return null;
+                    return (
+                      <div key={kind}>
+                        <p className="label-caps px-2.5 pb-1 pt-2 text-faint">
+                          {t(`search.group.${kind}`)}
+                          <span className="ml-1.5 font-mono normal-case">
+                            {hits.length}
+                          </span>
+                        </p>
+                        {hits.map((hit) => (
+                          <button
+                            key={`${hit.kind}-${hit.id}`}
+                            type="button"
+                            className="block w-full rounded px-2.5 py-2 text-left hover:bg-layer-2"
+                            onClick={() => openHit(hit)}
+                          >
+                            <span className="flex items-baseline gap-2">
+                              <span className="min-w-0 flex-1 truncate text-sm">
+                                <Highlighted text={hit.title} query={query} />
+                              </span>
+                              <span className="shrink-0 text-[10px] uppercase tracking-wider text-faint">
+                                {badgeLabel(hit)}
+                              </span>
+                            </span>
+                            {hit.snippet.trim() && (
+                              <span className="mt-0.5 block truncate text-xs text-muted">
+                                <Highlighted text={hit.snippet} query={query} />
+                              </span>
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    );
+                  })
                 )}
               </div>
             )}

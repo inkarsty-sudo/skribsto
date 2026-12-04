@@ -356,6 +356,25 @@ pub struct SearchHit {
     pub snippet: String,
 }
 
+/// One hit from `search_everything`: the whole book, one list. `kind`
+/// discriminates the source so the UI can group and jump correctly.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchEverythingHit {
+    /// "manuscript" | "codex" | "message"
+    pub kind: &'static str,
+    /// Document id, codex entry id, or chat message id.
+    pub id: String,
+    /// Document title, entry name, or conversation title.
+    pub title: String,
+    /// doc_type, entry_type, or message role — the row's small badge.
+    pub subtitle: String,
+    /// Snippet: FTS snippet, entry summary, or a window around the match.
+    pub snippet: String,
+    /// Conversation to open when `kind` is "message".
+    pub conversation_id: Option<String>,
+}
+
 
 // ---------------------------------------------------------------------------
 // AI engine (Phase 6)

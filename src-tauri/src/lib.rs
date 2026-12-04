@@ -78,6 +78,7 @@ pub fn run() {
             commands::document::restore_document,
             commands::document::purge_document,
             commands::search::search_project,
+            commands::search::search_everything,
             commands::stats::stats_project,
             commands::settings::get_setting,
             commands::settings::set_setting,

@@ -37,6 +37,7 @@ import type {
   RecentProject,
   ReindexReport,
   SaveOutcome,
+  SearchEverythingHit,
   SearchHit,
   SnapshotDetail,
   SnapshotMeta,
@@ -332,6 +333,19 @@ export async function searchProject(
   limit?: number,
 ): Promise<SearchHit[]> {
   return invoke<SearchHit[]>("search_project", {
+    root,
+    query,
+    limit: limit ?? null,
+  });
+}
+
+/** The whole book in one pass: manuscript, Story Bible, and chat. */
+export async function searchEverything(
+  root: string,
+  query: string,
+  limit?: number,
+): Promise<SearchEverythingHit[]> {
+  return invoke<SearchEverythingHit[]>("search_everything", {
     root,
     query,
     limit: limit ?? null,
