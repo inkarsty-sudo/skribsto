@@ -226,7 +226,10 @@ export function Workspace() {
   };
 
   return (
-    <div className="flex h-screen flex-col">
+    // overflow-hidden: the workspace owns the viewport. Every pane scrolls
+    // inside its own column; nothing may ever push the document taller than
+    // the window (that used to scroll the header out of sight).
+    <div className="flex h-screen flex-col overflow-hidden">
       <header className="flex h-12 shrink-0 items-center gap-2 border-b border-edge px-4">
         <button
           type="button"
@@ -389,9 +392,9 @@ export function Workspace() {
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1">
+      <div className="flex min-h-0 flex-1 overflow-hidden">
         <div
-          className="flex min-h-0 shrink-0 flex-col"
+          className="flex min-h-0 shrink-0 flex-col overflow-hidden"
           style={{ width: panes.left }}
         >
           <div className="flex shrink-0 border-b border-edge">
@@ -439,7 +442,13 @@ export function Workspace() {
         {rightOpen && (
           <>
             <ResizeHandle side="right" />
-            <div className="min-h-0 shrink-0" style={{ width: panes.right }}>
+            {/* flex-col + overflow-hidden: the column is the height boundary
+                InspectorPane's internal scrolling hangs off. Without it the
+                inspector grew past the window and scrolled the page. */}
+            <div
+              className="flex min-h-0 shrink-0 flex-col overflow-hidden"
+              style={{ width: panes.right }}
+            >
               <InspectorPane />
             </div>
           </>
