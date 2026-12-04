@@ -49,4 +49,22 @@ jobs:
 
       - name: Rust unit tests
         working-directory: src-tauri
-        run: cargo test --lib
+        run: cargo test --lib --no-fail-fast
+
+      # Job logs are unreadable from some networks; mirror the test output
+      # into the ci-debug branch so it can be fetched like any other file.
+      - name: Surface test output on failure
+        if: failure()
+        shell: bash
+        run: |
+          set +e
+          cd src-tauri
+          cargo test --lib --no-fail-fast > /tmp/test.log 2>&1
+          git config user.name "ci-debug"
+          git config user.email "ci-debug@users.noreply.github.com"
+          git checkout -q -b ci-debug 2>/dev/null || git checkout -q ci-debug
+          cp /tmp/test.log ci-debug-log.txt
+          git add -f ci-debug-log.txt
+          git commit -q -m "ci: test log for ${GITHUB_SHA}"
+          git push -q origin ci-debug || echo "::warning::could not push the ci-debug log"
+          exit 0

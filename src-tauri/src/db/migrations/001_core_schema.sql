@@ -120,32 +120,10 @@ CREATE TABLE IF NOT EXISTS ignored_diagnostics (
 
 CREATE INDEX IF NOT EXISTS idx_ignored_doc ON ignored_diagnostics(document_id);
 
--- ---------------------------------------------------------------------------
--- ai_chats / ai_messages: book-aware chat, character interviews, brainstorm
--- ---------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS ai_chats (
-    id          TEXT PRIMARY KEY,                   -- ULID
-    document_id TEXT REFERENCES documents(id) ON DELETE SET NULL,
-    title       TEXT NOT NULL DEFAULT 'New chat',
-    mode        TEXT NOT NULL DEFAULT 'book'
-                CHECK (mode IN ('book', 'character', 'brainstorm')),
-    created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-    updated_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-);
-
-CREATE INDEX IF NOT EXISTS idx_ai_chats_doc ON ai_chats(document_id);
-
-CREATE TABLE IF NOT EXISTS ai_messages (
-    id          TEXT PRIMARY KEY,                   -- ULID
-    chat_id     TEXT NOT NULL REFERENCES ai_chats(id) ON DELETE CASCADE,
-    role        TEXT NOT NULL CHECK (role IN ('system', 'user', 'assistant')),
-    content     TEXT NOT NULL DEFAULT '',
-    model       TEXT,
-    tokens_used INTEGER,
-    created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-);
-
-CREATE INDEX IF NOT EXISTS idx_ai_messages_chat ON ai_messages(chat_id);
+-- (The Phase 1 ai_chats/ai_messages tables that used to live here were
+-- superseded by the Phase 6 schema in 003_ai.sql. No database in the wild
+-- ever ran these migrations — open_db failed before reaching them — so the
+-- old block was deleted instead of migrated around.)
 
 -- ---------------------------------------------------------------------------
 -- settings: project/app key-value store (JSON values). Never secrets —

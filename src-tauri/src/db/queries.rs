@@ -91,7 +91,6 @@ mod tests {
             "snapshots",
             "daily_stats",
             "ignored_diagnostics",
-            "ai_chats",
             "ai_messages",
             "settings",
             "schema_migrations",
