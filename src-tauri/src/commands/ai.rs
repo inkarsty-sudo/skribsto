@@ -437,6 +437,26 @@ pub fn list_chat_messages(root: String, conversation_id: String) -> AppResult<Ve
 #[tauri::command]
 pub fn update_chat_message(root: String, id: String, content: String) -> AppResult<()> {
     let conn = open_project_conn(&expand_tilde(&root))?;
+    // Only the author's own turns are editable. An edited assistant message
+    // would later be reloaded and forwarded as role='assistant' content —
+    // effectively rewriting the model's voice into higher-priority
+    // instructions (code-scanning review, PR #13).
+    let role: Option<String> = conn
+        .query_row(
+            "SELECT role FROM ai_messages WHERE id = ?1",
+            params![id],
+            |r| r.get(0),
+        )
+        .ok();
+    match role.as_deref() {
+        None => return Err(AppError::not_found("that message no longer exists")),
+        Some("user") => {}
+        Some(_) => {
+            return Err(AppError::validation(
+                "only your own messages can be edited",
+            ))
+        }
+    }
     let changed = conn.execute(
         "UPDATE ai_messages SET content = ?2 WHERE id = ?1",
         params![id, content],
@@ -974,6 +994,57 @@ fn continuity_facts(root: &str) -> AppResult<String> {
             break;
         }
     }
+
+    // Knowledge matrix: who knows which secrets. The complement is the
+    // point — a character not named under an item does NOT know it, and
+    // the guardian flags prose that contradicts that.
+    let mut know_stmt = conn.prepare(
+        "SELECT i.title, i.kind,
+                COALESCE(GROUP_CONCAT(CASE WHEN s.status = 'knows' THEN c.name END), '') AS knows,
+                COALESCE(GROUP_CONCAT(CASE WHEN s.status = 'suspects' THEN c.name END), '') AS suspects
+           FROM knowledge_items i
+           LEFT JOIN knowledge_states s ON s.item_id = i.id
+           LEFT JOIN codex_entries c ON c.id = s.character_id
+          GROUP BY i.id, i.title, i.kind
+          ORDER BY i.kind, i.title",
+    )?;
+    let know_rows = know_stmt.query_map([], |row| {
+        Ok((
+            row.get::<_, String>(0)?,
+            row.get::<_, String>(1)?,
+            row.get::<_, String>(2)?,
+            row.get::<_, String>(3)?,
+        ))
+    })?;
+    let mut knowledge = String::new();
+    for row in know_rows {
+        let (title, kind, knows, suspects) = row?;
+        if knowledge.len() > 1_500 {
+            knowledge.push_str("- …(truncated)\n");
+            break;
+        }
+        let mut line = format!("- {kind} \"{title}\"");
+        if knows.trim().is_empty() && suspects.trim().is_empty() {
+            line.push_str(": no character knows it yet");
+        } else {
+            if !knows.trim().is_empty() {
+                line.push_str(&format!(": known by {}", knows.trim()));
+            }
+            if !suspects.trim().is_empty() {
+                line.push_str(&format!("; suspected by {}", suspects.trim()));
+            }
+        }
+        knowledge.push_str(&line);
+        knowledge.push('\n');
+    }
+    if !knowledge.is_empty() {
+        out.push_str(
+            "\nKnowledge matrix (who knows what) — a character not named \
+             under an item does NOT know it:\n",
+        );
+        out.push_str(&knowledge);
+    }
+
     if out.trim().is_empty() {
         return Err(AppError::validation(
             "the Story Bible is empty — add entries before running the continuity guardian",
@@ -1055,7 +1126,13 @@ mod tests {
         let dir =
             std::env::temp_dir().join(format!("skribsto-ai-{}", ulid::Ulid::new()));
         std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("project.json"), "{}\n").unwrap();
+        // A complete ProjectMeta: anything that reads the manifest strictly
+        // (title/author/created_at/updated_at) must not trip over fixtures.
+        std::fs::write(
+            dir.join("project.json"),
+            r#"{"title":"Test Novel","author":"CI","createdAt":"2024-01-01T00:00:00.000Z","updatedAt":"2024-01-01T00:00:00.000Z"}"#,
+        )
+        .unwrap();
         dir
     }
 
@@ -1215,5 +1292,77 @@ mod tests {
             );
         }
         assert!(transform_instruction("nonsense").is_err());
+    }
+
+    #[test]
+    fn only_user_messages_are_editable() {
+        // Code-scanning review, PR #13: an edited assistant turn would be
+        // re-sent as role='assistant' content — the model's voice rewritten
+        // into instructions. The command must refuse it.
+        let dir = temp_project();
+        let root = dir.to_string_lossy().to_string();
+        let conv = create_conversation(root.clone(), None).unwrap();
+        {
+            let conn = open_project_conn(&expand_tilde(&root)).unwrap();
+            conn.execute(
+                "INSERT INTO ai_messages (id, role, content, conversation_id)
+                 VALUES ('u1', 'user', 'mine', ?1), ('a1', 'assistant', 'theirs', ?1)",
+                params![conv.id],
+            )
+            .unwrap();
+        }
+        update_chat_message(root.clone(), "u1".into(), "edited mine".into()).unwrap();
+        assert!(update_chat_message(root.clone(), "a1".into(), "hijack".into()).is_err());
+        let conn = open_project_conn(&expand_tilde(&root)).unwrap();
+        let content: String = conn
+            .query_row("SELECT content FROM ai_messages WHERE id = 'a1'", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert_eq!(content, "theirs");
+        // Unknown ids stay a not-found, not a silent no-op.
+        assert!(update_chat_message(root, "ghost".into(), "x".into()).is_err());
+    }
+
+    #[test]
+    fn continuity_facts_carries_the_knowledge_matrix() {
+        let dir = temp_project();
+        let root = dir.to_string_lossy().to_string();
+        {
+            let conn = open_project_conn(&expand_tilde(&root)).unwrap();
+            for (id, name) in [("c1", "Elara"), ("c2", "Corvin")] {
+                conn.execute(
+                    "INSERT INTO codex_entries
+                       (id, entry_type, name, aliases_json, summary, traits_json, notes,
+                        inject_mode, file_path)
+                     VALUES (?1, 'character', ?2, '[]', '', '{}', '', 'onMention', ?3)",
+                    params![id, name, format!("codex/{id}.md")],
+                )
+                .unwrap();
+            }
+            conn.execute(
+                "INSERT INTO knowledge_items (id, title, kind, summary)
+                 VALUES ('k1', 'The letter was forged', 'secret', '')",
+                [],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO knowledge_items (id, title, kind, summary)
+                 VALUES ('k2', 'The coast floods at dawn', 'fact', '')",
+                [],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO knowledge_states (item_id, character_id, status)
+                 VALUES ('k1', 'c1', 'knows'), ('k1', 'c2', 'suspects')",
+                [],
+            )
+            .unwrap();
+        }
+        let facts = continuity_facts(&root).unwrap();
+        assert!(facts.contains("Knowledge matrix"));
+        assert!(facts.contains("does NOT know it"));
+        assert!(facts.contains("- secret \"The letter was forged\": known by Elara; suspected by Corvin"));
+        assert!(facts.contains("- fact \"The coast floods at dawn\": no character knows it yet"));
     }
 }
