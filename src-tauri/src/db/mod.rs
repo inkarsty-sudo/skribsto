@@ -86,13 +86,17 @@ pub fn open_db(path: &Path) -> AppResult<Connection> {
         std::fs::create_dir_all(parent)?;
     }
     let mut conn = Connection::open(path)?;
-    // `journal_mode` is a *getter* pragma — it always returns a row — and
-    // rusqlite's `extra_check` (pulled in by `bundled-full`) turns a
-    // row-returning statement inside `execute_batch` into an
-    // `ExecuteReturnedResults` error ("did you mean to call query?").
-    // Set it through `pragma_update`, which reads the result row properly;
-    // the setter pragmas below return nothing and stay batched.
-    conn.pragma_update(None, "journal_mode", "WAL")?;
+    // `journal_mode` is special even in setter form: it ALWAYS returns a
+    // row (the resulting mode). With rusqlite's `extra_check` feature on
+    // (pulled in by `bundled-full`), row-returning statements are errors
+    // in BOTH `execute_batch` — which `pragma_update` is implemented
+    // through! — and `Statement::execute` (its `check_update`). The only
+    // path that tolerates the row is a query API, so use
+    // `pragma_update_and_check`, which runs through `query_row`.
+    conn.pragma_update_and_check(None, "journal_mode", "WAL", |row| {
+        row.get::<_, String>(0)
+    })?;
+    // The setter pragmas below return no rows and stay batched.
     conn.execute_batch(
         "PRAGMA synchronous = NORMAL;
          PRAGMA foreign_keys = ON;",

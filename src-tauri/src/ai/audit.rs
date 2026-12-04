@@ -3,7 +3,7 @@
 //! Models wrap JSON in code fences, append trailing commas, and occasionally
 //! leave an unmatched quote mid-sentence. None of that may crash the editor:
 //! we extract the first balanced JSON value (string- and escape-aware), make
-//! one lenient retry with trailing commas stripped, validate field-by-field,
+//! lenient retries (trailing commas stripped; truncated structures closed), validate field-by-field,
 //! and return a kind error only when there is genuinely nothing to read.
 
 use serde_json::Value;
@@ -125,15 +125,58 @@ fn strip_trailing_commas(raw: &str) -> String {
     out
 }
 
-/// Extract the first JSON value from messy model output, with one lenient
-/// retry. Returns None only when there is no JSON-like structure at all.
+/// Close the brackets a truncated stream left open: `[{"a": 1` →
+/// `[{"a": 1}]`. String- and escape-aware, same scanning rules as
+/// `first_balanced`; a balanced input comes back unchanged.
+fn close_open_brackets(raw: &str) -> String {
+    let mut stack: Vec<char> = Vec::new();
+    let mut in_string = false;
+    let mut escaped = false;
+    for &c in raw.as_bytes() {
+        if in_string {
+            if escaped {
+                escaped = false;
+            } else if c == b'\\' {
+                escaped = true;
+            } else if c == b'"' {
+                in_string = false;
+            }
+            continue;
+        }
+        match c {
+            b'"' => in_string = true,
+            b'{' => stack.push('}'),
+            b'[' => stack.push(']'),
+            b'}' | b']' => {
+                stack.pop();
+            }
+            _ => {}
+        }
+    }
+    let mut out = raw.to_string();
+    while let Some(closer) = stack.pop() {
+        out.push(closer);
+    }
+    out
+}
+
+/// Extract the first JSON value from messy model output, with lenient
+/// retries. Returns None only when there is no JSON-like structure at all.
 pub fn extract_json(raw: &str) -> Option<Value> {
     let candidate = first_balanced(raw)?;
     if let Ok(value) = serde_json::from_str::<Value>(&candidate) {
         return Some(value);
     }
+    // Retry 1: trailing commas.
     let lenient = strip_trailing_commas(&candidate);
-    serde_json::from_str::<Value>(&lenient).ok()
+    if let Ok(value) = serde_json::from_str::<Value>(&lenient) {
+        return Some(value);
+    }
+    // Retry 2: the stream may be truncated mid-structure — close whatever
+    // is left open, then strip the dangling comma the truncation exposed
+    // (`[…,` → `[…]`).
+    let closed = strip_trailing_commas(&close_open_brackets(&candidate));
+    serde_json::from_str::<Value>(&closed).ok()
 }
 
 /// Parse the auditor's reply into validated findings. An empty array is a

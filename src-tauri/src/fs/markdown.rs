@@ -129,7 +129,16 @@ pub fn split(raw: &str) -> AppResult<(Frontmatter, String)> {
                             break;
                         }
                         if let Some((sub_key, sub_value)) = next_trimmed.split_once(':') {
-                            entries.push((sub_key.trim().to_string(), sub_value.trim().to_string()));
+                            // Sub-values go through the same scalar parsing
+                            // as top-level ones: render_scalar quotes values
+                            // containing ": ", so they must come back
+                            // unquoted or the round-trip grows literal quotes.
+                            let text = match parse_value(sub_value.trim()) {
+                                FmValue::Scalar(s) => s,
+                                FmValue::List(items) => items.join(", "),
+                                FmValue::Map(_) => String::new(),
+                            };
+                            entries.push((sub_key.trim().to_string(), text));
                         }
                         index += 1;
                     }
@@ -148,7 +157,14 @@ pub fn split(raw: &str) -> AppResult<(Frontmatter, String)> {
         ));
     }
 
-    let mut body = lines[body_start..].join("\n");
+    // render() writes one blank line after the closing --- as a separator;
+    // that blank line is not content. Skip exactly one so a body that does
+    // not start with a blank line round-trips byte-for-byte.
+    let mut from = body_start;
+    if from < lines.len() && lines[from].trim_end_matches('\r').is_empty() {
+        from += 1;
+    }
+    let mut body = lines[from..].join("\n");
     if !body.is_empty() {
         body.push('\n');
     }
