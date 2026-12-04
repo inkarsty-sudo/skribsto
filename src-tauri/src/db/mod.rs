@@ -52,7 +52,13 @@ pub fn xdg_paths() -> AppResult<XdgPaths> {
         .ok_or_else(|| AppError::config("could not resolve the user's home directory"))?;
 
     let from_env = |var: &str| -> Option<PathBuf> {
-        std::env::var_os(var).map(PathBuf::from)
+        // The XDG spec requires these variables to hold absolute paths. A
+        // relative or empty value (misconfigured shell, stray export) must
+        // not redirect the app's config/data/cache into the working
+        // directory — fall back to the user's home instead.
+        std::env::var_os(var)
+            .map(PathBuf::from)
+            .filter(|path| path.is_absolute())
     };
 
     Ok(XdgPaths {
