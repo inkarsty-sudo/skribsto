@@ -40,8 +40,25 @@ export const fr: Record<string, string> = {
   "view.outliner": "Tableau",
   "view.scrivenings": "Continu",
   "view.split": "Divisé",
+  "view.timeline": "Chronologie",
   "view.codex": "Codex",
   "view.group": "Vues",
+
+  // ---- vue chronologie -----------------------------------------------------
+  "timeline.chipScenes": "{n} scènes",
+  "timeline.chipDrafted": "{p}% rédigé",
+  "timeline.chipNoPov": "{n} sans POV",
+  "timeline.chipWords": "{a} / {b} mots",
+  "timeline.filterStatus": "Filtrer par statut",
+  "timeline.filterAll": "Tous les statuts",
+  "timeline.filterNoPov": "POV manquant",
+  "timeline.filterBelow": "Sous l'objectif",
+  "timeline.noScenes": "Rien à chronologier encore — les scènes ajoutées au classeur apparaissent ici comme des temps forts.",
+  "timeline.chapterMeta": "{scenes} scènes · {words} mots",
+  "timeline.povLabel": "POV",
+  "timeline.noPovTag": "Sans POV",
+  "timeline.progressTitle": "Mots écrits vs l'objectif de la scène",
+  "timeline.justNow": "à l'instant",
 
   // ---- workspace top bar ---------------------------------------------------
   "workspace.shelf": "Étagère",
