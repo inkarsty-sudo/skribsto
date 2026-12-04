@@ -42,6 +42,7 @@ export const en: Record<string, string> = {
   "view.scrivenings": "Continuous",
   "view.split": "Split",
   "view.timeline": "Timeline",
+  "view.graph": "Story Graph",
   "view.codex": "Codex",
   "view.group": "Views",
 
@@ -60,6 +61,18 @@ export const en: Record<string, string> = {
   "timeline.noPovTag": "No POV",
   "timeline.progressTitle": "Words written vs. the scene's target",
   "timeline.justNow": "just now",
+
+  // ---- story graph ---------------------------------------------------------
+  "graph.chipEntries": "{n} entries",
+  "graph.chipLinks": "{n} links",
+  "graph.chipMentions": "{n} mentions",
+  "graph.empty": "The Story Bible is empty. Add entries and they will appear here as stars.",
+  "graph.noLinks": "No links yet — connect entries in the Codex to draw relationships.",
+  "graph.openHint": "Drag to pan · scroll to zoom · double-click a node to open its entry",
+  "graph.zoomIn": "Zoom in",
+  "graph.zoomOut": "Zoom out",
+  "graph.fit": "Fit to view",
+  "graph.clearFilters": "Clear filters",
 
   // ---- workspace top bar ---------------------------------------------------
   "workspace.shelf": "Shelf",

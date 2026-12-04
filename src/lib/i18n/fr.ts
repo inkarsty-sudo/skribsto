@@ -41,6 +41,7 @@ export const fr: Record<string, string> = {
   "view.scrivenings": "Continu",
   "view.split": "Divisé",
   "view.timeline": "Chronologie",
+  "view.graph": "Graphe narratif",
   "view.codex": "Codex",
   "view.group": "Vues",
 
@@ -59,6 +60,18 @@ export const fr: Record<string, string> = {
   "timeline.noPovTag": "Sans POV",
   "timeline.progressTitle": "Mots écrits vs l'objectif de la scène",
   "timeline.justNow": "à l'instant",
+
+  // ---- story graph ---------------------------------------------------------
+  "graph.chipEntries": "{n} entrées",
+  "graph.chipLinks": "{n} liens",
+  "graph.chipMentions": "{n} mentions",
+  "graph.empty": "La Bible est vide. Ajoutez des entrées : elles apparaîtront ici comme des étoiles.",
+  "graph.noLinks": "Aucun lien — reliez des entrées dans le Codex pour dessiner les relations.",
+  "graph.openHint": "Glissez pour déplacer · molette pour zoomer · double-cliquez un nœud pour ouvrir son entrée",
+  "graph.zoomIn": "Zoomer",
+  "graph.zoomOut": "Dézoomer",
+  "graph.fit": "Ajuster à l'écran",
+  "graph.clearFilters": "Effacer les filtres",
 
   // ---- workspace top bar ---------------------------------------------------
   "workspace.shelf": "Étagère",
