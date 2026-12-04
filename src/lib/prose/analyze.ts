@@ -52,6 +52,12 @@ export interface ProseStats {
   /** Coefficient of variation of sentence lengths; 0 = metronome. */
   burstiness: number;
   uniformRhythm: boolean;
+  /** Share of non-whitespace characters inside dialogue quotes (0–1). */
+  dialogueRatio: number;
+  /** Sentence counts by length: short <8, mid 8–25, long >25 words. */
+  lengthBuckets: { short: number; mid: number; long: number };
+  /** Average words per paragraph. */
+  avgParagraphWords: number;
   counts: Record<ProseRule, number>;
   /** Sentence lengths in order, for the rhythm strip (capped). */
   sentenceLengths: number[];
@@ -583,6 +589,15 @@ export function analyze(text: string, customWords: string[] = []): AnalysisResul
       ? Math.max(0, Math.min(18, 0.39 * (wordCount / sentenceCount) + 11.8 * (syllables / wordCount) - 15.59))
       : 0;
 
+  // Sentence-length mix for the health panel: short (<8), mid (8–25),
+  // long (>25 words).
+  const lengthBuckets = { short: 0, mid: 0, long: 0 };
+  for (const len of lengths) {
+    if (len < 8) lengthBuckets.short += 1;
+    else if (len <= 25) lengthBuckets.mid += 1;
+    else lengthBuckets.long += 1;
+  }
+
   const stats: ProseStats = {
     words: wordCount,
     sentences: sentences.length,
@@ -591,6 +606,9 @@ export function analyze(text: string, customWords: string[] = []): AnalysisResul
     fleschKincaidGrade: Math.round(fleschKincaidGrade * 10) / 10,
     burstiness: Math.round(burstiness * 100) / 100,
     uniformRhythm,
+    dialogueRatio: Math.round(dialogueShare(text) * 1000) / 1000,
+    lengthBuckets,
+    avgParagraphWords: paragraphs > 0 ? Math.round((wordCount / paragraphs) * 10) / 10 : 0,
     counts: ctx.counts,
     sentenceLengths: lengths.slice(0, MAX_SENTENCE_INDEX),
     sentenceSpans: sentences.slice(0, MAX_SENTENCE_INDEX).map((range, index) => ({
@@ -613,4 +631,42 @@ function countWordsIn(text: string): number {
     count += 1;
   }
   return count;
+}
+
+/**
+ * Quote pairs the dialogue share understands: straight, curly, and French
+ * guillemets. Single quotes are deliberately excluded — the apostrophe is
+ * too common inside words to trust.
+ */
+const QUOTE_PAIRS: ReadonlyArray<readonly [string, string]> = [
+  ['"', '"'],
+  ["\u201C", "\u201D"], // “ … ”
+  ["«", "»"],
+];
+
+/**
+ * The share of non-whitespace characters that sit inside dialogue quotes.
+ * A small state machine over code points; an unclosed quote simply runs to
+ * the end of the text.
+ */
+function dialogueShare(text: string): number {
+  let total = 0;
+  let spoken = 0;
+  let closer: string | null = null;
+  for (const ch of text) {
+    const space = /\s/.test(ch);
+    if (!space) total += 1;
+    if (closer !== null) {
+      if (!space) spoken += 1;
+      if (ch === closer) closer = null;
+      continue;
+    }
+    for (const [open, close] of QUOTE_PAIRS) {
+      if (ch === open) {
+        closer = close;
+        break;
+      }
+    }
+  }
+  return total > 0 ? spoken / total : 0;
 }

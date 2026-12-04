@@ -3,7 +3,12 @@
  * computed locally in a Web Worker — no text ever leaves the machine.
  */
 import { useEffect, useMemo, useState } from "react";
-import type { Finding, ProseRule, Severity } from "../../lib/prose/analyze";
+import type {
+  Finding,
+  ProseRule,
+  ProseStats,
+  Severity,
+} from "../../lib/prose/analyze";
 import { jumpToSpan, replacePlainSpan } from "../editor/proseDecoration";
 import { useDetectorStore } from "../../stores/detectorStore";
 import {
@@ -157,6 +162,8 @@ export function ProsePanel() {
             average={stats.avgSentenceLength}
             onJump={jump}
           />
+
+          <StoryHealth stats={stats} />
 
           {RULES.map(({ rule, labelKey }) => {
             const ruleFindings = groups.get(rule) ?? [];
@@ -362,6 +369,140 @@ function RhythmStrip({
       </div>
       <p className="mt-1 text-[10px] text-faint">{t("prose.rhythmHint")}</p>
     </section>
+  );
+}
+
+/**
+ * Batch 3 health block: how the page is built, not what to fix. Densities
+ * per 1,000 words (comparable across pages), the dialogue share, and the
+ * sentence-length mix — all computed locally from the same pass as the
+ * findings above.
+ */
+function StoryHealth({ stats }: { stats: ProseStats }) {
+  const { t } = useI18n();
+  const per1k = (count: number) =>
+    stats.words > 0
+      ? Math.round(((count / stats.words) * 1000) * 10) / 10
+      : 0;
+  const filterPer1k = per1k(stats.counts.filter);
+  const adverbPer1k = per1k(stats.counts.adverb);
+  const passivePer1k = per1k(stats.counts.passive);
+  const dialoguePct = Math.round(stats.dialogueRatio * 100);
+  const { short, mid, long } = stats.lengthBuckets;
+  const distTotal = Math.max(1, short + mid + long);
+  const seg = (n: number) => `${(n / distTotal) * 100}%`;
+
+  return (
+    <section>
+      <p className="label-caps">{t("prose.health")}</p>
+      <div className="mt-1.5 space-y-1.5">
+        <HealthMeter
+          label={t("prose.filterDensity")}
+          value={String(filterPer1k)}
+          suffix={t("prose.perThousand")}
+          pct={Math.min(100, (filterPer1k / 30) * 100)}
+          title={t("prose.healthDensTitle")}
+        />
+        <HealthMeter
+          label={t("prose.adverbDensity")}
+          value={String(adverbPer1k)}
+          suffix={t("prose.perThousand")}
+          pct={Math.min(100, (adverbPer1k / 30) * 100)}
+          title={t("prose.healthDensTitle")}
+        />
+        <HealthMeter
+          label={t("prose.passiveDensity")}
+          value={String(passivePer1k)}
+          suffix={t("prose.perThousand")}
+          pct={Math.min(100, (passivePer1k / 20) * 100)}
+          title={t("prose.healthDensTitle")}
+        />
+        <HealthMeter
+          label={t("prose.dialogueRatio")}
+          value={String(dialoguePct)}
+          suffix="%"
+          pct={Math.min(100, (dialoguePct / 60) * 100)}
+          title={t("prose.healthDialogTitle")}
+        />
+      </div>
+
+      <p className="label-caps mt-3">{t("prose.sentMix")}</p>
+      <div
+        className="mt-1.5 flex h-2.5 w-full overflow-hidden rounded-full border border-edge"
+        role="img"
+        aria-label={t("prose.sentMixTitle")
+          .replace("{short}", String(short))
+          .replace("{mid}", String(mid))
+          .replace("{long}", String(long))}
+      >
+        <div
+          className="h-full"
+          style={{
+            width: seg(short),
+            backgroundColor: "color-mix(in srgb, var(--ink-faint) 45%, transparent)",
+          }}
+          title={`${short} ${t("prose.sentShort")}`}
+        />
+        <div
+          className="h-full"
+          style={{
+            width: seg(mid),
+            backgroundColor: "color-mix(in srgb, var(--accent) 40%, transparent)",
+          }}
+          title={`${mid} ${t("prose.sentMid")}`}
+        />
+        <div
+          className="h-full"
+          style={{
+            width: seg(long),
+            backgroundColor: "color-mix(in srgb, var(--accent) 85%, transparent)",
+          }}
+          title={`${long} ${t("prose.sentLong")}`}
+        />
+      </div>
+      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] text-faint">
+        <span>{short} {t("prose.sentShort")}</span>
+        <span>{mid} {t("prose.sentMid")}</span>
+        <span>{long} {t("prose.sentLong")}</span>
+        <span className="ml-auto">
+          {stats.paragraphs} {t("prose.paragraphs")} · {stats.avgParagraphWords}{" "}
+          {t("prose.wordsPerParagraph")}
+        </span>
+      </div>
+    </section>
+  );
+}
+
+function HealthMeter({
+  label,
+  value,
+  suffix,
+  pct,
+  title,
+}: {
+  label: string;
+  value: string;
+  suffix: string;
+  pct: number;
+  title: string;
+}) {
+  return (
+    <div className="flex items-center gap-2" title={title}>
+      <span className="w-24 shrink-0 truncate text-[11px] text-muted">{label}</span>
+      <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-layer-2">
+        <div
+          className="h-full rounded-full"
+          style={{
+            width: `${pct}%`,
+            backgroundColor: "color-mix(in srgb, var(--accent) 60%, transparent)",
+          }}
+        />
+      </div>
+      <span className="w-16 shrink-0 text-right font-mono text-[10px] text-faint">
+        {value}
+        <span> {suffix}</span>
+      </span>
+    </div>
   );
 }
 
