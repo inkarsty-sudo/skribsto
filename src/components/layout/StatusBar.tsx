@@ -21,6 +21,7 @@ export function StatusBar() {
   const saveState = useEditorStore((s) => s.saveState);
   const lastSavedAt = useEditorStore((s) => s.lastSavedAt);
   const liveWords = useEditorStore((s) => s.liveWords);
+  const liveChars = useEditorStore((s) => s.liveChars);
 
   const stats = useProject((s) => s.stats);
   const today = new Date().toLocaleDateString("en-CA");
@@ -77,6 +78,9 @@ export function StatusBar() {
           {t("status.saved")} {lastSavedAt}
         </span>
       )}
+      <span className="font-mono">
+        {liveChars.toLocaleString("en-US")} {t("status.chars")}
+      </span>
       <span className="font-mono">
         {liveWords.toLocaleString("en-US")} {t("status.words")}
       </span>

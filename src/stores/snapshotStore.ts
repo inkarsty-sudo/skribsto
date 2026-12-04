@@ -14,6 +14,7 @@ import {
   formatTauriError,
   getSnapshot,
   listSnapshots,
+  renameSnapshot,
   restoreSnapshot,
 } from "../lib/tauri";
 import { useEditorStore } from "./editorStore";
@@ -39,6 +40,7 @@ interface SnapshotState {
     label?: string,
   ) => Promise<void>;
   remove: (root: string, id: string) => Promise<void>;
+  rename: (root: string, id: string, label: string) => Promise<void>;
   restore: (root: string, id: string) => Promise<void>;
   clearFor: (docId: string) => void;
 }
@@ -98,6 +100,22 @@ export const useSnapshotStore = create<SnapshotState>((set, get) => ({
       }));
     } catch (err) {
       set({ error: formatTauriError(err) });
+    }
+  },
+
+  rename: async (root, id, label) => {
+    try {
+      await renameSnapshot(root, id, label);
+      const docId = get().docId;
+      if (docId) set({ items: await listSnapshots(root, docId) });
+      if (get().selectedId === id) {
+        const detail = await getSnapshot(root, id);
+        set({ detail });
+      }
+    } catch (err) {
+      const message = formatTauriError(err);
+      set({ error: message });
+      useUI.getState().toast("error", message);
     }
   },
 

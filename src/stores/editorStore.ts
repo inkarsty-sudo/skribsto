@@ -7,6 +7,8 @@ interface EditorState {
   lastSavedAt: string | null;
   /** Live word count of the open document (updates as you type). */
   liveWords: number;
+  /** Live character count (whitespace excluded). */
+  liveChars: number;
   /** Bumped when the open document must be re-read from disk (snapshot
    *  restore). The manuscript pane keys the editor with it, so a restored
    *  page remounts instead of being clobbered by the next autosave. */
@@ -16,7 +18,7 @@ interface EditorState {
   markSaving: () => void;
   markSaved: () => void;
   markIdle: () => void;
-  setLiveWords: (words: number) => void;
+  setLiveCounts: (words: number, chars: number) => void;
   bumpEpoch: () => void;
 }
 
@@ -24,6 +26,7 @@ export const useEditorStore = create<EditorState>((set) => ({
   saveState: "idle",
   lastSavedAt: null,
   liveWords: 0,
+  liveChars: 0,
   epoch: 0,
 
   bumpEpoch: () => set((s) => ({ epoch: s.epoch + 1 })),
@@ -39,5 +42,5 @@ export const useEditorStore = create<EditorState>((set) => ({
       }),
     }),
   markIdle: () => set({ saveState: "idle" }),
-  setLiveWords: (liveWords) => set({ liveWords }),
+  setLiveCounts: (liveWords, liveChars) => set({ liveWords, liveChars }),
 }));

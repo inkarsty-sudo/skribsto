@@ -158,6 +158,31 @@ pub fn restore_snapshot(root: String, id: String) -> AppResult<SaveOutcome> {
     document::set_document_content(root, doc_id, content)
 }
 
+/// Rename a snapshot ("before the rewrite", "clean draft", …). The label is
+/// free text; the kind stays untouched (it drives pruning semantics).
+#[tauri::command]
+pub fn rename_snapshot(root: String, id: String, label: String) -> AppResult<SnapshotMeta> {
+    let label = label.trim();
+    if label.is_empty() {
+        return Err(AppError::validation("the snapshot name is empty"));
+    }
+    let root_path = expand_tilde(&root);
+    let conn = open_project_conn(&root_path)?;
+    let changed = conn.execute(
+        "UPDATE snapshots SET label = ?2 WHERE id = ?1",
+        params![id, label],
+    )?;
+    if changed == 0 {
+        return Err(AppError::not_found(format!("no snapshot with id {id}")));
+    }
+    conn.query_row(
+        &format!("SELECT {SNAPSHOT_COLS} FROM snapshots WHERE id = ?1"),
+        params![id],
+        row_to_meta,
+    )
+    .map_err(Into::into)
+}
+
 #[tauri::command]
 pub fn delete_snapshot(root: String, id: String) -> AppResult<()> {
     let root_path = expand_tilde(&root);

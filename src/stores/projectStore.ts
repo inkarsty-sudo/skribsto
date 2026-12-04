@@ -66,6 +66,7 @@ interface ProjectState {
       title?: string;
       status?: string;
       synopsis?: string;
+      pov?: string | null;
       targetWords?: number | null;
     },
   ) => Promise<void>;
@@ -264,6 +265,7 @@ export const useProject = create<ProjectState>((set, get) => ({
         patch.title,
         patch.status,
         patch.synopsis,
+        patch.pov,
         patch.targetWords,
       );
       await get().refreshTree();

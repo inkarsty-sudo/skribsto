@@ -1,12 +1,20 @@
 //! Export pipeline: the binder tree rendered out of the studio.
 //!
-//! One walk over the document tree, three renderers (Markdown, plain text,
-//! styled HTML). Research notes never leave — they are the author's private
-//! scaffolding, not the book. The frontend asks for a destination with the
-//! native save dialog, then hands the finished string to `save_export`.
+//! One walk over the document tree, four renderers (Markdown, plain text,
+//! styled HTML, EPUB). Research notes never leave — they are the author's
+//! private scaffolding, not the book. The frontend asks for a destination
+//! with the native save dialog, then hands the finished string to
+//! `save_export`.
+//!
+//! EPUB caveat: `ExportedFile.content` is a UTF-8 String, so the binary
+//! ZIP container cannot travel through `save_export` — the renderer emits
+//! the EPUB *contents* as a JSON manifest that the frontend zips client-side.
+//! `build_epub` stays a pure function so it is unit-tested without I/O.
 
 use std::collections::HashMap;
 use std::path::Path;
+
+use serde::Serialize;
 
 use crate::commands::document;
 use crate::commands::project::{self, expand_tilde};
@@ -422,6 +430,148 @@ fn render_html(meta: &ProjectMeta, docs: &[&Document], bodies: &[String]) -> Str
     out
 }
 
+// ---------------------------------------------------------------------------
+// EPUB (contents manifest — the frontend assembles the .epub container)
+// ---------------------------------------------------------------------------
+
+/// One file of the EPUB contents manifest. `path` is relative to the zip root.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EpubFile {
+    pub path: String,
+    pub content: String,
+}
+
+/// Minimal, valid EPUB 3: one XHTML chapter per outline document, a nav
+/// document with the table of contents, and the mandatory container files.
+/// The frontend zips `files` (mimetype stored first, uncompressed) and names
+/// the result `book.epub`.
+pub fn build_epub(meta: &ProjectMeta, docs: &[&Document], bodies: &[String]) -> Vec<EpubFile> {
+    let title = if meta.title.trim().is_empty() {
+        "Untitled"
+    } else {
+        meta.title.trim()
+    };
+    let author = meta.author.trim();
+    let modified = chrono::Utc::now().format("%Y-%m-%dT%H:%M:%SZ").to_string();
+
+    // Stable, filesystem-safe ids: the ULIDs already are.
+    let chapter_ids: Vec<String> = docs.iter().map(|doc| slug(&doc.id)).collect();
+
+    let mut nav_items = String::new();
+    let mut spine_items = String::new();
+    let mut chapters: Vec<EpubFile> = Vec::with_capacity(docs.len());
+
+    for (index, (doc, body)) in docs.iter().zip(bodies).enumerate() {
+        let id = &chapter_ids[index];
+        nav_items.push_str(&format!(
+            "    <li><a href=\"{id}.xhtml\">{}</a></li>\n",
+            escape_html(&doc.title)
+        ));
+        spine_items.push_str(&format!(
+            "    <itemref idref=\"{id}\" />\n"
+        ));
+
+        let mut html = String::new();
+        html.push_str("<!DOCTYPE html>\n<html lang=\"en\" xml:lang=\"en\">\n<head>\n");
+        html.push_str(&format!(
+            "<meta charset=\"utf-8\" />\n<title>{}</title>\n</head>\n<body>\n",
+            escape_html(&doc.title)
+        ));
+        html.push_str(&body_html(body.trim()));
+        html.push_str("</body>\n</html>\n");
+        chapters.push(EpubFile {
+            path: format!("Text/{id}.xhtml"),
+            content: html,
+        });
+    }
+
+    let mut files = Vec::with_capacity(chapters.len() + 5);
+    files.push(EpubFile {
+        path: "mimetype".to_string(),
+        content: "application/epub+zip".to_string(),
+    });
+    files.push(EpubFile {
+        path: "META-INF/container.xml".to_string(),
+        content: r#"<?xml version="1.0" encoding="UTF-8"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles>
+    <rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>
+  </rootfiles>
+</container>
+"#
+        .to_string(),
+    });
+
+    let mut metadata = format!("<dc:title>{}</dc:title>", escape_html(title));
+    if !author.is_empty() {
+        metadata.push_str(&format!(
+            "\n  <dc:creator>{}</dc:creator>",
+            escape_html(author)
+        ));
+    }
+    let opf = format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" xml:lang="en" unique-identifier="book-id">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+  {metadata}
+    <dc:identifier id="book-id">urn:uuid:{book_id}</dc:identifier>
+    <dc:language>en</dc:language>
+    <meta property="dcterms:modified">{modified}</meta>
+  </metadata>
+  <manifest>
+    <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+{spine_manifest}  </manifest>
+  <spine>
+{spine_items}  </spine>
+</package>
+"#,
+        metadata = metadata,
+        book_id = slug(&meta.title).replace('-', ""),
+        modified = modified,
+        spine_manifest = docs
+            .iter()
+            .zip(chapter_ids.iter())
+            .map(|(doc, id)| {
+                format!(
+                    "    <item id=\"{id}\" href=\"Text/{id}.xhtml\" media-type=\"application/xhtml+xml\" />\n"
+                )
+            })
+            .collect::<String>(),
+        spine_items = spine_items,
+    );
+    files.push(EpubFile {
+        path: "OEBPS/content.opf".to_string(),
+        content: opf,
+    });
+
+    let nav = format!(
+        r#"<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="en" xml:lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <title>{title}</title>
+</head>
+<body>
+  <nav epub:type="toc" id="toc">
+    <h1>Contents</h1>
+    <ol>
+{nav_items}    </ol>
+  </nav>
+</body>
+</html>
+"#,
+        title = escape_html(title),
+        nav_items = nav_items,
+    );
+    files.push(EpubFile {
+        path: "OEBPS/nav.xhtml".to_string(),
+        content: nav,
+    });
+    files.extend(chapters);
+    files
+}
+
 /// Render the outline (or one scene) into the requested format. Nothing is
 /// written: the author picks a destination in the save dialog first.
 #[tauri::command]
@@ -466,6 +616,13 @@ pub fn export_manuscript(
         "md" | "markdown" => ("md", render_markdown(&meta, &picked, &bodies)),
         "txt" | "text" => ("txt", render_text(&meta, &picked, &bodies)),
         "html" => ("html", render_html(&meta, &picked, &bodies)),
+        // The epub content is the contents manifest (JSON); the frontend
+        // zips it into a real .epub because ExportedFile is text-only.
+        "epub" => (
+            "json",
+            serde_json::to_string(&build_epub(&meta, &picked, &bodies))
+                .map_err(|err| AppError::validation(format!("epub: {err}")))?,
+        ),
         other => {
             return Err(AppError::validation(format!(
                 "unknown export format \"{other}\""
@@ -487,4 +644,163 @@ pub fn save_export(path: String, content: String) -> AppResult<()> {
     }
     std::fs::write(&target, content)?;
     Ok(())
+}
+
+/// Write a binary export (EPUB) the same way. The frontend zips the EPUB
+/// contents manifest and sends it base64-encoded: `save_export` takes a
+/// String, and binary is not one.
+#[tauri::command]
+pub fn save_export_binary(path: String, content_base64: String) -> AppResult<()> {
+    let bytes = decode_base64(content_base64.trim())?;
+    let target = project::expand_tilde(&path);
+    if let Some(parent) = target.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::write(&target, bytes)?;
+    Ok(())
+}
+
+/// Minimal base64 decoder (RFC 4648, with padding). Hand-rolled so the
+/// dependency list stays short; inputs are machine-generated, not user text.
+fn decode_base64(input: &str) -> AppResult<Vec<u8>> {
+    const TABLE: [i16; 128] = {
+        let mut table = [-1i16; 128];
+        let mut i = 0;
+        while i < 26 {
+            table[b'A' as usize + i] = i as i16;
+            table[b'a' as usize + i] = (i + 26) as i16;
+            i += 1;
+        }
+        let mut i = 0;
+        while i < 10 {
+            table[b'0' as usize + i] = (i + 52) as i16;
+            i += 1;
+        }
+        table[b'+' as usize] = 62;
+        table[b'/' as usize] = 63;
+        table
+    };
+
+    let mut out = Vec::with_capacity(input.len() / 4 * 3);
+    let mut accumulator: u32 = 0;
+    let mut bits: u32 = 0;
+    for ch in input.chars() {
+        if ch == '=' || (ch.is_whitespace()) {
+            continue;
+        }
+        let value = match ch.to_u32() {
+            Some(c) if (c as usize) < TABLE.len() => TABLE[c as usize],
+            _ => {
+                return Err(AppError::validation(
+                    "the EPUB payload is not valid base64",
+                ))
+            }
+        };
+        if value < 0 {
+            return Err(AppError::validation(
+                "the EPUB payload is not valid base64",
+            ));
+        }
+        accumulator = (accumulator << 6) | value as u32;
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push(((accumulator >> bits) & 0xff) as u8);
+        }
+    }
+    Ok(out)
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn meta() -> ProjectMeta {
+        ProjectMeta {
+            title: "The Test Book".to_string(),
+            author: "A. Writer".to_string(),
+            genre: None,
+            pov: None,
+            tense: None,
+            style_dna: None,
+            targets: None,
+            created_at: String::new(),
+            updated_at: String::new(),
+        }
+    }
+
+    fn doc(id: &str, title: &str) -> Document {
+        Document {
+            id: id.to_string(),
+            parent_id: None,
+            doc_type: DocType::Scene,
+            title: title.to_string(),
+            sort_order: 1.0,
+            status: crate::models::DocStatus::Draft,
+            pov_character_id: None,
+            synopsis: String::new(),
+            word_count: 10,
+            target_words: None,
+            file_path: format!("manuscript/{id}.md"),
+            updated_at: String::new(),
+            deleted_at: None,
+        }
+    }
+
+    #[test]
+    fn base64_decoder_round_trips_bytes() {
+        // "Man is distinguished, not only by his reason" — classic RFC vector.
+        let input = "TWFuIGlzIGRpc3Rpbmd1aXNoZWQsIG5vdCBvbmx5IGJ5IGhpcyByZWFzb24=";
+        let decoded = decode_base64(input).expect("decodes");
+        assert_eq!(
+            String::from_utf8(decoded).unwrap(),
+            "Man is distinguished, not only by his reason"
+        );
+        // No padding, embedded newline, empty input.
+        assert_eq!(decode_base64("").unwrap(), Vec::<u8>::new());
+        assert_eq!(
+            decode_base64("Zm9v\nYmFy").unwrap(),
+            b"foobar".to_vec()
+        );
+        assert!(decode_base64("!!!!").is_err());
+    }
+
+    #[test]
+    fn epub_manifest_has_required_files_and_chapters() {
+        let m = meta();
+        let a = doc("01ARZ3NDEKTSV4RRFFQ69G5FAV", "Chapter One");
+        let b = doc("01ARZ3NDEKTSV4RRFFQ69G5FBW", "Chapter Two");
+        let docs = vec![&a, &b];
+        let bodies = vec![
+            "It was a dark and stormy night.".to_string(),
+            "The second chapter begins.".to_string(),
+        ];
+        let files = build_epub(&m, &docs, &bodies);
+
+        let paths: Vec<&str> = files.iter().map(|f| f.path.as_str()).collect();
+        assert!(paths.contains(&"mimetype"));
+        assert!(paths.contains(&"META-INF/container.xml"));
+        assert!(paths.contains(&"OEBPS/content.opf"));
+        assert!(paths.contains(&"OEBPS/nav.xhtml"));
+        assert_eq!(paths.iter().filter(|p| p.ends_with(".xhtml") && *p != "OEBPS/nav.xhtml").count(), 2);
+
+        let mimetype = files.iter().find(|f| f.path == "mimetype").unwrap();
+        assert_eq!(mimetype.content, "application/epub+zip");
+
+        let opf = files.iter().find(|f| f.path == "OEBPS/content.opf").unwrap();
+        assert!(opf.content.contains("<dc:title>The Test Book</dc:title>"));
+        assert!(opf.content.contains("<dc:creator>A. Writer</dc:creator>"));
+        assert!(opf.content.contains("dcterms:modified"));
+        assert!(opf.content.contains("urn:uuid:"));
+
+        let nav = files.iter().find(|f| f.path == "OEBPS/nav.xhtml").unwrap();
+        assert!(nav.content.contains("Chapter One"));
+        assert!(nav.content.contains("Chapter Two"));
+
+        let chapter = files
+            .iter()
+            .find(|f| f.content.contains("dark and stormy"))
+            .expect("chapter body present");
+        assert!(chapter.path.starts_with("Text/"));
+        assert!(chapter.content.contains("<html"));
+    }
 }

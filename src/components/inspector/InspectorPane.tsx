@@ -8,6 +8,7 @@ import {
   Waves,
 } from "lucide-react";
 import { useProject } from "../../stores/projectStore";
+import { useCodex } from "../../stores/codexStore";
 import { useI18n } from "../../lib/i18n";
 import { ProsePanel } from "./ProsePanel";
 import { HistoryPanel } from "./HistoryPanel";
@@ -52,6 +53,13 @@ export function InspectorPane() {
   const node = useMemo(
     () => current.nodes.find((n) => n.id === selectedId) ?? null,
     [current.nodes, selectedId],
+  );
+
+  // Characters from the Story Bible feed the POV selector.
+  const codexEntries = useCodex((s) => s.entries);
+  const characters = useMemo(
+    () => (codexEntries ?? []).filter((entry) => entry.entryType === "character"),
+    [codexEntries],
   );
 
   const [synopsisDraft, setSynopsisDraft] = useState("");
@@ -119,6 +127,26 @@ export function InspectorPane() {
                   }}
                   className="mt-1 w-full resize-none border-b border-edge bg-transparent py-1 text-sm text-muted placeholder:text-faint focus:border-accent focus:outline-none"
                 />
+              </label>
+
+              <label className="block">
+                <span className="label-caps">{t("inspector.pov")}</span>
+                <select
+                  value={node.povCharacterId ?? ""}
+                  onChange={(e) =>
+                    void patchMeta(node.id, {
+                      pov: e.target.value === "" ? "" : e.target.value,
+                    })
+                  }
+                  className="mt-1 w-full border-b border-edge bg-transparent py-1 text-sm text-ink focus:border-accent focus:outline-none"
+                >
+                  <option value="">{t("inspector.noPov")}</option>
+                  {characters.map((character) => (
+                    <option key={character.id} value={character.id}>
+                      {character.name}
+                    </option>
+                  ))}
+                </select>
               </label>
 
               <label className="block">

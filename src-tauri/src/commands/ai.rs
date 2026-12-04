@@ -409,7 +409,7 @@ pub async fn chat_stream(
             })
             .map_err(|err| AppError::ai(format!("channel: {err}")))?;
         // Cancelled from the frontend? Stop pulling from the network.
-        Ok(!flag.load(Ordering::SeqCst))
+        Ok(flag.load(Ordering::SeqCst))
     })
     .await;
 
@@ -566,7 +566,7 @@ pub async fn ai_transform(
                 text: delta.to_string(),
             })
             .map_err(|err| AppError::ai(format!("channel: {err}")))?;
-        Ok(!flag.load(Ordering::SeqCst))
+        Ok(flag.load(Ordering::SeqCst))
     })
     .await;
 
@@ -651,7 +651,7 @@ pub async fn continue_writing(
                 text: delta.to_string(),
             })
             .map_err(|err| AppError::ai(format!("channel: {err}")))?;
-        Ok(!flag.load(Ordering::SeqCst))
+        Ok(flag.load(Ordering::SeqCst))
     })
     .await;
 
@@ -714,7 +714,7 @@ pub async fn audit_prose(
                 text: delta.to_string(),
             })
             .map_err(|err| AppError::ai(format!("channel: {err}")))?;
-        Ok(!flag.load(Ordering::SeqCst))
+        Ok(flag.load(Ordering::SeqCst))
     })
     .await;
 

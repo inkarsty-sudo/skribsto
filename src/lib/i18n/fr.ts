@@ -150,6 +150,8 @@ export const fr: Record<string, string> = {
   "history.kindPreAi": "avant IA",
   "history.kindAuto": "auto",
   "history.deleteTip": "Supprimer cet instantané",
+  "history.renameTip": "Renommer cet instantané",
+  "history.renamePlaceholder": "Nom…",
   "history.restoreTip": "Remplacer la page par cet instantané",
   "history.identical": "La page se lit exactement comme cet instantané.",
   "history.legend": "barré = dans l’instantané mais disparu · souligné = écrit depuis",
@@ -209,6 +211,7 @@ export const fr: Record<string, string> = {
 
   // ---- status bar ----------------------------------------------------------------------------------
   "status.words": "mots",
+  "status.chars": "car.",
   "status.zen": "Mode zen",
   "status.typewriter": "Défilement machine à écrire",
   "status.focus": "Mode concentration",
@@ -228,6 +231,8 @@ export const fr: Record<string, string> = {
   "inspector.status": "Statut",
   "inspector.synopsis": "Résumé",
   "inspector.targetWords": "Objectif de mots",
+  "inspector.pov": "Point de vue",
+  "inspector.noPov": "— aucun —",
   "inspector.words": "Mots",
   "inspector.type": "Type",
   "inspector.updated": "Mis à jour",
@@ -360,6 +365,8 @@ export const fr: Record<string, string> = {
   "export.hintMd": "la langue maternelle du manuscrit",
   "export.hintTxt": "sans balises, partout",
   "export.hintHtml": "une page, en serif",
+  "export.epub": "Livre numérique EPUB",
+  "export.hintEpub": "pour liseuses et téléphones",
   "export.rendering": "Génération…",
   "export.saved": "Enregistré {path}",
 
