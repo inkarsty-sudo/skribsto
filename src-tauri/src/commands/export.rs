@@ -66,7 +66,7 @@ fn bodies(root: &Path, docs: &[&Document]) -> AppResult<Vec<String>> {
     let mut out = Vec::with_capacity(docs.len());
     for doc in docs {
         let raw = std::fs::read_to_string(root.join(&doc.file_path))?;
-        let (_fm, body) = markdown::split(&raw)?;
+        let (_fm, body) = markdown::split_body(&raw)?;
         out.push(body);
     }
     Ok(out)

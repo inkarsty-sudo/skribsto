@@ -1,6 +1,6 @@
 [package]
 name = "skribsto"
-version = "0.1.3"
+version = "0.1.4"
 description = "Skribsto — local-first, open-architecture novel-writing studio for Linux"
 authors = ["Skribsto contributors"]
 edition = "2021"

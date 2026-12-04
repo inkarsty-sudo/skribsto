@@ -136,7 +136,8 @@ pub fn reindex_internal(root: &Path) -> AppResult<ReindexReport> {
             continue;
         };
         let raw = std::fs::read_to_string(path)?;
-        let (fm, body) = markdown::split(&raw)?;
+        // split_body also repairs the old whole-file-as-body corruption.
+        let (fm, body) = markdown::split_body(&raw)?;
         let word_count = count_words(&body);
 
         let doc_type = match fm.scalar("type") {
@@ -315,7 +316,10 @@ pub fn reindex_internal(root: &Path) -> AppResult<ReindexReport> {
     })?;
     for row in fts_rows {
         let (doc_id, title, synopsis, rel_path) = row?;
-        let body = std::fs::read_to_string(root.join(&rel_path)).unwrap_or_default();
+        let body = std::fs::read_to_string(root.join(&rel_path))
+            .ok()
+            .and_then(|raw| markdown::split_body(&raw).ok().map(|(_fm, body)| body))
+            .unwrap_or_default();
         conn.execute(
             "INSERT INTO documents_fts (doc_id, title, synopsis, content)
              VALUES (?1, ?2, ?3, ?4)",
