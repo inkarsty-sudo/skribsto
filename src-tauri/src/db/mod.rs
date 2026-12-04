@@ -86,9 +86,15 @@ pub fn open_db(path: &Path) -> AppResult<Connection> {
         std::fs::create_dir_all(parent)?;
     }
     let mut conn = Connection::open(path)?;
+    // `journal_mode` is a *getter* pragma — it always returns a row — and
+    // rusqlite's `extra_check` (pulled in by `bundled-full`) turns a
+    // row-returning statement inside `execute_batch` into an
+    // `ExecuteReturnedResults` error ("did you mean to call query?").
+    // Set it through `pragma_update`, which reads the result row properly;
+    // the setter pragmas below return nothing and stay batched.
+    conn.pragma_update(None, "journal_mode", "WAL")?;
     conn.execute_batch(
-        "PRAGMA journal_mode = WAL;
-         PRAGMA synchronous = NORMAL;
+        "PRAGMA synchronous = NORMAL;
          PRAGMA foreign_keys = ON;",
     )?;
     run_migrations(&mut conn)?;
@@ -111,6 +117,9 @@ pub fn run_migrations(conn: &mut Connection) -> AppResult<()> {
 
     for migration in MIGRATIONS.iter().filter(|m| m.version > current) {
         let tx = conn.transaction()?;
+        // N.B. `extra_check` is on (bundled-full): a migration containing a
+        // row-returning statement (SELECT, getter PRAGMA) fails here.
+        // Migrations must stay pure DDL/DML.
         tx.execute_batch(migration.sql)?;
         tx.execute(
             "INSERT OR REPLACE INTO schema_migrations (version, name) VALUES (?1, ?2)",
