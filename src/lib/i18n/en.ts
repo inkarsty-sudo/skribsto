@@ -274,6 +274,16 @@ export const en: Record<string, string> = {
   "chat.assembling": "assembling…",
   "chat.promptAsSent": "The prompt, as sent",
   "chat.total": "Total",
+  "chat.conversations": "Conversations",
+  "chat.noConversations": "No conversations yet",
+  "chat.newChat": "New chat",
+  "chat.renameChat": "Rename chat",
+  "chat.renamePlaceholder": "Conversation title…",
+  "chat.deleteChat": "Delete chat",
+  "chat.deleteChatConfirm": "Delete this chat and its messages?",
+  "chat.untitled": "Untitled chat",
+  "chat.editMessage": "Edit message",
+  "chat.deleteMessage": "Delete message",
 
   // ---- prose detector toggle ----------------------------------------------------------------------------
   "prose.toggleOn": "Prose detector — {n} marks. Click to hide.",

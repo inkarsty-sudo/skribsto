@@ -70,7 +70,7 @@ export function NewProjectDialog({ open, onOpenChange }: Props) {
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40" />
         <Dialog.Content
-          className="fixed left-1/2 top-1/2 z-50 w-full max-w-md -translate-x-1/2 -translate-y-1/2 rounded-panel border border-edge bg-layer p-6 shadow-panel focus:outline-none"
+          className="fixed left-1/2 top-1/2 z-50 max-h-[85vh] w-full max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-panel border border-edge bg-layer p-6 shadow-panel focus:outline-none"
           onEscapeKeyDown={() => undefined}
         >
           <Dialog.Title className="font-serif text-xl">
