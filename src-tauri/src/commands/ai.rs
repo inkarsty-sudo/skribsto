@@ -19,7 +19,7 @@ use crate::commands::project::{app_conn, expand_tilde, open_project_conn};
 use crate::error::{AppError, AppResult};
 use crate::models::{
     AiChunk, AiConversation, AiMessage, AiProfile, AuditFinding, ChatTurn, ContinuityFinding,
-    ContextPreview, OllamaStatus, ProfileKind, ProfileTest,
+    ContextPreview, OllamaStatus, ProfileKind, ProfileTest, WhatIfEffect,
 };
 use crate::AppState;
 
@@ -1116,6 +1116,125 @@ pub async fn continuity_check(
     crate::ai::continuity::parse_findings(&raw)
 }
 
+/// What the What-if simulator reads: the same facts the guardian gets (codex
+/// + knowledge matrix), plus the binder shape — parts, chapters and scenes
+/// with status, POV and synopsis, so ripples can be placed in the structure.
+fn whatif_context(root: &str) -> AppResult<String> {
+    let mut out = continuity_facts(root)?;
+
+    let dir = expand_tilde(root);
+    let conn = open_project_conn(&dir)?;
+    let mut stmt = conn.prepare(
+        "SELECT d.doc_type, d.title, d.status, d.word_count, d.synopsis, c.name
+           FROM documents d
+           LEFT JOIN codex_entries c ON c.id = d.pov_character_id
+          WHERE d.deleted_at IS NULL AND d.doc_type != 'research'
+          ORDER BY d.sort_order, d.id",
+    )?;
+    let rows = stmt.query_map([], |row| {
+        Ok((
+            row.get::<_, String>(0)?,
+            row.get::<_, String>(1)?,
+            row.get::<_, String>(2)?,
+            row.get::<_, i64>(3)?,
+            row.get::<_, String>(4)?,
+            row.get::<_, Option<String>>(5)?,
+        ))
+    })?;
+
+    let mut outline = String::from("\nBook outline (structure at a glance):\n");
+    let mut lines = 0u32;
+    for row in rows {
+        let (doc_type, title, status, word_count, synopsis, pov) = row?;
+        if lines >= 120 || outline.len() > 14_000 {
+            outline.push_str("- …(truncated)\n");
+            break;
+        }
+        let indent = match doc_type.as_str() {
+            "part" => "",
+            "chapter" => "  ",
+            _ => "    ",
+        };
+        outline.push_str(&format!("{indent}- {doc_type}: {title}"));
+        if let Some(pov) = pov.as_deref().filter(|p| !p.trim().is_empty()) {
+            outline.push_str(&format!(" (POV: {pov})"));
+        }
+        outline.push_str(&format!(" [{status}, {word_count}w]"));
+        let synopsis = synopsis.trim();
+        if !synopsis.is_empty() {
+            outline.push_str(": ");
+            outline.extend(synopsis.chars().take(200));
+        }
+        outline.push('\n');
+        lines += 1;
+    }
+    out.push_str(&outline);
+    Ok(out)
+}
+
+/// The What-if simulator: pose a hypothetical change to the story, get
+/// structured ripple effects back. Streams progress over the channel like
+/// the guardian does; nothing is persisted — the author triages in the panel.
+#[tauri::command]
+pub async fn whatif_simulate(
+    state: State<'_, AppState>,
+    root: String,
+    profile_id: Option<String>,
+    hypothesis: String,
+    request_id: String,
+    channel: Channel<AiChunk>,
+) -> AppResult<Vec<WhatIfEffect>> {
+    let facts = whatif_context(&root)?;
+    let profile = resolve_profile(&state, profile_id.as_deref())?;
+    let api_key = credentials::load_key(&profile.id)?;
+
+    // The hypothesis is a question, not a chapter: 2k characters is plenty.
+    let capped: String = hypothesis.chars().take(2_000).collect();
+    if capped.trim().is_empty() {
+        return Err(AppError::validation("pose a hypothesis first"));
+    }
+
+    let flag = Arc::new(AtomicBool::new(false));
+    cancels()
+        .lock()
+        .map_err(|_| AppError::ai("cancellation registry unavailable"))?
+        .insert(request_id.clone(), Arc::clone(&flag));
+
+    let client = providers::chat_client()?;
+    let system = crate::ai::whatif::system_prompt(&facts);
+    let request = providers::ChatRequest {
+        kind: profile.kind,
+        base_url: profile.base_url.as_str(),
+        model: profile.model.as_str(),
+        api_key: api_key.as_deref(),
+        temperature: 0.4,
+        max_tokens: 2048,
+        system: system.as_str(),
+        history: &[],
+        question: capped.as_str(),
+    };
+
+    let result = providers::stream_chat(&client, &request, |delta| {
+        channel
+            .send(AiChunk::Delta {
+                text: delta.to_string(),
+            })
+            .map_err(|err| AppError::ai(format!("channel: {err}")))?;
+        Ok(flag.load(Ordering::SeqCst))
+    })
+    .await;
+
+    if let Ok(mut registry) = cancels().lock() {
+        registry.remove(&request_id);
+    }
+
+    let (raw, cancelled) = result?;
+    if cancelled {
+        return Err(AppError::validation("simulation cancelled"));
+    }
+    crate::ai::whatif::parse_effects(&raw)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1364,5 +1483,49 @@ mod tests {
         assert!(facts.contains("does NOT know it"));
         assert!(facts.contains("- secret \"The letter was forged\": known by Elara; suspected by Corvin"));
         assert!(facts.contains("- fact \"The coast floods at dawn\": no character knows it yet"));
+    }
+
+    #[test]
+    fn whatif_context_carries_facts_plus_the_binder_outline() {
+        let dir = temp_project();
+        let root = dir.to_string_lossy().to_string();
+        {
+            let conn = open_project_conn(&expand_tilde(&root)).unwrap();
+            conn.execute(
+                "INSERT INTO codex_entries
+                   (id, entry_type, name, aliases_json, summary, traits_json, notes,
+                    inject_mode, file_path)
+                 VALUES ('c1', 'character', 'Elara', '[]', 'the heir', '{}', '', 'onMention', 'codex/c1.md')",
+                [],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO documents (id, doc_type, title, status, word_count, synopsis, pov_character_id, sort_order, file_path)
+                 VALUES ('p1', 'part', 'Act One', 'draft', 0, '', NULL, 1, '')",
+                [],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO documents (id, parent_id, doc_type, title, status, word_count, synopsis, pov_character_id, sort_order, file_path)
+                 VALUES ('ch1', 'p1', 'chapter', 'The Fall', 'draft', 3200, 'Elara loses the city.', 'c1', 2, '')",
+                [],
+            )
+            .unwrap();
+            // Research notes stay out of the outline; so do trashed pages.
+            conn.execute(
+                "INSERT INTO documents (id, doc_type, title, status, word_count, synopsis, sort_order, file_path, deleted_at)
+                 VALUES ('r1', 'research', 'Sources', 'idea', 10, 'notes', 3, '', '2024-01-01T00:00:00.000Z')",
+                [],
+            )
+            .unwrap();
+        }
+        let facts = whatif_context(&root).unwrap();
+        // The guardian's facts are there…
+        assert!(facts.contains("- Elara (character): the heir"));
+        // …plus the outline with indent, POV resolution and synopsis.
+        assert!(facts.contains("Book outline"));
+        assert!(facts.contains("- part: Act One [draft, 0w]"));
+        assert!(facts.contains("  - chapter: The Fall (POV: Elara) [draft, 3200w]: Elara loses the city."));
+        assert!(!facts.contains("Sources"));
     }
 }

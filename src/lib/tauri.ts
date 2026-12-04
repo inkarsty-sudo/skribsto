@@ -49,6 +49,7 @@ import type {
   SyncReport,
   SyncState,
   TransformAction,
+  WhatIfEffect,
 } from "../types";
 
 /** True when running inside the Tauri webview (false in a plain browser). */
@@ -705,6 +706,24 @@ export async function continuityCheck(args: {
     root: args.root,
     profileId: args.profileId,
     text: args.text,
+    requestId: args.requestId,
+    channel,
+  });
+}
+
+/** What-if simulator: a hypothetical change, mapped to ripple effects. */
+export async function whatifSimulate(args: {
+  root: string;
+  profileId: string | null;
+  hypothesis: string;
+  requestId: string;
+  onChunk: (chunk: AiChunk) => void;
+}): Promise<WhatIfEffect[]> {
+  const channel = new Channel<AiChunk>(args.onChunk);
+  return invoke<WhatIfEffect[]>("whatif_simulate", {
+    root: args.root,
+    profileId: args.profileId,
+    hypothesis: args.hypothesis,
     requestId: args.requestId,
     channel,
   });

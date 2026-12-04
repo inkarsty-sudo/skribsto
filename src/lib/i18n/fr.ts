@@ -43,6 +43,7 @@ export const fr: Record<string, string> = {
   "view.timeline": "Chronologie",
   "view.graph": "Graphe narratif",
   "view.knowledge": "Savoir",
+  "view.whatif": "Et si ?",
   "view.codex": "Codex",
   "view.group": "Vues",
 
@@ -98,6 +99,41 @@ export const fr: Record<string, string> = {
   "knowledge.noItems": "Rien de suivi pour l'instant. Ajoutez le premier secret, fait ou annonce.",
   "knowledge.revealedIn": "Révélé dans",
   "knowledge.confirmDelete": "Supprimer cet élément et tous les états qui le concernent ?",
+
+  // ---- simulateur d'hypothèses ----------------------------------------------
+  "whatif.heading": "Simulateur d'hypothèses",
+  "whatif.hypothesisLabel": "Hypothèse",
+  "whatif.placeholder":
+    "Posez un changement hypothétique — et si X s'était produit à la place ?",
+  "whatif.run": "Simuler",
+  "whatif.running": "Cartographie des répercussions…",
+  "whatif.cancel": "Arrêter",
+  "whatif.empty":
+    "Rien de simulé pour l'instant. Posez une hypothèse — le simulateur lit votre Bible de l'histoire, la matrice de savoir et le plan, et cartographie les répercussions du changement.",
+  "whatif.noRipples":
+    "Aucune répercussion — ce changement ne touche rien dans les faits de votre histoire.",
+  "whatif.noRippleToast": "Aucune répercussion trouvée.",
+  "whatif.doneToast": "{n} répercussion(s) cartographiée(s).",
+  "whatif.stale":
+    "L'hypothèse a changé depuis la dernière simulation — relancez pour des répercussions à jour.",
+  "whatif.hint":
+    "Les faits viennent de votre Bible de l'histoire, de la matrice de savoir et du plan. Les résultats sont des pistes : rien n'est écrit dans votre projet.",
+  "whatif.actionLabel": "Piste :",
+  "whatif.severity.major": "Majeure",
+  "whatif.severity.moderate": "Modérée",
+  "whatif.severity.minor": "Mineure",
+  "whatif.kind.character": "Personnage",
+  "whatif.kind.faction": "Faction",
+  "whatif.kind.plot": "Intrigue",
+  "whatif.kind.timeline": "Chronologie",
+  "whatif.kind.knowledge": "Savoir",
+  "whatif.kind.rule": "Règle",
+  "whatif.example1": "Et si le mentor était mort dès le chapitre un ?",
+  "whatif.example1Short": "Le mentor meurt tôt",
+  "whatif.example2": "Et si le secret était révélé en public ?",
+  "whatif.example2Short": "Le secret éclate",
+  "whatif.example3": "Et si le rival passait de notre côté ?",
+  "whatif.example3Short": "Le rival change de camp",
 
   // ---- workspace top bar ---------------------------------------------------
   "workspace.shelf": "Étagère",
