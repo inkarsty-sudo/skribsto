@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { Plus, X } from "lucide-react";
+import { Cloud, Plus, X } from "lucide-react";
 import { dbSelfTest, formatTauriError, isTauri } from "../../lib/tauri";
 import { useI18n } from "../../lib/i18n";
 import { APP_VERSION } from "../../lib/version";
 import { useProject } from "../../stores/projectStore";
 import { LanguagePicker } from "../ui/LanguagePicker";
 import { ThemeDots } from "../ui/ThemeDots";
+import { SyncDialog } from "../sync/SyncDialog";
 import { NewProjectDialog } from "./NewProjectDialog";
 
 function formatWords(words: number | null | undefined): string {
@@ -30,6 +31,7 @@ export function ProjectLauncher() {
   const forget = useProject((s) => s.forget);
   const busy = useProject((s) => s.busy);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [syncOpen, setSyncOpen] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
 
   useEffect(() => {
@@ -62,6 +64,15 @@ export function ProjectLauncher() {
           </span>
         </span>
         <span className="flex items-center gap-2">
+          <button
+            type="button"
+            className="btn-icon !h-7 !w-7 text-faint hover:text-ink"
+            aria-label={t("sync.title")}
+            title={t("sync.title")}
+            onClick={() => setSyncOpen(true)}
+          >
+            <Cloud className="h-4 w-4" aria-hidden />
+          </button>
           <LanguagePicker />
           <ThemeDots />
         </span>
@@ -154,6 +165,7 @@ export function ProjectLauncher() {
       </footer>
 
       <NewProjectDialog open={dialogOpen} onOpenChange={setDialogOpen} />
+      <SyncDialog open={syncOpen} onOpenChange={setSyncOpen} />
     </div>
   );
 }

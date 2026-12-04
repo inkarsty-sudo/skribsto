@@ -410,3 +410,40 @@ export interface ExportedFile {
 
 export type ExportScope = "book" | "scene";
 export type ExportFormat = "md" | "txt" | "html" | "epub";
+
+// ---- cloud sync (Supabase) -------------------------------------------------
+
+/** Whether sync credentials are stored, and where the key lives. */
+export interface SyncState {
+  configured: boolean;
+  /** Project URL as entered (not a secret); null when unset. */
+  url: string | null;
+  /** "keyring" or "file (0600)" — which backend holds the key. */
+  backend: string | null;
+}
+
+/** Per-project sync facts shown in the UI. */
+export interface ProjectSyncInfo {
+  configured: boolean;
+  syncId: string | null;
+  /** ISO timestamp of the last completed sync; null when never synced. */
+  lastSyncAt: string | null;
+}
+
+/** Outcome of one push+pull cycle. */
+export interface SyncReport {
+  syncId: string;
+  pushedFiles: number;
+  pushedRecords: number;
+  pulledFiles: number;
+  pulledRecords: number;
+  /** True when the cloud held a newer project.json and it was applied. */
+  projectUpdated: boolean;
+}
+
+/** One row of the cloud project list ("download from cloud"). */
+export interface CloudProject {
+  id: string;
+  title: string;
+  updatedAt: string;
+}

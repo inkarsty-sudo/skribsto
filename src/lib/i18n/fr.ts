@@ -284,6 +284,42 @@ export const fr: Record<string, string> = {
   "chat.editMessage": "Modifier le message",
   "chat.deleteMessage": "Supprimer le message",
 
+  // ---- cloud sync (Supabase) ----------------------------------------------------------------------------
+  "sync.title": "Synchronisation cloud",
+  "sync.description":
+    "Sauvegardez ce livre et vos conversations IA dans votre propre projet Supabase. La synchronisation envoie l'état de cet appareil vers le cloud et fusionne les modifications cloud en retour — un tirage ne supprime jamais de données locales.",
+  "sync.desktopOnly":
+    "La synchronisation cloud nécessite l'application de bureau — l'aperçu navigateur ne peut ni atteindre le trousseau ni joindre le cloud.",
+  "sync.loading": "Vérification des réglages de synchro…",
+  "sync.urlLabel": "URL du projet Supabase",
+  "sync.urlPlaceholder": "https://abcdefgh.supabase.co",
+  "sync.keyLabel": "Clé API publiable",
+  "sync.keyPlaceholder": "sb_publishable_… (ou l'ancienne clé anon)",
+  "sync.setupHint":
+    "Première fois ? Exécutez docs/supabase-sync-setup.sql dans l'éditeur SQL de Supabase, puis collez l'URL du projet et la clé publiable depuis Project Settings → API.",
+  "sync.saveTest": "Enregistrer et tester",
+  "sync.saved": "Synchronisation cloud connectée.",
+  "sync.storedIn": "Clé stockée dans {where} — jamais dans le dossier du projet.",
+  "sync.disconnect": "Déconnecter",
+  "sync.disconnectConfirm": "Se déconnecter du cloud ? (Vos données y restent.)",
+  "sync.thisBook": "Ce livre",
+  "sync.lastSynced": "Dernière synchro",
+  "sync.neverSynced": "Jamais synchronisé",
+  "sync.syncIdLabel": "ID de synchro",
+  "sync.now": "Synchroniser",
+  "sync.syncing": "Synchronisation…",
+  "sync.done": "Synchronisé",
+  "sync.pushPullHint":
+    "La synchro envoie tout et fusionne ce que le cloud contient. Sur deux appareils, le dernier à se synchroniser gagne sur les fichiers en conflit.",
+  "sync.fromCloud": "Depuis le cloud",
+  "sync.refresh": "Actualiser la liste",
+  "sync.cloudHint": "Appuyez sur actualiser pour lister les projets stockés dans votre cloud.",
+  "sync.noCloudProjects": "Aucun projet dans le cloud pour l'instant.",
+  "sync.download": "Télécharger",
+  "sync.downloaded": "Téléchargé — ouverture…",
+  "sync.untitledCloud": "Roman sans titre",
+  "sync.folderDialogTitle": "Choisir où télécharger le roman",
+
   // ---- prose detector toggle ----------------------------------------------------------------------------
   "prose.toggleOn": "Détecteur de style — {n} marques. Cliquer pour masquer.",
   "prose.toggleOff": "Détecteur de style masqué. Cliquer pour souligner.",

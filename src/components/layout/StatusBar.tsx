@@ -1,4 +1,4 @@
-import { Command, Crosshair, Feather, Keyboard } from "lucide-react";
+import { Cloud, Command, Crosshair, Feather, Keyboard } from "lucide-react";
 import { useEditorStore } from "../../stores/editorStore";
 import { useProject } from "../../stores/projectStore";
 import { useUI } from "../../stores/uiStore";
@@ -17,6 +17,7 @@ export function StatusBar() {
   const focus = useUI((s) => s.focus);
   const setFocus = useUI((s) => s.setFocus);
   const setPaletteOpen = useUI((s) => s.setPaletteOpen);
+  const setSyncOpen = useUI((s) => s.setSyncOpen);
 
   const saveState = useEditorStore((s) => s.saveState);
   const lastSavedAt = useEditorStore((s) => s.lastSavedAt);
@@ -68,6 +69,16 @@ export function StatusBar() {
         onClick={() => setPaletteOpen(true)}
       >
         <Command size={12} strokeWidth={1.75} aria-hidden />
+      </button>
+
+      <button
+        type="button"
+        className="btn-icon !h-6 !w-6 shrink-0 text-faint hover:text-muted"
+        aria-label={t("sync.title")}
+        title={t("sync.title")}
+        onClick={() => setSyncOpen(true)}
+      >
+        <Cloud size={12} strokeWidth={1.75} aria-hidden />
       </button>
 
       <span className="ml-auto min-w-0" />

@@ -285,6 +285,42 @@ export const en: Record<string, string> = {
   "chat.editMessage": "Edit message",
   "chat.deleteMessage": "Delete message",
 
+  // ---- cloud sync (Supabase) ----------------------------------------------------------------------------
+  "sync.title": "Cloud sync",
+  "sync.description":
+    "Back up this book and your AI conversations to your own Supabase project. Syncing pushes your device's state to the cloud and merges cloud changes back — local data is never deleted by a pull.",
+  "sync.desktopOnly":
+    "Cloud sync needs the desktop app — the browser preview cannot reach your keyring or the cloud.",
+  "sync.loading": "Checking sync settings…",
+  "sync.urlLabel": "Supabase project URL",
+  "sync.urlPlaceholder": "https://abcdefgh.supabase.co",
+  "sync.keyLabel": "Publishable API key",
+  "sync.keyPlaceholder": "sb_publishable_… (or the legacy anon key)",
+  "sync.setupHint":
+    "First time here? Run docs/supabase-sync-setup.sql in your Supabase SQL editor, then paste the project URL and publishable key from Project Settings → API.",
+  "sync.saveTest": "Save & test",
+  "sync.saved": "Cloud sync connected.",
+  "sync.storedIn": "Key stored in {where} — never in the project folder.",
+  "sync.disconnect": "Disconnect",
+  "sync.disconnectConfirm": "Disconnect from the cloud? (Your data stays up there.)",
+  "sync.thisBook": "This book",
+  "sync.lastSynced": "Last synced",
+  "sync.neverSynced": "Never synced yet",
+  "sync.syncIdLabel": "Sync ID",
+  "sync.now": "Sync now",
+  "sync.syncing": "Syncing…",
+  "sync.done": "Synced",
+  "sync.pushPullHint":
+    "Sync uploads everything and merges what the cloud holds. On two devices, the last one to sync wins for conflicting files.",
+  "sync.fromCloud": "From the cloud",
+  "sync.refresh": "Refresh the list",
+  "sync.cloudHint": "Press refresh to list the projects stored in your cloud.",
+  "sync.noCloudProjects": "No projects in the cloud yet.",
+  "sync.download": "Download",
+  "sync.downloaded": "Downloaded — opening…",
+  "sync.untitledCloud": "Untitled novel",
+  "sync.folderDialogTitle": "Choose where to download the novel",
+
   // ---- prose detector toggle ----------------------------------------------------------------------------
   "prose.toggleOn": "Prose detector — {n} marks. Click to hide.",
   "prose.toggleOff": "Prose detector is hidden. Click to underline findings.",
