@@ -10,12 +10,13 @@ import { useEffect } from "react";
 import { Camera, RotateCcw, Trash2 } from "lucide-react";
 import { diffWords } from "../../lib/diff";
 import { useProject } from "../../stores/projectStore";
+import { useI18n } from "../../lib/i18n";
 import { useSnapshotStore } from "../../stores/snapshotStore";
 
-const KIND_LABEL: Record<string, string> = {
-  manual: "manual",
-  preAi: "before AI",
-  auto: "auto",
+const KIND_LABEL_KEY: Record<string, string> = {
+  manual: "history.kindManual",
+  preAi: "history.kindPreAi",
+  auto: "history.kindAuto",
 };
 
 function stamp(iso: string): string {
@@ -23,6 +24,7 @@ function stamp(iso: string): string {
 }
 
 export function HistoryPanel() {
+  const { t } = useI18n();
   const current = useProject((s) => s.current)!;
   const selectedId = useProject((s) => s.selectedId);
   const body = useProject((s) => s.body);
@@ -56,19 +58,19 @@ export function HistoryPanel() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <p className="label-caps">Version history</p>
+        <p className="label-caps">{t("history.title")}</p>
         <button
           type="button"
-          className="btn-text !px-1 !py-0 text-[11px]"
+          className="btn-icon !h-6 !w-6"
           disabled={!selectedId || loading}
-          title="Keep a version of the page as it stands"
+          title={t("history.snapshotNowTip")}
+          aria-label={t("history.snapshotNowTip")}
           onClick={() =>
             selectedId &&
             void snapshotNow(current.root, selectedId, "manual", "")
           }
         >
-          <Camera size={12} strokeWidth={1.75} className="mr-1 inline-block align-[-1px]" />
-          snapshot now
+          <Camera size={13} strokeWidth={1.75} aria-hidden />
         </button>
       </div>
 
@@ -76,13 +78,11 @@ export function HistoryPanel() {
 
       {!selectedId ? (
         <p className="font-serif text-sm italic leading-6 text-faint">
-          Open a page and its history appears here.
+          {t("history.openPage")}
         </p>
       ) : items.length === 0 && !loading ? (
         <p className="font-serif text-sm italic leading-6 text-faint">
-          No versions yet. “Snapshot now” keeps one by hand — and every AI
-          rewrite or continuation saves one for you before it touches the
-          page.
+          {t("history.empty")}
         </p>
       ) : (
         <ul className="space-y-1">
@@ -99,7 +99,7 @@ export function HistoryPanel() {
                 onClick={() => void select(current.root, item.id)}
               >
                 <span className="shrink-0 font-mono text-[10px] uppercase tracking-wide text-faint">
-                  {KIND_LABEL[item.kind] ?? item.kind}
+                  {KIND_LABEL_KEY[item.kind] ? t(KIND_LABEL_KEY[item.kind]) : item.kind}
                 </span>
                 <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted">
                   {stamp(item.createdAt)}
@@ -115,11 +115,12 @@ export function HistoryPanel() {
               </button>
               <button
                 type="button"
-                className="btn-text shrink-0 !px-1 text-faint opacity-0 transition-opacity hover:text-danger group-hover:opacity-100"
-                title="Delete this snapshot"
+                className="btn-icon !h-6 !w-6 shrink-0 text-faint opacity-0 transition-opacity hover:!text-danger group-hover:opacity-100"
+                title={t("history.deleteTip")}
+                aria-label={t("history.deleteTip")}
                 onClick={() => void remove(current.root, item.id)}
               >
-                <Trash2 size={12} strokeWidth={1.75} />
+                <Trash2 size={13} strokeWidth={1.75} aria-hidden />
               </button>
             </li>
           ))}
@@ -134,17 +135,13 @@ export function HistoryPanel() {
             </p>
             <button
               type="button"
-              className="btn-text !px-1 !py-0 text-[11px] text-accent disabled:opacity-50"
+              className="btn-icon !h-6 !w-6 text-accent disabled:opacity-50"
               disabled={restoring}
-              title="Replace the page with this snapshot"
+              title={t("history.restoreTip")}
+              aria-label={t("history.restoreTip")}
               onClick={() => void restore(current.root, detail.id)}
             >
-              <RotateCcw
-                size={12}
-                strokeWidth={1.75}
-                className="mr-1 inline-block align-[-1px]"
-              />
-              restore
+              <RotateCcw size={13} strokeWidth={1.75} aria-hidden />
             </button>
           </div>
           <div className="mt-2 max-h-72 overflow-y-auto rounded-panel border border-edge bg-layer px-2.5 py-2">
@@ -174,18 +171,15 @@ export function HistoryPanel() {
               </p>
             ) : (
               <p className="font-serif text-xs italic text-faint">
-                The page reads exactly like this snapshot.
+                {t("history.identical")}
               </p>
             )}
           </div>
-          <p className="mt-1 text-[10px] text-faint">
-            struck out = in the snapshot but gone now · underlined = written
-            since
-          </p>
+          <p className="mt-1 text-[10px] text-faint">{t("history.legend")}</p>
         </section>
       ) : storeDocId && items.length > 0 ? (
         <p className="font-serif text-xs italic text-faint">
-          Pick a version to see what changed since.
+          {t("history.pick")}
         </p>
       ) : null}
     </div>

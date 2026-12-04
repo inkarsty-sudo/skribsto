@@ -6,7 +6,17 @@
  */
 import { useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
+import {
+  Check,
+  PlugZap,
+  Plus,
+  Radar,
+  Star,
+  Trash2,
+  X,
+} from "lucide-react";
 import { useAiStore, type ProfileInput } from "../../stores/aiStore";
+import { useI18n } from "../../lib/i18n";
 import type { AiProfile, ProfileKind } from "../../types";
 
 const FIELD =
@@ -65,6 +75,7 @@ function draftFrom(profile: AiProfile): Draft {
 }
 
 export function ProfileDialog({ open, onOpenChange }: Props) {
+  const { t } = useI18n();
   const profiles = useAiStore((s) => s.profiles);
   const loadProfiles = useAiStore((s) => s.loadProfiles);
   const saveProfile = useAiStore((s) => s.saveProfile);
@@ -80,6 +91,7 @@ export function ProfileDialog({ open, onOpenChange }: Props) {
 
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [testResult, setTestResult] = useState<string | null>(null);
+  const [testOk, setTestOk] = useState(false);
   const [testing, setTesting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [detecting, setDetecting] = useState(false);
@@ -129,8 +141,9 @@ export function ProfileDialog({ open, onOpenChange }: Props) {
     const result = await testProfile(draft.id);
     setTesting(false);
     if (result) {
+      setTestOk(result.ok);
       setTestResult(
-        `${result.ok ? "ok" : "failed"} · ${result.detail} · ${result.latencyMs} ms`,
+        `${result.ok ? t("profiles.testOk") : t("profiles.testFail")} · ${result.detail} · ${result.latencyMs} ms`,
       );
     }
   };
@@ -165,11 +178,10 @@ export function ProfileDialog({ open, onOpenChange }: Props) {
           onEscapeKeyDown={() => undefined}
         >
           <Dialog.Title className="font-serif text-xl">
-            Provider profiles
+            {t("profiles.title")}
           </Dialog.Title>
           <Dialog.Description className="mt-1 text-sm text-muted">
-            Point Skribsto at any model — local or remote. Keys live in the
-            Linux keyring, never in the project folder.
+            {t("profiles.description")}
           </Dialog.Description>
 
           <div className="mt-5 grid min-h-0 flex-1 grid-cols-[200px_1fr] gap-5">
@@ -184,7 +196,8 @@ export function ProfileDialog({ open, onOpenChange }: Props) {
                   setConfirmDelete(false);
                 }}
               >
-                + New profile
+                <Plus className="h-3.5 w-3.5" aria-hidden />
+                {t("profiles.add")}
               </button>
               <ul className="mt-2 min-h-0 flex-1 space-y-1 overflow-y-auto">
                 {profiles.map((profile) => (
@@ -201,7 +214,9 @@ export function ProfileDialog({ open, onOpenChange }: Props) {
                     >
                       {profile.name}
                       {profile.isDefault ? (
-                        <span className="ml-1 text-[10px] text-accent">default</span>
+                        <span className="ml-1 text-[10px] text-accent">
+                          {t("profiles.default")}
+                        </span>
                       ) : null}
                       <span className="ml-1 text-[10px] text-faint">
                         {profile.kind}
@@ -215,18 +230,26 @@ export function ProfileDialog({ open, onOpenChange }: Props) {
                 className="btn-text mt-2 !px-0 text-[11px]"
                 onClick={() => void runDetect()}
                 disabled={detecting}
+                title={t("profiles.detectOllama")}
               >
-                {detecting ? "looking…" : "Detect Ollama"}
+                <Radar
+                  className={`h-3.5 w-3.5 ${detecting ? "animate-pulse" : ""}`}
+                  aria-hidden
+                />
+                {detecting ? t("profiles.detecting") : "Ollama"}
               </button>
               {ollama?.running ? (
                 <p className="mt-1 text-[10px] leading-4 text-faint">
-                  Ollama is up — {ollama.models.length
-                    ? ollama.models.join(", ")
-                    : "no models listed"}
+                  {t("profiles.ollamaUp").replace(
+                    "{models}",
+                    ollama.models.length
+                      ? ollama.models.join(", ")
+                      : t("profiles.noModels"),
+                  )}
                 </p>
               ) : ollama ? (
                 <p className="mt-1 text-[10px] text-faint">
-                  no Ollama at localhost:11434
+                  {t("profiles.ollamaDown")}
                 </p>
               ) : null}
             </div>
@@ -234,7 +257,7 @@ export function ProfileDialog({ open, onOpenChange }: Props) {
             {/* Form */}
             <div className="min-h-0 space-y-3 overflow-y-auto pr-1">
               <label className="block">
-                <span className="label-caps">Name</span>
+                <span className="label-caps">{t("profiles.name")}</span>
                 <input
                   className={FIELD}
                   value={draft.name}
@@ -245,7 +268,7 @@ export function ProfileDialog({ open, onOpenChange }: Props) {
 
               <div className="grid grid-cols-2 gap-4">
                 <label className="block">
-                  <span className="label-caps">Provider</span>
+                  <span className="label-caps">{t("profiles.kind")}</span>
                   <select
                     className={FIELD}
                     value={draft.kind}
@@ -261,7 +284,7 @@ export function ProfileDialog({ open, onOpenChange }: Props) {
                   </select>
                 </label>
                 <label className="block">
-                  <span className="label-caps">Model</span>
+                  <span className="label-caps">{t("profiles.model")}</span>
                   <input
                     className={FIELD}
                     value={draft.model}
@@ -280,7 +303,7 @@ export function ProfileDialog({ open, onOpenChange }: Props) {
               </div>
 
               <label className="block">
-                <span className="label-caps">Base URL</span>
+                <span className="label-caps">{t("profiles.baseUrl")}</span>
                 <input
                   className={FIELD}
                   value={draft.baseUrl}
@@ -298,7 +321,7 @@ export function ProfileDialog({ open, onOpenChange }: Props) {
 
               <div className="grid grid-cols-2 gap-4">
                 <label className="block">
-                  <span className="label-caps">Temperature</span>
+                  <span className="label-caps">{t("profiles.temperature")}</span>
                   <input
                     className={FIELD}
                     type="number"
@@ -310,7 +333,7 @@ export function ProfileDialog({ open, onOpenChange }: Props) {
                   />
                 </label>
                 <label className="block">
-                  <span className="label-caps">Max tokens</span>
+                  <span className="label-caps">{t("profiles.maxTokens")}</span>
                   <input
                     className={FIELD}
                     type="number"
@@ -324,7 +347,7 @@ export function ProfileDialog({ open, onOpenChange }: Props) {
               </div>
 
               <label className="block">
-                <span className="label-caps">API key</span>
+                <span className="label-caps">{t("profiles.apiKey")}</span>
                 <div className="flex items-center gap-2">
                   <input
                     className={FIELD}
@@ -332,20 +355,25 @@ export function ProfileDialog({ open, onOpenChange }: Props) {
                     value={draft.key}
                     placeholder={
                       keyState
-                        ? `stored ${backend ? `in the ${backend}` : ""} — leave blank to keep`
+                        ? t("profiles.keyStored").replace(
+                            "{backend}",
+                            backend ?? "keyring",
+                          )
                         : draft.kind === "ollama"
-                          ? "not needed for Ollama"
-                          : "paste to store in the keyring"
+                          ? t("profiles.keyOllama")
+                          : t("profiles.keyPaste")
                     }
                     onChange={(e) => patch({ key: e.target.value })}
                   />
                   {keyState && draft.id ? (
                     <button
                       type="button"
-                      className="btn-text shrink-0 !px-1 text-[11px]"
+                      className="btn-icon shrink-0 !h-6 !w-6"
                       onClick={() => void clearKey(draft.id!)}
+                      title={t("profiles.removeKey")}
+                      aria-label={t("profiles.removeKey")}
                     >
-                      remove key
+                      <X className="h-3.5 w-3.5" aria-hidden />
                     </button>
                   ) : null}
                 </div>
@@ -355,7 +383,7 @@ export function ProfileDialog({ open, onOpenChange }: Props) {
                 <p
                   className={
                     "text-xs " +
-                    (testResult.startsWith("ok") ? "text-success" : "text-danger")
+                    (testOk ? "text-success" : "text-danger")
                   }
                 >
                   {testResult}
@@ -363,31 +391,40 @@ export function ProfileDialog({ open, onOpenChange }: Props) {
               ) : null}
 
               <div className="flex items-center justify-between border-t border-edge pt-3">
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    className="btn-text !px-0 text-xs"
+                    className="btn-primary !px-2.5 !py-1.5"
                     onClick={() => void save()}
+                    title={draft.id ? t("profiles.saveChanges") : t("profiles.createProfile")}
+                    aria-label={draft.id ? t("profiles.saveChanges") : t("profiles.createProfile")}
                   >
-                    {draft.id ? "Save changes" : "Create profile"}
+                    <Check className="h-4 w-4" aria-hidden />
                   </button>
                   {draft.id ? (
                     <button
                       type="button"
-                      className="btn-text !px-0 text-xs"
+                      className="btn-ghost !px-2.5 !py-1.5"
                       onClick={() => void runTest()}
                       disabled={testing}
+                      title={t("profiles.test")}
+                      aria-label={t("profiles.test")}
                     >
-                      {testing ? "testing…" : "Test connection"}
+                      <PlugZap
+                        className={`h-4 w-4 ${testing ? "animate-pulse" : ""}`}
+                        aria-hidden
+                      />
                     </button>
                   ) : null}
                   {draft.id ? (
                     <button
                       type="button"
-                      className="btn-text !px-0 text-xs"
+                      className="btn-ghost !px-2.5 !py-1.5"
                       onClick={() => void makeDefault(draft.id!)}
+                      title={t("profiles.setDefault")}
+                      aria-label={t("profiles.setDefault")}
                     >
-                      Make default
+                      <Star className="h-4 w-4" aria-hidden />
                     </button>
                   ) : null}
                 </div>
@@ -395,12 +432,16 @@ export function ProfileDialog({ open, onOpenChange }: Props) {
                   <button
                     type="button"
                     className={
-                      "btn-text !px-0 text-xs " +
-                      (confirmDelete ? "!text-danger" : "")
+                      "btn-ghost !px-2.5 !py-1.5 " +
+                      (confirmDelete ? "!border-danger !text-danger" : "")
                     }
                     onClick={() => void doDelete()}
+                    title={
+                      confirmDelete ? t("binder.purgeSure") : t("common.delete")
+                    }
+                    aria-label={t("common.delete")}
                   >
-                    {confirmDelete ? "sure? click again" : "Delete"}
+                    <Trash2 className="h-4 w-4" aria-hidden />
                   </button>
                 ) : null}
               </div>

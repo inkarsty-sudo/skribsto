@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
-import { X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { dbSelfTest, formatTauriError, isTauri } from "../../lib/tauri";
+import { useI18n } from "../../lib/i18n";
+import { APP_VERSION } from "../../lib/version";
 import { useProject } from "../../stores/projectStore";
+import { LanguagePicker } from "../ui/LanguagePicker";
 import { ThemeDots } from "../ui/ThemeDots";
 import { NewProjectDialog } from "./NewProjectDialog";
 
@@ -20,6 +23,7 @@ function shelfDate(iso: string): string {
  * list; one action below the fold.
  */
 export function ProjectLauncher() {
+  const { t } = useI18n();
   const recents = useProject((s) => s.recents);
   const loadRecents = useProject((s) => s.loadRecents);
   const open = useProject((s) => s.open);
@@ -37,13 +41,13 @@ export function ProjectLauncher() {
     dbSelfTest()
       .then((db) =>
         setStatus(
-          `index healthy · sqlite ${db.sqliteVersion} · schema v${db.userVersion}`,
+          `${t("launcher.indexHealthy")} · sqlite ${db.sqliteVersion} · schema v${db.userVersion}`,
         ),
       )
       .catch((err) =>
-        setStatus(`storage unreachable — ${formatTauriError(err)}`),
+        setStatus(`${t("launcher.storageUnreachable")} — ${formatTauriError(err)}`),
       );
-  }, []);
+  }, [t]);
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -52,29 +56,32 @@ export function ProjectLauncher() {
           <span className="label-caps">Skribsto</span>
           <span
             className="rounded-full border border-edge px-1.5 py-px font-mono text-[9px] uppercase tracking-widest text-faint"
-            title="Beta software — the data is safe; the edges are not yet polished."
+            title={t("launcher.beta")}
           >
             beta
           </span>
         </span>
-        <ThemeDots />
+        <span className="flex items-center gap-2">
+          <LanguagePicker />
+          <ThemeDots />
+        </span>
       </header>
 
       <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-6">
         <div className="mb-12 mt-20">
           <h1 className="font-serif text-5xl tracking-tight">Skribsto</h1>
           <p className="mt-3 font-serif text-lg italic text-muted">
-            A quiet room for long books.
+            {t("launcher.tagline")}
           </p>
         </div>
 
         <div className="border-t border-edge" />
 
         {recents === null ? (
-          <p className="py-10 text-sm text-faint">Reading the shelf…</p>
+          <p className="py-10 text-sm text-faint">{t("launcher.readingShelf")}</p>
         ) : recents.length === 0 ? (
           <p className="py-10 font-serif italic text-muted">
-            The shelf is empty. No novels yet — begin one below.
+            {t("launcher.emptyShelf")}
           </p>
         ) : (
           <ul>
@@ -95,7 +102,7 @@ export function ProjectLauncher() {
                     </span>
                     <span className="shrink-0 text-xs text-faint">
                       {recent.documents != null &&
-                        `${recent.documents} docs · ${formatWords(recent.words)} words`}
+                        `${recent.documents} ${t("launcher.docs")} · ${formatWords(recent.words)} ${t("status.words")}`}
                     </span>
                     <span className="shrink-0 font-mono text-[11px] text-faint">
                       {shelfDate(recent.lastOpenedAt)}
@@ -107,12 +114,12 @@ export function ProjectLauncher() {
                       {recent.title || recent.path}
                     </span>
                     <span className="shrink-0 text-xs italic text-faint">
-                      folder missing
+                      {t("launcher.folderMissing")}
                     </span>
                     <button
                       type="button"
-                      aria-label="Remove from shelf"
-                      title="Remove from shelf"
+                      aria-label={t("launcher.forgetTip")}
+                      title={t("launcher.forgetTip")}
                       onClick={() => void forget(recent.path)}
                       className="shrink-0 text-faint transition-colors hover:text-danger"
                     >
@@ -129,17 +136,20 @@ export function ProjectLauncher() {
           <button
             type="button"
             className="btn-text"
+            title={t("launcher.newNovel")}
+            aria-label={t("launcher.newNovel")}
             onClick={() => setDialogOpen(true)}
           >
-            Begin a new novel
+            <Plus className="h-4 w-4" aria-hidden />
+            {t("launcher.newNovel")}
           </button>
         </div>
       </main>
 
       <footer className="mx-auto w-full max-w-2xl px-6 pb-6 pt-12">
         <div className="flex items-baseline justify-between border-t border-edge pt-3 text-[11px] text-faint">
-          <span>{status ?? "local-first · your words, your disk"}</span>
-          <span className="font-mono">v0.2.0</span>
+          <span>{status ?? t("launcher.localFirst")}</span>
+          <span className="font-mono">v{APP_VERSION}</span>
         </div>
       </footer>
 

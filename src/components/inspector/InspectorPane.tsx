@@ -1,21 +1,37 @@
 import { useEffect, useMemo, useState } from "react";
 import * as Tabs from "@radix-ui/react-tabs";
+import {
+  CalendarDays,
+  FileText,
+  History,
+  MessagesSquare,
+  Waves,
+} from "lucide-react";
 import { useProject } from "../../stores/projectStore";
+import { useI18n } from "../../lib/i18n";
 import { ProsePanel } from "./ProsePanel";
 import { HistoryPanel } from "./HistoryPanel";
 import { ChatPanel } from "../ai/ChatPanel";
 import type { DocStatus } from "../../types";
 
-const STATUSES: { value: DocStatus; label: string }[] = [
-  { value: "idea", label: "Idea" },
-  { value: "outline", label: "Outline" },
-  { value: "draft", label: "Draft" },
-  { value: "revised", label: "Revised" },
-  { value: "final", label: "Final" },
+const STATUSES: { value: DocStatus; labelKey: string }[] = [
+  { value: "idea", labelKey: "status.idea" },
+  { value: "outline", labelKey: "status.outline" },
+  { value: "draft", labelKey: "status.draft" },
+  { value: "revised", labelKey: "status.revised" },
+  { value: "final", labelKey: "status.final" },
 ];
 
+const TAB_DEFS = [
+  { value: "page", icon: FileText, labelKey: "inspector.page" },
+  { value: "session", icon: CalendarDays, labelKey: "inspector.session" },
+  { value: "prose", icon: Waves, labelKey: "inspector.prose" },
+  { value: "history", icon: History, labelKey: "inspector.history" },
+  { value: "chat", icon: MessagesSquare, labelKey: "inspector.chat" },
+] as const;
+
 const TABS =
-  "flex-1 px-2 py-2 text-xs tracking-wide text-faint transition-colors data-[state=active]:border-b data-[state=active]:border-accent data-[state=active]:text-ink";
+  "flex flex-1 items-center justify-center px-1 py-2 text-faint transition-colors data-[state=active]:border-b data-[state=active]:border-accent data-[state=active]:text-ink";
 const PANEL = "p-4";
 
 function isoDate(date: Date): string {
@@ -25,6 +41,7 @@ function isoDate(date: Date): string {
 
 /** Right pane: the paper trail (Page) and the writing record (Session). */
 export function InspectorPane() {
+  const { t } = useI18n();
   const current = useProject((s) => s.current)!;
   const selectedId = useProject((s) => s.selectedId);
   const patchMeta = useProject((s) => s.patchMeta);
@@ -54,28 +71,27 @@ export function InspectorPane() {
     <aside className="flex min-w-0 flex-col border-l border-edge">
       <Tabs.Root defaultValue="page" className="flex min-h-0 flex-1 flex-col">
         <Tabs.List className="flex shrink-0 border-b border-edge">
-          <Tabs.Trigger className={TABS} value="page">
-            Page
-          </Tabs.Trigger>
-          <Tabs.Trigger className={TABS} value="session">
-            Session
-          </Tabs.Trigger>
-          <Tabs.Trigger className={TABS} value="prose">
-            Prose
-          </Tabs.Trigger>
-          <Tabs.Trigger className={TABS} value="history">
-            History
-          </Tabs.Trigger>
-          <Tabs.Trigger className={TABS} value="chat">
-            Chat
-          </Tabs.Trigger>
+          {TAB_DEFS.map((tab) => {
+            const Icon = tab.icon;
+            return (
+              <Tabs.Trigger
+                key={tab.value}
+                className={TABS}
+                value={tab.value}
+                title={t(tab.labelKey)}
+                aria-label={t(tab.labelKey)}
+              >
+                <Icon className="h-4 w-4" aria-hidden />
+              </Tabs.Trigger>
+            );
+          })}
         </Tabs.List>
 
         <Tabs.Content value="page" className={PANEL + " min-h-0 flex-1 overflow-y-auto"}>
           {node ? (
             <div className="space-y-5">
               <label className="block">
-                <span className="label-caps">Status</span>
+                <span className="label-caps">{t("inspector.status")}</span>
                 <select
                   value={node.status}
                   onChange={(e) => void patchMeta(node.id, { status: e.target.value })}
@@ -83,18 +99,18 @@ export function InspectorPane() {
                 >
                   {STATUSES.map((status) => (
                     <option key={status.value} value={status.value}>
-                      {status.label}
+                      {t(status.labelKey)}
                     </option>
                   ))}
                 </select>
               </label>
 
               <label className="block">
-                <span className="label-caps">Synopsis</span>
+                <span className="label-caps">{t("inspector.synopsis")}</span>
                 <textarea
                   rows={4}
                   value={synopsisDraft}
-                  placeholder="One line for the corkboard."
+                  placeholder={t("inspector.synopsisPlaceholder")}
                   onChange={(e) => setSynopsisDraft(e.target.value)}
                   onBlur={() => {
                     if (synopsisDraft !== node.synopsis) {
@@ -106,13 +122,13 @@ export function InspectorPane() {
               </label>
 
               <label className="block">
-                <span className="label-caps">Target words</span>
+                <span className="label-caps">{t("inspector.targetWords")}</span>
                 <input
                   type="number"
                   min={0}
                   step={50}
                   value={targetDraft}
-                  placeholder="e.g. 1500"
+                  placeholder={t("inspector.targetPlaceholder")}
                   onChange={(e) => setTargetDraft(e.target.value)}
                   onBlur={() => {
                     const parsed = targetDraft.trim() === "" ? null : Number(targetDraft);
@@ -127,7 +143,7 @@ export function InspectorPane() {
 
               <dl className="space-y-1.5 text-xs">
                 <div className="flex justify-between gap-2">
-                  <dt className="text-faint">Words</dt>
+                  <dt className="text-faint">{t("inspector.words")}</dt>
                   <dd className="font-mono text-muted">
                     {node.wordCount.toLocaleString("en-US")}
                     {node.targetWords
@@ -136,11 +152,11 @@ export function InspectorPane() {
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt className="text-faint">Type</dt>
+                  <dt className="text-faint">{t("inspector.type")}</dt>
                   <dd className="text-muted">{node.docType}</dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt className="text-faint">Updated</dt>
+                  <dt className="text-faint">{t("inspector.updated")}</dt>
                   <dd className="font-mono text-muted">
                     {node.updatedAt.slice(0, 16).replace("T", " ")}
                   </dd>
@@ -153,7 +169,7 @@ export function InspectorPane() {
             </div>
           ) : (
             <p className="font-serif text-sm italic text-faint">
-              Nothing selected. The page will tell its own story here.
+              {t("inspector.nothingSelected")}
             </p>
           )}
         </Tabs.Content>
@@ -161,7 +177,7 @@ export function InspectorPane() {
         <Tabs.Content value="session" className={PANEL + " min-h-0 flex-1 overflow-y-auto"}>
           <div className="space-y-6">
             <div>
-              <p className="label-caps">Today</p>
+              <p className="label-caps">{t("inspector.today")}</p>
               <p className="mt-1 font-serif text-4xl tracking-tight">
                 {todayWords.toLocaleString("en-US")}
                 {goal ? (
@@ -181,7 +197,7 @@ export function InspectorPane() {
                 </div>
               ) : null}
               <label className="mt-3 flex items-baseline gap-2 text-xs text-faint">
-                daily goal
+                {t("inspector.dailyGoal")}
                 <input
                   type="number"
                   min={0}
@@ -199,7 +215,7 @@ export function InspectorPane() {
             </div>
 
             <div>
-              <p className="label-caps">Ninety days</p>
+              <p className="label-caps">{t("inspector.ninetyDays")}</p>
               <div className="mt-2 flex gap-[3px] overflow-x-auto pb-1">
                 {weeks.map((week, wi) => (
                   <div key={wi} className="flex flex-col gap-[3px]">
@@ -209,7 +225,7 @@ export function InspectorPane() {
                       ) : (
                         <span
                           key={ci}
-                          title={`${cell.date} · ${cell.words.toLocaleString("en-US")} words`}
+                          title={`${cell.date} · ${cell.words.toLocaleString("en-US")} ${t("status.words")}`}
                           className="h-2.5 w-2.5 rounded-[2px]"
                           style={{ backgroundColor: heatColor(cell.words) }}
                         />
@@ -219,7 +235,7 @@ export function InspectorPane() {
                 ))}
               </div>
               <p className="mt-1 text-[10px] text-faint">
-                lighter is quiet · darker is a good day
+                {t("inspector.heatHint")}
               </p>
             </div>
           </div>

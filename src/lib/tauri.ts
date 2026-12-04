@@ -116,8 +116,8 @@ export async function createDocument(
 ): Promise<DocumentNode> {
   return invoke<DocumentNode>("create_document", {
     root,
-    parent_id: parentId,
-    doc_type: docType,
+    parentId: parentId,
+    docType: docType,
     title,
   });
 }
@@ -137,7 +137,7 @@ export async function updateDocumentMeta(
     status,
     synopsis,
     // null clears the target; undefined leaves it untouched.
-    target_words: targetWords === null ? -1 : targetWords,
+    targetWords: targetWords === null ? -1 : targetWords,
   });
 }
 
@@ -158,8 +158,8 @@ export async function reorderDocument(
   return invoke<DocumentNode[]>("reorder_document", {
     root,
     id,
-    parent_id: parentId,
-    sort_order: sortOrder,
+    parentId: parentId,
+    sortOrder: sortOrder,
   });
 }
 
@@ -169,7 +169,7 @@ export async function rebalanceFolder(
 ): Promise<DocumentNode[]> {
   return invoke<DocumentNode[]>("rebalance_folder", {
     root,
-    parent_id: parentId,
+    parentId: parentId,
   });
 }
 
@@ -210,7 +210,7 @@ export async function createCodex(
 ): Promise<CodexEntry> {
   return invoke<CodexEntry>("create_codex", {
     root,
-    entry_type: entryType,
+    entryType: entryType,
     name,
   });
 }
@@ -230,11 +230,11 @@ export async function updateCodex(
     root,
     id,
     name,
-    entry_type: entryType,
+    entryType: entryType,
     summary,
     aliases,
     inject,
-    traits_json: traitsJson,
+    traitsJson: traitsJson,
     notes,
   });
 }
@@ -255,9 +255,9 @@ export async function linkCodex(
 ): Promise<void> {
   return invoke<void>("link_codex", {
     root,
-    source_id: sourceId,
-    target_id: targetId,
-    relation_label: relationLabel,
+    sourceId: sourceId,
+    targetId: targetId,
+    relationLabel: relationLabel,
   });
 }
 
@@ -269,9 +269,9 @@ export async function unlinkCodex(
 ): Promise<void> {
   return invoke<void>("unlink_codex", {
     root,
-    source_id: sourceId,
-    target_id: targetId,
-    relation_label: relationLabel,
+    sourceId: sourceId,
+    targetId: targetId,
+    relationLabel: relationLabel,
   });
 }
 
@@ -353,10 +353,10 @@ export async function saveAiProfile(args: {
     id: args.id ?? null,
     name: args.name,
     kind: args.kind,
-    base_url: args.baseUrl,
+    baseUrl: args.baseUrl,
     model: args.model,
     temperature: args.temperature,
-    max_tokens: args.maxTokens,
+    maxTokens: args.maxTokens,
   });
 }
 
@@ -429,8 +429,8 @@ export async function chatStream(args: {
   const channel = new Channel<AiChunk>(args.onChunk);
   return invoke<ChatTurn>("chat_stream", {
     root: args.root,
-    profile_id: args.profileId,
-    request_id: args.requestId,
+    profileId: args.profileId,
+    requestId: args.requestId,
     content: args.content,
     channel,
   });
@@ -459,10 +459,10 @@ export async function aiTransform(args: {
   const channel = new Channel<AiChunk>(args.onChunk);
   return invoke<string>("ai_transform", {
     root: args.root,
-    profile_id: args.profileId,
+    profileId: args.profileId,
     action: args.action,
     selection: args.selection,
-    request_id: args.requestId,
+    requestId: args.requestId,
     channel,
   });
 }
@@ -477,9 +477,9 @@ export async function continueWriting(args: {
   const channel = new Channel<AiChunk>(args.onChunk);
   return invoke<string>("continue_writing", {
     root: args.root,
-    profile_id: args.profileId,
+    profileId: args.profileId,
     preceding: args.preceding,
-    request_id: args.requestId,
+    requestId: args.requestId,
     channel,
   });
 }
@@ -494,9 +494,9 @@ export async function auditProse(args: {
   const channel = new Channel<AiChunk>(args.onChunk);
   return invoke<AuditFinding[]>("audit_prose", {
     root: args.root,
-    profile_id: args.profileId,
+    profileId: args.profileId,
     text: args.text,
-    request_id: args.requestId,
+    requestId: args.requestId,
     channel,
   });
 }
@@ -513,14 +513,14 @@ export async function createSnapshot(args: {
 }): Promise<SnapshotMeta> {
   return invoke<SnapshotMeta>("create_snapshot", {
     root: args.root,
-    doc_id: args.docId,
+    docId: args.docId,
     kind: args.kind,
     label: args.label ?? "",
   });
 }
 
 export async function listSnapshots(root: string, docId: string): Promise<SnapshotMeta[]> {
-  return invoke<SnapshotMeta[]>("list_snapshots", { root, doc_id: docId });
+  return invoke<SnapshotMeta[]>("list_snapshots", { root, docId: docId });
 }
 
 export async function getSnapshot(root: string, id: string): Promise<SnapshotDetail> {
@@ -544,7 +544,7 @@ export async function exportManuscript(args: {
   return invoke<ExportedFile>("export_manuscript", {
     root: args.root,
     scope: args.scope,
-    doc_id: args.docId,
+    docId: args.docId,
     format: args.format,
   });
 }

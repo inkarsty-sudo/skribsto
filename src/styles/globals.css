@@ -51,6 +51,11 @@
     @apply inline-flex items-center gap-1 text-sm text-muted underline decoration-edge underline-offset-4 transition-colors hover:text-ink hover:decoration-accent disabled:opacity-50;
   }
 
+  /* Icon-only sibling of .btn-text: same accent hover, square hit area. */
+  .btn-icon {
+    @apply inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-layer-2 hover:text-ink disabled:opacity-50;
+  }
+
   .btn {
     @apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-opacity focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50;
   }

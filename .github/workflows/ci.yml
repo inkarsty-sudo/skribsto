@@ -47,6 +47,14 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
+      # Tauri v2 matches command args by name and JS must send camelCase —
+      # a snake_case payload key compiles fine and fails at runtime. This
+      # static check caught 18 such commands in one sweep (v0.1.2 era);
+      # keep it ahead of the build so regressions die here, not on a
+      # user's machine.
+      - name: IPC contract check (Rust commands vs TS invoke payloads)
+        run: python3 scripts/check-ipc-contracts.py
+
       # tauri-build embeds the frontend dist at compile time; it must exist.
       - name: Frontend build
         run: npm run build
