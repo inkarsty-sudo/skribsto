@@ -1,6 +1,9 @@
 import { create } from "zustand";
 import type { ThemeName, ViewMode } from "../types";
 
+/** Right-pane tabs, mirroring InspectorPane's TAB_DEFS. */
+export type InspectorTab = "page" | "session" | "prose" | "history" | "chat";
+
 export interface Toast {
   id: number;
   kind: "error" | "info" | "success";
@@ -52,9 +55,12 @@ interface UIState {
   viewMode: ViewMode;
   /** Left pane tab: Binder tree or Story Bible list. */
   leftTab: "binder" | "codex";
+  /** Right pane tab — controlled so search hits can jump into the chat. */
+  inspectorTab: InspectorTab;
 
   setViewMode: (viewMode: ViewMode) => void;
   setLeftTab: (tab: "binder" | "codex") => void;
+  setInspectorTab: (tab: InspectorTab) => void;
   setTheme: (theme: ThemeName) => void;
   cycleTheme: () => void;
   toast: (kind: Toast["kind"], text: string) => void;
@@ -84,9 +90,11 @@ export const useUI = create<UIState>((set, get) => ({
   panes: loadPaneSizes(),
   viewMode: "editor",
   leftTab: "binder",
+  inspectorTab: "page",
 
   setViewMode: (viewMode) => set({ viewMode }),
   setLeftTab: (leftTab) => set({ leftTab }),
+  setInspectorTab: (inspectorTab) => set({ inspectorTab }),
 
   setTheme: (theme) => {
     document.documentElement.dataset.theme = theme;

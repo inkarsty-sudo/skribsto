@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { useProject } from "../../stores/projectStore";
 import { useCodex } from "../../stores/codexStore";
+import { useUI, type InspectorTab } from "../../stores/uiStore";
 import { useI18n } from "../../lib/i18n";
 import { ProsePanel } from "./ProsePanel";
 import { HistoryPanel } from "./HistoryPanel";
@@ -49,6 +50,8 @@ export function InspectorPane() {
   const stats = useProject((s) => s.stats);
   const goal = useProject((s) => s.goal);
   const setGoal = useProject((s) => s.setGoal);
+  const inspectorTab = useUI((s) => s.inspectorTab);
+  const setInspectorTab = useUI((s) => s.setInspectorTab);
 
   const node = useMemo(
     () => current.nodes.find((n) => n.id === selectedId) ?? null,
@@ -77,7 +80,11 @@ export function InspectorPane() {
 
   return (
     <aside className="flex min-w-0 flex-col border-l border-edge">
-      <Tabs.Root defaultValue="page" className="flex min-h-0 flex-1 flex-col">
+      <Tabs.Root
+        value={inspectorTab}
+        onValueChange={(value) => setInspectorTab(value as InspectorTab)}
+        className="flex min-h-0 flex-1 flex-col"
+      >
         <Tabs.List className="flex shrink-0 border-b border-edge">
           {TAB_DEFS.map((tab) => {
             const Icon = tab.icon;

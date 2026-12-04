@@ -251,6 +251,22 @@ export interface SearchHit {
   snippet: string;
 }
 
+/** One hit from search-everything: the whole book, one list. */
+export interface SearchEverythingHit {
+  /** Which corner of the book this came from. */
+  kind: "manuscript" | "codex" | "message";
+  /** Document id, codex entry id, or chat message id. */
+  id: string;
+  /** Document title, entry name, or conversation title. */
+  title: string;
+  /** doc_type, entry_type, or message role — the row's small badge. */
+  subtitle: string;
+  /** FTS snippet, entry summary, or a window around the match. */
+  snippet: string;
+  /** Conversation to open when kind is "message". */
+  conversationId: string | null;
+}
+
 /** What the frontend holds after opening a novel. */
 export interface OpenedProject {
   root: string;

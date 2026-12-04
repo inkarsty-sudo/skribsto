@@ -14,7 +14,7 @@ import {
   reindexProject,
   reorderDocument,
   restoreDocument,
-  searchProject,
+  searchEverything,
   setSetting,
   getSetting,
   statsProject,
@@ -29,7 +29,7 @@ import type {
   DocType,
   OpenedProject,
   RecentProject,
-  SearchHit,
+  SearchEverythingHit,
 } from "../types";
 import { useUI } from "./uiStore";
 
@@ -39,7 +39,7 @@ interface ProjectState {
   selectedId: string | null;
   /** Prose body of the selected document (read-only until Phase 3). */
   body: string | null;
-  results: SearchHit[] | null;
+  results: SearchEverythingHit[] | null;
   query: string;
   busy: boolean;
   /** Daily writing aggregates for the heatmap (last 90 days). */
@@ -488,7 +488,7 @@ export const useProject = create<ProjectState>((set, get) => ({
     }
     // Out-of-order IPC responses must not clobber newer ones.
     try {
-      const hits = await searchProject(current.root, query);
+      const hits = await searchEverything(current.root, query);
       if (seq === searchSeq) set({ results: hits });
     } catch (err) {
       if (seq === searchSeq) {
@@ -499,7 +499,7 @@ export const useProject = create<ProjectState>((set, get) => ({
   },
 
   clearSearch: () => {
-    // Bump the sequence too, so an in-flight searchProject from the query
+    // Bump the sequence too, so an in-flight searchEverything from the query
     // being cleared cannot repopulate results after the clear.
     searchSeq += 1;
     set({ results: null, query: "" });
