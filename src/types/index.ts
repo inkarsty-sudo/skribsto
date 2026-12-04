@@ -109,6 +109,14 @@ export interface CodexLink {
   relationLabel: string;
 }
 
+/** One document where a Story Bible entry is mentioned, with counts. */
+export interface EntryAppearance {
+  docId: string;
+  title: string;
+  docType: "part" | "chapter" | "scene";
+  count: number;
+}
+
 // ---------------------------------------------------------------------------
 // Snapshots, stats, diagnostics
 // ---------------------------------------------------------------------------

@@ -91,6 +91,7 @@ pub fn run() {
             commands::codex::list_codex_links,
             commands::codex::link_codex,
             commands::codex::unlink_codex,
+            commands::codex::entry_mentions,
             commands::ai::list_ai_profiles,
             commands::ai::save_ai_profile,
             commands::ai::delete_ai_profile,
