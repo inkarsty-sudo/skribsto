@@ -531,6 +531,14 @@ export const en: Record<string, string> = {
   "codex.type.rule": "World rules",
   "codex.type.promise": "Planted promises",
   "codex.type.custom": "Custom",
+  "codex.suggestions.title": "Suggested entries",
+  "codex.suggestions.mentionsTip": "{mentions} mentions in {docs} documents",
+  "codex.suggestions.acceptTip": "Add to Story Bible",
+  "codex.suggestions.dismissTip": "Not relevant — hide for good",
+  "codex.suggestions.restore": "Restore hidden suggestions",
+  "codex.suggestions.refresh": "Rescan the manuscript",
+  "codex.suggestions.acceptedToast": "Added “{name}” to the Story Bible.",
+  "codex.suggestions.restoredToast": "Hidden suggestions restored.",
 
   // ---- export extras ---------------------------------------------------------------------------------------------------
   "export.dialogTitle": "Export the manuscript",

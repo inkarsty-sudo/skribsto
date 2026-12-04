@@ -117,6 +117,21 @@ export interface EntryAppearance {
   count: number;
 }
 
+/** A capitalised orphan name found in the manuscript (Living Story Bible). */
+export interface BibleSuggestion {
+  /** Surface form as it first appears in the prose. */
+  name: string;
+  /** Lowercased, article-stripped key — what dismissals are stored under. */
+  key: string;
+  mentions: number;
+  /** Distinct documents the name appears in. */
+  docs: number;
+  /** Short prose window showing the name in use. */
+  sample: string;
+  /** Title of the first document it appeared in. */
+  firstDoc: string;
+}
+
 // ---------------------------------------------------------------------------
 // Knowledge & Secrets Engine (who knows what)
 // ---------------------------------------------------------------------------

@@ -529,6 +529,14 @@ export const fr: Record<string, string> = {
   "codex.type.rule": "Règles du monde",
   "codex.type.promise": "Promesses semées",
   "codex.type.custom": "Personnalisé",
+  "codex.suggestions.title": "Entrées suggérées",
+  "codex.suggestions.mentionsTip": "{mentions} mentions dans {docs} documents",
+  "codex.suggestions.acceptTip": "Ajouter à la Bible de l'histoire",
+  "codex.suggestions.dismissTip": "Sans intérêt — masquer définitivement",
+  "codex.suggestions.restore": "Restaurer les suggestions masquées",
+  "codex.suggestions.refresh": "Relire le manuscrit",
+  "codex.suggestions.acceptedToast": "« {name} » ajouté à la Bible de l'histoire.",
+  "codex.suggestions.restoredToast": "Suggestions masquées restaurées.",
 
   // ---- export extras ---------------------------------------------------------------------------------------------------
   "export.dialogTitle": "Exporter le manuscrit",
