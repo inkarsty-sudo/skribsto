@@ -384,7 +384,18 @@ export type TransformAction =
   | "grammar"
   | "formal"
   | "plain"
-  | "summarize";
+  | "summarize"
+  // Writing toolkit: craft-level passes over the selection. Keep in sync
+  // with transform_instruction() in src-tauri/src/commands/ai.rs (a Rust
+  // test enforces it) and the ACTIONS array in AiBubbleMenu.tsx.
+  | "dialogue"
+  | "description"
+  | "tension"
+  | "emotion"
+  | "showtelling"
+  | "filters"
+  | "active"
+  | "pacing";
 
 /** One row of a scene's version history (payload excluded). */
 export interface SnapshotMeta {

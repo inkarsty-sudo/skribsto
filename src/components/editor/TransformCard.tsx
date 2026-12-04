@@ -36,6 +36,14 @@ const ACTION_LABEL_KEY: Record<TransformAction, string> = {
   formal: "bubble.formal",
   plain: "bubble.plain",
   summarize: "bubble.summarize",
+  dialogue: "bubble.dialogue",
+  description: "bubble.description",
+  tension: "bubble.tension",
+  emotion: "bubble.emotion",
+  showtelling: "bubble.showtelling",
+  filters: "bubble.filters",
+  active: "bubble.active",
+  pacing: "bubble.pacing",
 };
 
 interface Props {

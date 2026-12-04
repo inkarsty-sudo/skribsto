@@ -699,6 +699,15 @@ fn transform_instruction(action: &str) -> AppResult<&'static str> {
         "formal" => "Rewrite in a more formal register, keeping meaning and voice intact.",
         "plain" => "Rewrite in plainer, colder prose: fewer modifiers, stronger verbs. Keep the meaning intact.",
         "summarize" => "Summarize the passage in two to four sentences of plain prose. No bullets, no headings.",
+        // Writing toolkit: craft-level passes over the selection.
+        "dialogue" => "Rewrite the dialogue so each speaker sounds distinct in rhythm, word choice, and turn-taking — one voice per character. Keep every event and every piece of information in the exchange.",
+        "description" => "Sharpen the description: swap vague or generic detail for concrete, specific sensory observation that serves mood or character. Add no events and contradict nothing.",
+        "tension" => "Raise the tension of the passage: tighten the beats, sharpen the stakes, and let an undercurrent of conflict run beneath the surface. Change what happens not at all.",
+        "emotion" => "Deepen the emotional impact: ground feeling in physical sensation and precise action rather than naming emotions, and keep it clear of melodrama. The events stay the same.",
+        "showtelling" => "Rewrite the passage's telling moments as showing: act the emotions and realizations out through behavior, dialogue, and sensory detail instead of stating them. Keep the meaning identical.",
+        "filters" => "Remove filter words — saw, heard, felt, noticed, realized, watched, seemed, and their kin — so the reader stands inside the scene instead of behind the narrator's eyes. Change nothing else.",
+        "active" => "Convert passive voice to active where it strengthens the prose; keep passives that are deliberate because the actor is unknown or irrelevant. Meaning unchanged.",
+        "pacing" => "Adjust the pacing: vary sentence length and paragraph rhythm so the prose hurries where it should rush and slows where it should land. Keep every event and beat.",
         other => return Err(AppError::validation(format!("unknown action \"{other}\""))),
     })
 }
@@ -1067,5 +1076,35 @@ mod tests {
         // Opening migrates to the latest schema; an empty book must not get
         // a phantom legacy conversation.
         assert!(list_conversations(root).unwrap().is_empty());
+    }
+
+    #[test]
+    fn every_bubble_action_has_an_instruction() {
+        // Mirrors the TransformAction union in src/types/index.ts and the
+        // ACTIONS array in AiBubbleMenu.tsx — if one side grows without the
+        // others, this fails.
+        for action in [
+            "rephrase",
+            "shorten",
+            "expand",
+            "grammar",
+            "formal",
+            "plain",
+            "summarize",
+            "dialogue",
+            "description",
+            "tension",
+            "emotion",
+            "showtelling",
+            "filters",
+            "active",
+            "pacing",
+        ] {
+            assert!(
+                transform_instruction(action).is_ok(),
+                "missing instruction for \"{action}\""
+            );
+        }
+        assert!(transform_instruction("nonsense").is_err());
     }
 }
