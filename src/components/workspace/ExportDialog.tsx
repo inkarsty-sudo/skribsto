@@ -11,7 +11,9 @@ import {
   exportManuscript,
   formatTauriError,
   saveExport,
+  saveExportBinary,
 } from "../../lib/tauri";
+import { blobToBase64, buildEpubBlob, type EpubFile } from "../../lib/epub";
 import { useI18n } from "../../lib/i18n";
 import { useProject } from "../../stores/projectStore";
 import { useUI } from "../../stores/uiStore";
@@ -25,6 +27,7 @@ const FORMATS: {
   { value: "md", labelKey: "export.markdown", hintKey: "export.hintMd" },
   { value: "txt", labelKey: "export.text", hintKey: "export.hintTxt" },
   { value: "html", labelKey: "export.html", hintKey: "export.hintHtml" },
+  { value: "epub", labelKey: "export.epub", hintKey: "export.hintEpub" },
 ];
 
 interface Props {
@@ -55,15 +58,23 @@ export function ExportDialog({ open, onOpenChange }: Props) {
         docId: selectedId,
         format,
       });
+      // EPUB: the backend returned a JSON contents manifest; zip it here.
+      const isEpub = format === "epub";
+      const fileName = isEpub ? bundle.fileName.replace(/\.json$/, ".epub") : bundle.fileName;
       const path = await saveDialog({
-        defaultPath: bundle.fileName,
+        defaultPath: fileName,
         title: "Export the manuscript",
       });
       if (typeof path !== "string" || path === "") {
         setBusy(false);
         return; // The author closed the save dialog: nothing was written.
       }
-      await saveExport(path, bundle.content);
+      if (isEpub) {
+        const blob = buildEpubBlob(JSON.parse(bundle.content) as EpubFile[]);
+        await saveExportBinary(path, await blobToBase64(blob));
+      } else {
+        await saveExport(path, bundle.content);
+      }
       useUI
         .getState()
         .toast("success", t("export.saved").replace("{path}", path));

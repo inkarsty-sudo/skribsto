@@ -67,7 +67,13 @@ pub fn chat_client() -> AppResult<Client> {
 }
 
 /// Stream one completion. `on_delta` receives text fragments and returns
-/// `false` to cancel. Returns the full text and whether it was cancelled.
+/// `true` to CANCEL (stop pulling from the network). Returns the full text
+/// and whether the stream was cancelled.
+///
+/// NOTE: the convention is `true = cancel` in ALL FOUR provider readers.
+/// An earlier revision had the callers return `!flag` ("true = keep going"),
+/// which cancelled every stream after its first delta — the AI chat answered
+/// with a single word. Do not flip one side without the other.
 pub async fn stream_chat(
     client: &Client,
     req: &ChatRequest<'_>,

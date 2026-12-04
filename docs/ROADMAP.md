@@ -1,0 +1,161 @@
+# Skribsto — feature roadmap (120 items, the "100 features" list)
+
+Status legend: ✅ shipped · 🚧 added in v0.1.5 · (blank) planned.
+
+The list is grouped the way the studio is built. Items marked ✅ or 🚧 are in
+the app today; the rest are the working backlog, roughly in priority order
+within each group.
+
+## 1. Writing & editor
+
+1. ✅ Rich markdown editor with live word count
+2. ✅ Autosave with visible save state
+3. 🚧 Live **character count** next to words in the status bar
+4. ✅ Zen mode (distraction-free fullscreen writing)
+5. ✅ Typewriter scroll (caret stays centered)
+6. ✅ Focus mode (dims everything but the current paragraph)
+7. Write-mode themes: sepia, dark, high-contrast paper stocks
+8. Page-type views: ruled manuscript paper, A4/letter proofs
+9. Paragraph indents & first-line styles per book (Scrivener "manuscript format")
+10. Smart quotes / em-dash auto-correction toggle
+11. Selection spellcheck underline (system hunspell via worker)
+12. Inline definitions: hover a Story Bible term, see its summary
+13. Writing time tracker per session (already stored — surface a timer ring)
+14. Session goal bar: "500 more words to today's goal" in the status bar
+15. Snap text: drag-and-drop reordering of paragraphs inside a scene
+16. Copy as: markdown / plain text / RTF from the selection menu
+17. Editor font chooser (serif/sans/mono + size) persisted per book
+18. Line-spacing & measure (line length) controls
+19. "Compile check": warn when a scene has no synopsis or no POV set
+20. Voice-dictation button (Web Speech API) in the editor toolbar
+
+## 2. Structure & binder
+
+21. ✅ Three-level outline: part → chapter → scene (+ research notes)
+22. ✅ Drag-and-drop reordering with fractional keys (no renumbering)
+23. ✅ Corkboard view with synopsis cards
+24. ✅ Outliner (table) view with per-row status/POV
+25. ✅ Scrivenings view (read the book as one flow)
+26. ✅ Split view (binder + editor side by side)
+27. Split/merge scenes: divide a scene at the caret, join two scenes
+28. Folder-level targets (act word goals rolled up from chapters)
+29. Bulk actions: set status/POV for a whole folder at once
+30. Duplicate a scene or chapter with its synopsis
+31. Scene color labels (red/yellow/green…) with filter by color
+32. Keyboard-only binder navigation (j/k, enter, alt+arrows to move)
+33. Collapsible "reading list" of scenes marked for revision
+34. Auto-numbering options: 01A, 01B, Roman, or none
+35. Move scene to another chapter with a dialog (not just drag)
+36. Trash with restore + purge (✅ shipped) and "empty trash" button
+37. Binder search-as-you-filter (type to narrow the tree)
+
+## 3. Story Bible (codex)
+
+38. ✅ Entries: character, location, item, faction, subplot, custom
+39. ✅ Aliases + inject modes (always / when mentioned) for AI prompts
+40. ✅ Hover cards in the editor for codex terms
+41. ✅ Images/portraits per entry
+42. Character relationship graph (edges from codex links, drawn as SVG)
+43. Timeline view: dated events per character/location
+44. Entry templates per type (character sheet with fixed fields)
+45. "Mentions" panel: which scenes reference this entry
+46. Codex search with type filters
+47. Auto-suggest new entries from AI audit ("you mention 'The Bridge' 12×, add it?")
+48. Portrait gallery mode for the corkboard
+49. Entry versioning (reuse the snapshot engine)
+50. Export the Story Bible as a standalone series bible (MD/HTML/EPUB)
+
+## 4. AI studio
+
+51. ✅ Streaming chat with smart context (style DNA → book → codex → passages)
+52. 🚧 **Fixed: streams were cancelled after the first delta** (the "one word" bug)
+53. ✅ Multi-provider: OpenAI, Anthropic, Gemini, Ollama, any OpenAI-compatible
+54. ✅ Local-first keys in the OS keyring (never in project files)
+55. ✅ Rewrite/transform selection with a diff card (accept/reject)
+56. ✅ Continue-writing from the caret
+57. ✅ Consistency audit (Tier 1 detector + Tier 2 LLM)
+58. ✅ "Inspect prompt" — see exactly what the model receives
+59. Per-profile prompts: custom system instructions per AI profile
+60. Chat context pinning: pin a message so it's always in context
+61. Regenerate with temperature variations (side-by-side drafts)
+62. AI scene summaries that write back to the synopsis field
+63. "Ask about this scene" bubble-menu action (prefills context)
+64. Batch audit: run the consistency pass over the whole book nightly
+65. Offline mode badge when Ollama is unreachable
+66. Token/cost estimator per profile (chars÷4 already computed — show it)
+67. Conversation export (MD) of the chat transcript
+68. Style DNA extraction wizard from a sample chapter
+69. Translation assistant: translate a scene, keep the Style DNA
+70. Slop-word dictionary is user-editable (✅ shipped) — add import/export
+
+## 5. Export & interoperability
+
+71. ✅ Markdown, plain text, styled HTML export (book or single scene)
+72. 🚧 **EPUB export** (valid EPUB 3, TOC nav, one chapter per document)
+73. 🚧 EPUB cover image (first codex portrait, or a chosen image)
+74. Import: markdown/fountain/txt files into scenes (with frontmatter mapping)
+75. Import: Scrivener .docx bundle (best-effort, scenes by folder)
+76. Backup export: whole project as .zip (files + index + codex)
+77. Restore from backup zip with conflict preview
+78. DOCX export (pandoc-optional, degrades to HTML+instructions)
+79. LaTeX/pandoc recipe generator for print submission
+80. Submission manuscript format preset (12pt, 1-inch margins, headers)
+81. Print stylesheet for the HTML export (page breaks at chapters)
+82. Scene-as-image export (PNG share card for social)
+
+## 6. Stats & goals
+
+83. ✅ Daily writing heatmap (90 days) with net words & minutes
+84. ✅ Daily word goal with progress bar
+85. 🚧 Character count surfaced live (status bar)
+86. Per-chapter and per-act word totals (rollup from the binder)
+87. Writing streaks (days in a row ≥ goal) with a flame counter
+88. Projection: "at this pace the book finishes in N weeks"
+89. Scene length distribution histogram (pacing check)
+90. Words-added vs words-deleted over time (revision load)
+91. Snapshot velocity: how often you restore (a revision-quality signal)
+92. Goal reminders via desktop notification at a chosen hour
+93. Session report card on close: words, time, restores, AI edits
+
+## 7. Search & navigation
+
+94. ✅ Full-text search (FTS5) with highlighted snippets
+95. ✅ Command palette (fuzzy, keyboard-first)
+96. 🚧 Palette shows recent documents & commands (recents ring)
+97. Find & replace inside the open scene (with replace-all preview)
+98. Find across the book with per-document match counts (FTS group by)
+99. Go-to-document hotkey (type a title, Enter opens it)
+100. Breadcrumb trail above the editor (Part › Chapter › Scene)
+101. "Back" navigation stack (alt+left/right through visited documents)
+102. Bookmark paragraphs (shift-click) with a jump list
+103. Search filters: by status, type, POV, date range
+
+## 8. Polish, data & platform
+
+104. ✅ EN + FR interface, user-switchable, dependency-free i18n
+105. ✅ Linux one-command install (deb/rpm/AppImage) + CI release pipeline
+106. ✅ IPC contract checker in CI (frontend↔Rust payload drift guard)
+107. macOS + Windows packaging (same Tauri codebase)
+108. Auto-update channel (tauri updater, signed)
+109. Project file corruption self-heal (✅ frontmatter repair shipped)
+110. Per-project "health check" command: orphaned files, FTS drift, index rebuild
+111. Optional end-to-end encrypted cloud sync (user's own S3/WebDAV)
+112. Plugin surface: user scripts that post-process exports
+113. Accessibility pass: full keyboard audit, screen-reader labels, contrast
+114. Crash-safe autosave journal (WAL for the markdown files)
+115. Multi-window: open a second scene in its own window
+116. Tablet/touch layout for pen writing on Linux
+117. HiDPI icon set + per-monitor scaling fixes
+118. Uninstall script (✅ shipped) that also offers to keep projects
+119. Telemetry-free usage stats dashboard (local only)
+120. Documentation site with tutorials (README today; mkdocs later)
+
+---
+
+### Shipped in v0.1.5 (this batch)
+
+- 🚧 AI stream fix — chat/transform/continue/audit no longer stop after one word
+- 🚧 EPUB export (contents manifest in Rust, ZIP assembled client-side)
+- 🚧 Snapshot renaming (pencil button in the History tab, Enter/Esc)
+- 🚧 POV selector in the inspector (from Story Bible characters)
+- 🚧 Live character count + correct counts on document open

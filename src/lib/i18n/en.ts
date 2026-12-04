@@ -151,6 +151,8 @@ export const en: Record<string, string> = {
   "history.kindPreAi": "before AI",
   "history.kindAuto": "auto",
   "history.deleteTip": "Delete this snapshot",
+  "history.renameTip": "Rename this snapshot",
+  "history.renamePlaceholder": "Name…",
   "history.restoreTip": "Replace the page with this snapshot",
   "history.identical": "The page reads exactly like this snapshot.",
   "history.legend": "struck out = in the snapshot but gone now · underlined = written since",
@@ -210,6 +212,7 @@ export const en: Record<string, string> = {
 
   // ---- status bar ----------------------------------------------------------------------------------
   "status.words": "words",
+  "status.chars": "chars",
   "status.zen": "Zen mode",
   "status.typewriter": "Typewriter scroll",
   "status.focus": "Focus mode",
@@ -229,6 +232,8 @@ export const en: Record<string, string> = {
   "inspector.status": "Status",
   "inspector.synopsis": "Synopsis",
   "inspector.targetWords": "Target words",
+  "inspector.pov": "Point of view",
+  "inspector.noPov": "— none —",
   "inspector.words": "Words",
   "inspector.type": "Type",
   "inspector.updated": "Updated",
@@ -361,6 +366,8 @@ export const en: Record<string, string> = {
   "export.hintMd": "the manuscript's native tongue",
   "export.hintTxt": "no markup, for anywhere",
   "export.hintHtml": "one page, set in serif",
+  "export.epub": "EPUB e-book",
+  "export.hintEpub": "for e-readers and phones",
   "export.rendering": "Rendering…",
   "export.saved": "Saved {path}",
 

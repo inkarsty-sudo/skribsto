@@ -398,4 +398,4 @@ export interface ExportedFile {
 }
 
 export type ExportScope = "book" | "scene";
-export type ExportFormat = "md" | "txt" | "html";
+export type ExportFormat = "md" | "txt" | "html" | "epub";

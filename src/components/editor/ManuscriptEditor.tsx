@@ -114,6 +114,11 @@ function countWords(text: string): number {
   return text.split(/\s+/).filter(Boolean).length;
 }
 
+/** Characters excluding whitespace — the number writers mean by "length". */
+function countChars(text: string): number {
+  return text.replace(/\s+/g, "").length;
+}
+
 function parseAliases(aliasesJson: string): string[] {
   try {
     const parsed: unknown = JSON.parse(aliasesJson);
@@ -144,7 +149,7 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
   const markSaving = useEditorStore((s) => s.markSaving);
   const markSaved = useEditorStore((s) => s.markSaved);
   const markIdle = useEditorStore((s) => s.markIdle);
-  const setLiveWords = useEditorStore((s) => s.setLiveWords);
+  const setLiveCounts = useEditorStore((s) => s.setLiveCounts);
   const focus = useUI((s) => s.focus);
   const typewriter = useUI((s) => s.typewriter);
   const entries = useCodex((s) => s.entries);
@@ -516,11 +521,16 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
       editorProps: {
         attributes: { class: "manuscript", spellcheck: "true" },
       },
+      onCreate: ({ editor: live }) => {
+        // Seed the counters so a freshly opened page never shows the
+        // previous document's numbers before the first keystroke.
+        const text = live.state.doc.textBetween(0, live.state.doc.content.size, " ");
+        setLiveCounts(countWords(text), countChars(text));
+      },
       onUpdate: ({ editor: live }) => {
         markDirty();
-        setLiveWords(
-          countWords(live.state.doc.textBetween(0, live.state.doc.content.size, " ")),
-        );
+        const text = live.state.doc.textBetween(0, live.state.doc.content.size, " ");
+        setLiveCounts(countWords(text), countChars(text));
         // Tier 1 detector: debounced (300 ms) inside the store; the text is
         // pulled lazily so typing costs nothing but a timer reset.
         useDetectorStore

@@ -116,8 +116,10 @@ pub fn run() {
             commands::snapshots::get_snapshot,
             commands::snapshots::restore_snapshot,
             commands::snapshots::delete_snapshot,
+            commands::snapshots::rename_snapshot,
             commands::export::export_manuscript,
             commands::export::save_export,
+            commands::export::save_export_binary,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Skribsto");

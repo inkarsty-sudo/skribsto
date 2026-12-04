@@ -6,8 +6,8 @@
  * through the normal save pipeline; the manuscript pane remounts so what you
  * see is what you get.
  */
-import { useEffect } from "react";
-import { Camera, RotateCcw, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Camera, Pencil, RotateCcw, Trash2 } from "lucide-react";
 import { diffWords } from "../../lib/diff";
 import { useProject } from "../../stores/projectStore";
 import { useI18n } from "../../lib/i18n";
@@ -41,7 +41,12 @@ export function HistoryPanel() {
   const select = useSnapshotStore((s) => s.select);
   const snapshotNow = useSnapshotStore((s) => s.snapshotNow);
   const remove = useSnapshotStore((s) => s.remove);
+  const rename = useSnapshotStore((s) => s.rename);
   const restore = useSnapshotStore((s) => s.restore);
+
+  // Inline renaming: one row at a time, Escape or empty cancels.
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameValue, setRenameValue] = useState("");
 
   // Follow the open page: load its history, drop any stale selection.
   useEffect(() => {
@@ -113,6 +118,43 @@ export function HistoryPanel() {
                   </span>
                 ) : null}
               </button>
+              {renamingId === item.id ? (
+                <input
+                  autoFocus
+                  value={renameValue}
+                  onChange={(e) => setRenameValue(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      const next = renameValue.trim();
+                      if (next) void rename(current.root, item.id, next);
+                      setRenamingId(null);
+                    } else if (e.key === "Escape") {
+                      setRenamingId(null);
+                    }
+                  }}
+                  onBlur={() => {
+                    const next = renameValue.trim();
+                    if (next) void rename(current.root, item.id, next);
+                    setRenamingId(null);
+                  }}
+                  placeholder={t("history.renamePlaceholder")}
+                  aria-label={t("history.renameTip")}
+                  className="w-24 shrink-0 rounded border border-accent bg-transparent px-1 py-0.5 text-[11px] text-ink focus:outline-none"
+                />
+              ) : (
+                <button
+                  type="button"
+                  className="btn-icon !h-6 !w-6 shrink-0 text-faint opacity-0 transition-opacity hover:!text-ink group-hover:opacity-100"
+                  title={t("history.renameTip")}
+                  aria-label={t("history.renameTip")}
+                  onClick={() => {
+                    setRenamingId(item.id);
+                    setRenameValue(item.label);
+                  }}
+                >
+                  <Pencil size={13} strokeWidth={1.75} aria-hidden />
+                </button>
+              )}
               <button
                 type="button"
                 className="btn-icon !h-6 !w-6 shrink-0 text-faint opacity-0 transition-opacity hover:!text-danger group-hover:opacity-100"

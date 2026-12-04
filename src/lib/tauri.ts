@@ -128,6 +128,7 @@ export async function updateDocumentMeta(
   title?: string,
   status?: string,
   synopsis?: string,
+  pov?: string | null,
   targetWords?: number | null,
 ): Promise<DocumentNode> {
   return invoke<DocumentNode>("update_document_meta", {
@@ -136,6 +137,8 @@ export async function updateDocumentMeta(
     title,
     status,
     synopsis,
+    // "" clears the POV; undefined leaves it untouched.
+    pov: pov ?? undefined,
     // null clears the target; undefined leaves it untouched.
     targetWords: targetWords === null ? -1 : targetWords,
   });
@@ -535,6 +538,15 @@ export async function deleteSnapshot(root: string, id: string): Promise<void> {
   return invoke<void>("delete_snapshot", { root, id });
 }
 
+/** Give a snapshot a human name ("before the rewrite", "clean draft"). */
+export async function renameSnapshot(
+  root: string,
+  id: string,
+  label: string,
+): Promise<SnapshotMeta> {
+  return invoke<SnapshotMeta>("rename_snapshot", { root, id, label });
+}
+
 export async function exportManuscript(args: {
   root: string;
   scope: ExportScope;
@@ -551,4 +563,15 @@ export async function exportManuscript(args: {
 
 export async function saveExport(path: string, content: string): Promise<void> {
   return invoke<void>("save_export", { path, content });
+}
+
+/** Binary sibling of `saveExport` — used for the EPUB container. */
+export async function saveExportBinary(
+  path: string,
+  contentBase64: string,
+): Promise<void> {
+  return invoke<void>("save_export_binary", {
+    path,
+    contentBase64,
+  });
 }
