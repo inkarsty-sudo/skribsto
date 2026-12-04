@@ -529,10 +529,9 @@ pub fn build_epub(meta: &ProjectMeta, docs: &[&Document], bodies: &[String]) -> 
         metadata = metadata,
         book_id = slug(&meta.title).replace('-', ""),
         modified = modified,
-        spine_manifest = docs
+        spine_manifest = chapter_ids
             .iter()
-            .zip(chapter_ids.iter())
-            .map(|(doc, id)| {
+            .map(|id| {
                 format!(
                     "    <item id=\"{id}\" href=\"Text/{id}.xhtml\" media-type=\"application/xhtml+xml\" />\n"
                 )
@@ -688,13 +687,13 @@ fn decode_base64(input: &str) -> AppResult<Vec<u8>> {
         if ch == '=' || (ch.is_whitespace()) {
             continue;
         }
-        let value = match ch.to_u32() {
-            Some(c) if (c as usize) < TABLE.len() => TABLE[c as usize],
-            _ => {
-                return Err(AppError::validation(
-                    "the EPUB payload is not valid base64",
-                ))
-            }
+        // `char as u32` is the stable cast (char is a Unicode scalar
+        // value, so it always fits); `char::to_u32` is still unstable.
+        let c = ch as u32;
+        let value = if (c as usize) < TABLE.len() {
+            TABLE[c as usize]
+        } else {
+            -1
         };
         if value < 0 {
             return Err(AppError::validation(
@@ -781,7 +780,14 @@ mod tests {
         assert!(paths.contains(&"META-INF/container.xml"));
         assert!(paths.contains(&"OEBPS/content.opf"));
         assert!(paths.contains(&"OEBPS/nav.xhtml"));
-        assert_eq!(paths.iter().filter(|p| p.ends_with(".xhtml") && *p != "OEBPS/nav.xhtml").count(), 2);
+        // Chapters live under Text/; the nav document lives under OEBPS/.
+        assert_eq!(
+            paths
+                .iter()
+                .filter(|p| p.ends_with(".xhtml") && !p.starts_with("OEBPS"))
+                .count(),
+            2
+        );
 
         let mimetype = files.iter().find(|f| f.path == "mimetype").unwrap();
         assert_eq!(mimetype.content, "application/epub+zip");
