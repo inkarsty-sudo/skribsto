@@ -167,6 +167,7 @@ case "$family" in
         info ""
         info "if the error above mentions a lock, unattended-upgrades is still"
         info "running — wait a minute and re-run the install command; retrying is safe."
+        info "if it never clears: systemctl status apt-daily-upgrade.service"
         exit 1
       fi
     elif command -v dnf >/dev/null 2>&1; then
