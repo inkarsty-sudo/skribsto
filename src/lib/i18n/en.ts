@@ -136,6 +136,21 @@ export const en: Record<string, string> = {
   "whatif.example3": "What if the rival switched sides and joined us?",
   "whatif.example3Short": "Rival switches sides",
 
+  // ---- spellcheck ----------------------------------------------------------
+  "spell.label": "Spellcheck",
+  "spell.enable": "Check spelling as I type",
+  "spell.language": "Dictionary language",
+  "spell.statusDownloading": "Downloading dictionary…",
+  "spell.statusReady": "Dictionary ready",
+  "spell.statusError": "Dictionary download failed — try again later",
+  "spell.downloadError": "Could not download the dictionary",
+  "spell.ignore": "Ignore this word",
+  "spell.noSuggestions": "No suggestions",
+  "spell.clearIgnores": "Clear the ignored words",
+  "spell.ignoresCount": "{n} ignored word(s) — tap to clear",
+  "spell.dialog": "Spelling suggestions",
+  "spell.close": "Close",
+
   // ---- workspace top bar ---------------------------------------------------
   "workspace.shelf": "Shelf",
   "workspace.shelfTip": "Back to the shelf (close this novel)",

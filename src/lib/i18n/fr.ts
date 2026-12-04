@@ -135,6 +135,21 @@ export const fr: Record<string, string> = {
   "whatif.example3": "Et si le rival passait de notre côté ?",
   "whatif.example3Short": "Le rival change de camp",
 
+  // ---- spellcheck ----------------------------------------------------------
+  "spell.label": "Correcteur orthographique",
+  "spell.enable": "Vérifier l'orthographe pendant la saisie",
+  "spell.language": "Langue du dictionnaire",
+  "spell.statusDownloading": "Téléchargement du dictionnaire…",
+  "spell.statusReady": "Dictionnaire prêt",
+  "spell.statusError": "Échec du téléchargement — réessayez plus tard",
+  "spell.downloadError": "Impossible de télécharger le dictionnaire",
+  "spell.ignore": "Ignorer ce mot",
+  "spell.noSuggestions": "Aucune suggestion",
+  "spell.clearIgnores": "Effacer les mots ignorés",
+  "spell.ignoresCount": "{n} mot(s) ignoré(s) — appuyez pour effacer",
+  "spell.dialog": "Suggestions d'orthographe",
+  "spell.close": "Fermer",
+
   // ---- workspace top bar ---------------------------------------------------
   "workspace.shelf": "Étagère",
   "workspace.shelfTip": "Revenir à l'étagère (fermer ce roman)",

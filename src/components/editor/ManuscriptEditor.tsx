@@ -19,6 +19,9 @@ import { useContinuityStore } from "../../stores/continuityStore";
 import { snapshotBeforeAiEdit } from "../../stores/snapshotStore";
 import { focusModePlugin } from "./focusPlugin";
 import { codexMentionsPlugin, refreshCodexIndex } from "./codexDecoration";
+import { spellcheckPlugin } from "./spellDecoration";
+import { SpellPopover } from "./SpellPopover";
+import { useSpellStore } from "../../stores/spellStore";
 import {
   createProseExtension,
   extractPlain,
@@ -530,6 +533,8 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
         focusModePlugin,
         codexMentionsPlugin,
         prose.extension,
+        // Spellcheck: the wavy underline + suggestions popover.
+        spellcheckPlugin,
         ghostExt,
       ],
       content: mdToHtml(body),
@@ -568,6 +573,13 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
   useEffect(() => {
     editorRef.current = editor;
   }, [editor]);
+
+  // Load this project's spellcheck settings (enabled, language, ignores)
+  // once per project; the store fetches the dictionary it names.
+  const spellRoot = useProject((s) => s.current?.root ?? null);
+  useEffect(() => {
+    if (spellRoot) void useSpellStore.getState().load(spellRoot);
+  }, [spellRoot]);
 
   // Register this editor for detector jumps, run the first analysis of the
   // page, and clean up when we leave (only our own findings and audit).
@@ -783,6 +795,8 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
       )}
 
       <EditorContent editor={editor} />
+
+      <SpellPopover editor={editor} />
 
       <AiBubbleMenu
         editor={editor}

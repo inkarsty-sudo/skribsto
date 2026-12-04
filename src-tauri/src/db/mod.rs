@@ -63,6 +63,11 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "living_bible",
         sql: include_str!("migrations/007_living_bible.sql"),
     },
+    Migration {
+        version: 8,
+        name: "spellcheck",
+        sql: include_str!("migrations/008_spellcheck.sql"),
+    },
 ];
 
 /// Resolve XDG Base Directory paths per the freedesktop spec, with a
