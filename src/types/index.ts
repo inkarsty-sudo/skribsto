@@ -118,6 +118,37 @@ export interface EntryAppearance {
 }
 
 // ---------------------------------------------------------------------------
+// Knowledge & Secrets Engine (who knows what)
+// ---------------------------------------------------------------------------
+
+export type KnowledgeKind = "secret" | "fact" | "foreshadow";
+
+/** A real stance; "unknown" is the absence of a cell, never a value. */
+export type KnowledgeStatus = "suspects" | "knows";
+
+export interface KnowledgeItem {
+  id: string;
+  title: string;
+  kind: KnowledgeKind;
+  summary: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface KnowledgeCell {
+  status: KnowledgeStatus;
+  /** Free-form note: where the reveal happened. */
+  revealedIn: string;
+  updatedAt: string;
+}
+
+export interface KnowledgeMatrix {
+  items: KnowledgeItem[];
+  /** characterId → itemId → cell */
+  states: Record<string, Record<string, KnowledgeCell>>;
+}
+
+// ---------------------------------------------------------------------------
 // Snapshots, stats, diagnostics
 // ---------------------------------------------------------------------------
 
@@ -288,6 +319,7 @@ export type EditorViewMode =
   | "scrivenings"
   | "timeline"
   | "graph"
+  | "knowledge"
   | "codex";
 
 export type ViewMode = EditorViewMode;

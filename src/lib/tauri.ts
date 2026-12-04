@@ -20,6 +20,10 @@ import type {
   CodexEntry,
   CodexLink,
   EntryAppearance,
+  KnowledgeItem,
+  KnowledgeKind,
+  KnowledgeMatrix,
+  KnowledgeStatus,
   ContextPreview,
   DailyStat,
   DbStatus,
@@ -350,6 +354,75 @@ export async function searchEverything(
     query,
     limit: limit ?? null,
   });
+}
+
+// ---------------------------------------------------------------------------
+// Knowledge & Secrets Engine
+// ---------------------------------------------------------------------------
+
+export async function listKnowledge(root: string): Promise<KnowledgeMatrix> {
+  return invoke<KnowledgeMatrix>("list_knowledge", { root });
+}
+
+export async function createKnowledgeItem(
+  root: string,
+  title: string,
+  kind: KnowledgeKind,
+  summary: string,
+): Promise<KnowledgeItem> {
+  return invoke<KnowledgeItem>("create_knowledge_item", {
+    root,
+    title,
+    kind,
+    summary,
+  });
+}
+
+export async function updateKnowledgeItem(
+  root: string,
+  id: string,
+  title: string,
+  kind: KnowledgeKind,
+  summary: string,
+): Promise<KnowledgeItem> {
+  return invoke<KnowledgeItem>("update_knowledge_item", {
+    root,
+    id,
+    title,
+    kind,
+    summary,
+  });
+}
+
+export async function deleteKnowledgeItem(
+  root: string,
+  id: string,
+): Promise<void> {
+  return invoke<void>("delete_knowledge_item", { root, id });
+}
+
+export async function setKnowledgeStatus(
+  root: string,
+  itemId: string,
+  characterId: string,
+  status: KnowledgeStatus,
+  revealedIn: string,
+): Promise<void> {
+  return invoke<void>("set_knowledge_status", {
+    root,
+    itemId,
+    characterId,
+    status,
+    revealedIn,
+  });
+}
+
+export async function clearKnowledgeStatus(
+  root: string,
+  itemId: string,
+  characterId: string,
+): Promise<void> {
+  return invoke<void>("clear_knowledge_status", { root, itemId, characterId });
 }
 
 // ---------------------------------------------------------------------------
