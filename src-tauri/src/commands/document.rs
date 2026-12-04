@@ -120,7 +120,7 @@ fn replace_fts(conn: &Connection, root: &Path, node: &Document) -> AppResult<()>
     // every search snippet.
     let body = std::fs::read_to_string(root.join(&node.file_path))
         .ok()
-        .and_then(|raw| markdown::split_body(&raw).ok())
+        .and_then(|raw| markdown::split_body(&raw).ok().map(|(_fm, body)| body))
         .unwrap_or_default();
     conn.execute(
         "INSERT INTO documents_fts (doc_id, title, synopsis, content)

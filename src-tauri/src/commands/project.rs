@@ -318,7 +318,7 @@ pub fn reindex_internal(root: &Path) -> AppResult<ReindexReport> {
         let (doc_id, title, synopsis, rel_path) = row?;
         let body = std::fs::read_to_string(root.join(&rel_path))
             .ok()
-            .and_then(|raw| markdown::split_body(&raw).ok())
+            .and_then(|raw| markdown::split_body(&raw).ok().map(|(_fm, body)| body))
             .unwrap_or_default();
         conn.execute(
             "INSERT INTO documents_fts (doc_id, title, synopsis, content)
