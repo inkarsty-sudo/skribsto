@@ -116,7 +116,12 @@ fn write_file(root: &Path, node: &Document, body: &str) -> AppResult<()> {
 
 fn replace_fts(conn: &Connection, root: &Path, node: &Document) -> AppResult<()> {
     conn.execute("DELETE FROM documents_fts WHERE doc_id = ?1", params![node.id])?;
-    let body = std::fs::read_to_string(root.join(&node.file_path)).unwrap_or_default();
+    // Body only: indexing the raw file would put frontmatter lines into
+    // every search snippet.
+    let body = std::fs::read_to_string(root.join(&node.file_path))
+        .ok()
+        .and_then(|raw| markdown::split_body(&raw).ok())
+        .unwrap_or_default();
     conn.execute(
         "INSERT INTO documents_fts (doc_id, title, synopsis, content)
          VALUES (?1, ?2, ?3, ?4)",
@@ -145,7 +150,11 @@ pub fn get_document(root: String, id: String) -> AppResult<DocumentContent> {
     let root_path = project::expand_tilde(&root);
     let conn = open_project_conn(&root_path)?;
     let node = fetch_row(&conn, &id)?;
-    let body = std::fs::read_to_string(root_path.join(&node.file_path))?;
+    // split, never the raw file: the frontmatter is metadata, not prose.
+    // (Returning the raw file made the editor show `order: 1 / status: …`
+    // as page text — the v0.1.3 bug report.)
+    let raw = std::fs::read_to_string(root_path.join(&node.file_path))?;
+    let (_fm, body) = markdown::split_body(&raw)?;
     Ok(DocumentContent { node, body })
 }
 
@@ -272,7 +281,10 @@ pub fn update_document_meta(
         };
     }
 
-    let body = std::fs::read_to_string(root_path.join(&node.file_path))?;
+    // Body only — re-saving the raw file would embed the frontmatter into
+    // the prose (and the editor would then show it as text).
+    let raw = std::fs::read_to_string(root_path.join(&node.file_path))?;
+    let (_fm, body) = markdown::split_body(&raw)?;
     write_file(&root_path, &node, &body)?;
     conn.execute(
         "UPDATE documents
@@ -375,7 +387,8 @@ pub fn reorder_document(
 
     node.parent_id = parent_id;
     node.sort_order = sort_order;
-    let body = std::fs::read_to_string(root_path.join(&node.file_path))?;
+    let raw = std::fs::read_to_string(root_path.join(&node.file_path))?;
+    let (_fm, body) = markdown::split_body(&raw)?;
     write_file(&root_path, &node, &body)?;
     conn.execute(
         "UPDATE documents SET parent_id = ?2, sort_order = ?3 WHERE id = ?1",
@@ -397,7 +410,8 @@ pub fn rebalance_folder(root: String, parent_id: Option<String>) -> AppResult<Ve
     for (index, node) in children.iter().enumerate() {
         let mut updated = node.clone();
         updated.sort_order = index as f64 + 1.0;
-        let body = std::fs::read_to_string(root_path.join(&updated.file_path))?;
+        let raw = std::fs::read_to_string(root_path.join(&updated.file_path))?;
+        let (_fm, body) = markdown::split_body(&raw)?;
         write_file(&root_path, &updated, &body)?;
         conn.execute(
             "UPDATE documents SET sort_order = ?2 WHERE id = ?1",
@@ -487,4 +501,87 @@ pub fn purge_document(root: String, id: String) -> AppResult<Vec<Document>> {
         }
     }
     list_rows(&conn, false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A throwaway novel folder that `open_project_conn` accepts.
+    fn temp_project() -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("skribsto-doc-{}", ulid::Ulid::new()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("project.json"), "{}\n").unwrap();
+        dir
+    }
+
+    #[test]
+    fn opening_a_scene_never_shows_frontmatter_as_text() {
+        let dir = temp_project();
+        let root = dir.to_string_lossy().to_string();
+
+        let node =
+            create_document(root.clone(), None, "scene".into(), "New scene".into())
+                .expect("create");
+
+        set_document_content(root.clone(), node.id.clone(), "The rain continued.".into())
+            .expect("save");
+
+        // The v0.1.3 bug: get_document returned the raw file, so the editor
+        // showed `order: 1 / status: idea / …` as page text.
+        let content = get_document(root.clone(), node.id.clone()).expect("get");
+        assert_eq!(content.body, "The rain continued.\n");
+
+        // A metadata edit rewrites the file; the body must survive intact
+        // and the file must still hold exactly one frontmatter block.
+        let updated = update_document_meta(
+            root.clone(),
+            node.id.clone(),
+            Some("Renamed".into()),
+            None,
+            None,
+            None,
+            None,
+        )
+        .expect("meta");
+        assert_eq!(updated.title, "Renamed");
+
+        let content = get_document(root.clone(), node.id.clone()).expect("get after meta");
+        assert_eq!(content.body, "The rain continued.\n");
+
+        let raw = std::fs::read_to_string(dir.join(&content.node.file_path)).unwrap();
+        assert_eq!(
+            raw.lines().filter(|line| *line == "---").count(),
+            2,
+            "file must hold exactly one frontmatter block:\n{raw}"
+        );
+
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn corrupted_files_are_repaired_on_read() {
+        let dir = temp_project();
+        let root = dir.to_string_lossy().to_string();
+        let node =
+            create_document(root.clone(), None, "scene".into(), "Scene".into())
+                .expect("create");
+        set_document_content(root.clone(), node.id.clone(), "Real prose.".into())
+            .expect("save");
+
+        // Reproduce the old corruption: the whole file re-saved as the body.
+        let path = dir.join(&node.file_path);
+        let raw = std::fs::read_to_string(&path).unwrap();
+        std::fs::write(
+            &path,
+            markdown::render(&markdown::Frontmatter::new(), &raw),
+        )
+        .unwrap();
+
+        let content = get_document(root.clone(), node.id.clone()).expect("get");
+        assert_eq!(content.body, "Real prose.\n");
+
+        std::fs::remove_dir_all(&dir).ok();
+    }
 }

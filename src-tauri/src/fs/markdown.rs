@@ -171,6 +171,78 @@ pub fn split(raw: &str) -> AppResult<(Frontmatter, String)> {
     Ok((fm, body))
 }
 
+/// Frontmatter keys the index owns in a manuscript file.
+const MANAGED_KEYS: [&str; 8] = [
+    "title",
+    "type",
+    "status",
+    "parent",
+    "pov",
+    "synopsis",
+    "order",
+    "target",
+];
+
+/// Repair for files corrupted by old Skribsto versions: several code paths
+/// read the WHOLE file (frontmatter included) and re-saved it as the body,
+/// so the page shows `order: 1 / status: idea / …` as text. The damage
+/// always starts with a `---` block whose non-empty lines are exclusively
+/// `managed-key: value` pairs. Strip exactly that; a hand-written rule
+/// (`---` around anything else, or no keys at all) is left untouched.
+pub fn strip_embedded_frontmatter(body: &str) -> String {
+    let mut lines: Vec<&str> = body.split('\n').collect();
+    let trailing_newline = lines.len() > 1 && lines.last() == Some(&"");
+    if trailing_newline {
+        lines.pop();
+    }
+    if lines.first().map(|l| l.trim_end_matches('\r')) != Some("---") {
+        return body.to_string();
+    }
+    let Some(close) = lines[1..]
+        .iter()
+        .position(|line| line.trim_end_matches('\r') == "---")
+        .map(|pos| pos + 1)
+    else {
+        return body.to_string(); // no closing rule: not a frontmatter block
+    };
+    let mut managed = 0;
+    for line in &lines[1..close] {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let (key, _) = match trimmed.split_once(':') {
+            Some(pair) => pair,
+            None => return body.to_string(), // prose between the rules
+        };
+        if !MANAGED_KEYS.contains(&key.trim()) {
+            return body.to_string(); // a key we do not own: user content
+        }
+        managed += 1;
+    }
+    if managed == 0 {
+        return body.to_string(); // empty block: two horizontal rules, keep
+    }
+    let mut rest = lines[close + 1..].to_vec();
+    // render() separates the block from the body with one blank line; the
+    // embedded copy carries the same separator, so drop one more.
+    if rest.first().map(|l| l.trim_end_matches('\r').is_empty()) == Some(true) {
+        rest.remove(0);
+    }
+    let mut out = rest.join("\n");
+    if !out.is_empty() && trailing_newline {
+        out.push('\n');
+    }
+    out
+}
+
+/// The canonical way to read a manuscript file: frontmatter plus a body
+/// that is guaranteed free of accidentally embedded frontmatter copies.
+pub fn split_body(raw: &str) -> AppResult<(Frontmatter, String)> {
+    let (fm, body) = split(raw)?;
+    Ok((fm, strip_embedded_frontmatter(&body)))
+}
+
 fn parse_value(raw: &str) -> FmValue {
     if raw.len() >= 2 && raw.starts_with('"') && raw.ends_with('"') {
         return FmValue::Scalar(unescape(&raw[1..raw.len() - 1]));
@@ -376,5 +448,43 @@ mod tests {
         let (parsed, _) = split(&rendered).unwrap();
         assert_eq!(parsed.scalar("title").unwrap(), "true");
         assert_eq!(parsed.scalar("order").unwrap(), "1.5");
+    }
+
+    #[test]
+    fn strip_removes_the_duplicate_metadata_block() {
+        // Exactly the shape the old buggy saves produced: the whole file
+        // re-saved as the body, so the metadata block leads the body.
+        let body = "---\norder: 1\nstatus: idea\nsynopsis: \"\"\ntitle: New scene\ntype: scene\n---\n\nThe rain continued.\n";
+        assert_eq!(
+            strip_embedded_frontmatter(body),
+            "The rain continued.\n"
+        );
+    }
+
+    #[test]
+    fn strip_leaves_hand_written_rules_alone() {
+        // No closing rule at all.
+        let body = "---\n\nA scene that opens with a rule.\n";
+        assert_eq!(strip_embedded_frontmatter(body), body);
+        // Prose between the rules.
+        let body = "---\nhello\n---\nrest\n";
+        assert_eq!(strip_embedded_frontmatter(body), body);
+        // A key the index does not own.
+        let body = "---\nmynote: keep me\n---\nrest\n";
+        assert_eq!(strip_embedded_frontmatter(body), body);
+        // Two rules with nothing between them.
+        let body = "---\n---\n";
+        assert_eq!(strip_embedded_frontmatter(body), body);
+    }
+
+    #[test]
+    fn split_body_round_trips_render() {
+        let mut fm = Frontmatter::new();
+        fm.set("title", "T");
+        fm.set("type", "scene");
+        let file = render(&fm, "Hello\n");
+        let (parsed, body) = split_body(&file).unwrap();
+        assert_eq!(parsed.scalar("title").unwrap(), "T");
+        assert_eq!(body, "Hello\n");
     }
 }

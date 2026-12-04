@@ -58,7 +58,7 @@ fn read_body(root: &std::path::Path, doc_id: &str) -> AppResult<(String, String)
             other => other.into(),
         })?;
     let raw = std::fs::read_to_string(root.join(&file_path))?;
-    let (_fm, body) = markdown::split(&raw)?;
+    let (_fm, body) = markdown::split_body(&raw)?;
     Ok((title, body))
 }
 
