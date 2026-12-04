@@ -458,7 +458,10 @@ const STOP_CAPS: &[&str] = &[
     "furthermore", "nevertheless", "although", "though", "instead",
     "anyway", "also", "perhaps", "maybe", "probably", "certainly",
     "surely", "obviously", "clearly", "exactly", "indeed", "somehow",
-    "somewhere", "anywhere", "then", "twice",
+    "somewhere", "anywhere", "then", "twice", "suddenly", "yesterday",
+    "tomorrow", "today", "tonight", "everything", "something", "nothing",
+    "anything", "someone", "everyone", "nobody", "everybody", "much",
+    "many",
     // interjections & address
     "oh", "ah", "eh", "hmm", "hey", "hello", "hi", "okay", "ok", "well",
     "now", "please", "thanks", "thank", "welcome", "sorry", "excuse",
@@ -482,6 +485,7 @@ const STOP_CAPS: &[&str] = &[
     "toutefois", "néanmoins", "maintenant", "toujours", "jamais",
     "encore", "souvent", "parfois", "déjà", "soudain", "tout", "toute",
     "tous", "toutes", "oui", "non", "bon", "bien", "voici", "voilà",
+    "hier", "demain", "aujourd'hui", "beaucoup", "plusieurs", "tellement",
     "hé", "que", "qui", "dont", "où", "quoi", "est", "sont", "été", "ont",
     "avait", "était", "plus", "moins", "très", "est-ce",
 ];
@@ -511,7 +515,10 @@ const FIRST_STOP: &[&str] = &[
     "although", "though", "instead", "anyway", "also", "perhaps",
     "maybe", "probably", "certainly", "surely", "obviously", "clearly",
     "exactly", "indeed", "somehow", "somewhere", "anywhere", "then",
-    "twice", "oh", "ah", "eh", "hmm", "hey", "hello", "hi", "okay", "ok",
+    "twice", "suddenly", "yesterday", "tomorrow", "today", "tonight",
+    "everything", "something", "nothing", "anything", "someone",
+    "everyone", "nobody", "everybody", "much", "many",
+    "oh", "ah", "eh", "hmm", "hey", "hello", "hi", "okay", "ok",
     "well", "now", "please", "thanks", "thank", "welcome", "sorry",
     "excuse", "pardon", "dear", "chapter", "part", "book", "volume",
     "page", "scene", "prologue", "epilogue", "interlude", "appendix",
@@ -526,7 +533,8 @@ const FIRST_STOP: &[&str] = &[
     "cependant", "pourtant", "toutefois", "néanmoins", "maintenant",
     "toujours", "jamais", "encore", "souvent", "parfois", "déjà",
     "soudain", "tout", "toute", "tous", "toutes", "oui", "non", "bon",
-    "bien", "voici", "voilà", "hé", "que", "qui", "dont", "où", "quoi",
+    "bien", "voici", "voilà", "hier", "demain", "aujourd'hui", "beaucoup",
+    "plusieurs", "tellement", "hé", "que", "qui", "dont", "où", "quoi",
     "est", "sont", "été", "ont", "avait", "était", "plus", "moins",
     "très",
 ];
@@ -834,15 +842,22 @@ pub fn bible_suggestions(root: String) -> AppResult<Vec<BibleSuggestion>> {
         let low_chars: Vec<char> = lowered.chars().collect();
         let offsets_ok = low_chars.len() == raw.chars().count();
 
+        // A key is counted once per document even when the run shows up
+        // several times in it — count_all already covers every occurrence.
+        let mut counted_here: HashSet<String> = HashSet::new();
         for run in candidate_runs(&raw) {
             let Some(key) = run_key(&run) else {
                 continue;
             };
+            if counted_here.contains(&key) {
+                continue;
+            }
             let needle: Vec<char> = key.chars().collect();
             let count = count_all(&low_chars, &needle);
             if count == 0 {
                 continue;
             }
+            counted_here.insert(key.clone());
             if let Some(&pos) = index.get(&key) {
                 candidates[pos].mentions += count;
                 candidates[pos].docs += 1;
