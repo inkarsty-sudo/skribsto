@@ -253,12 +253,18 @@ pub fn search_everything(
 mod tests {
     use super::*;
 
-    /// A throwaway novel folder `open_project_conn` accepts.
+    /// A throwaway novel folder `open_project_conn` accepts. The manifest
+    /// must be a complete ProjectMeta: reindex_internal reads it strictly
+    /// (title/author/created_at/updated_at are required).
     fn temp_project() -> std::path::PathBuf {
         let dir =
             std::env::temp_dir().join(format!("skribsto-search-{}", ulid::Ulid::new()));
         std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("project.json"), "{}\n").unwrap();
+        std::fs::write(
+            dir.join("project.json"),
+            r#"{"title":"Test Novel","author":"CI","createdAt":"2024-01-01T00:00:00.000Z","updatedAt":"2024-01-01T00:00:00.000Z"}"#,
+        )
+        .unwrap();
         dir
     }
 
