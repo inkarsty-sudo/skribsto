@@ -551,7 +551,6 @@ fn words_in(text: &str) -> Vec<WordRef<'_>> {
     let mut words = Vec::new();
     let mut start: Option<usize> = None;
     let mut end: Option<usize> = None;
-    let mut capped = false;
     let mut prev_alnum = false;
     for (idx, c) in text.char_indices() {
         let joins = is_join(c)
@@ -561,7 +560,6 @@ fn words_in(text: &str) -> Vec<WordRef<'_>> {
         if c.is_alphanumeric() || joins {
             if start.is_none() {
                 start = Some(idx);
-                capped = c.is_uppercase();
             }
             end = Some(idx + c.len_utf8());
             prev_alnum = true;
@@ -1301,7 +1299,7 @@ mod tests {
         let keys: Vec<&str> = suggestions.iter().map(|s| s.key.as_str()).collect();
         assert!(keys.contains(&"aran morveil"));
         assert!(keys.contains(&"iron concord"));
-        letaran = suggestions.iter().find(|s| s.key == "aran morveil").unwrap();
+        let aran = suggestions.iter().find(|s| s.key == "aran morveil").unwrap();
         assert_eq!(aran.mentions, 2);
         assert_eq!(aran.first_doc, "One");
         assert!(aran.sample.contains("Aran Morveil"));

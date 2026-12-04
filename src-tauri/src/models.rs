@@ -433,6 +433,8 @@ pub struct BibleSuggestion {
     pub docs: u32,
     /// One short prose window showing the name in use.
     pub sample: String,
+    /// Title of the first document the name appeared in.
+    pub first_doc: String,
 }
 
 // ---------------------------------------------------------------------------
