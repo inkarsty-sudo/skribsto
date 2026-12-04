@@ -36,6 +36,10 @@ pub struct ProjectMeta {
     pub style_dna: Option<String>,
     #[serde(default)]
     pub targets: Option<WordTargets>,
+    /// Stable cloud-sync identity (ULID). Assigned on first sync; lets the
+    /// same novel keep its cloud rows across machines and folder renames.
+    #[serde(default)]
+    pub sync_id: Option<String>,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -392,6 +396,53 @@ pub struct AiConversation {
     pub created_at: String,
     pub updated_at: String,
     pub message_count: i64,
+}
+
+// ---------------------------------------------------------------------------
+// Cloud sync (Supabase)
+// ---------------------------------------------------------------------------
+
+/// Whether sync credentials are stored, and where the key lives.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncState {
+    pub configured: bool,
+    /// Project URL as entered (not a secret); null when unset.
+    pub url: Option<String>,
+    /// "keyring" or "file (0600)" — which backend holds the key.
+    pub backend: Option<String>,
+}
+
+/// Per-project sync facts shown in the UI.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectSyncInfo {
+    pub configured: bool,
+    pub sync_id: Option<String>,
+    /// ISO timestamp of the last completed sync, from the project settings.
+    pub last_sync_at: Option<String>,
+}
+
+/// Outcome of one push+pull cycle.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncReport {
+    pub sync_id: String,
+    pub pushed_files: usize,
+    pub pushed_records: usize,
+    pub pulled_files: usize,
+    pub pulled_records: usize,
+    /// True when the cloud held a newer project.json and it was applied.
+    pub project_updated: bool,
+}
+
+/// One row of the cloud project list ("download from cloud").
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CloudProjectSummary {
+    pub id: String,
+    pub title: String,
+    pub updated_at: String,
 }
 
 /// Streaming chunks pushed to the frontend over a Tauri Channel.

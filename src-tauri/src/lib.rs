@@ -126,6 +126,13 @@ pub fn run() {
             commands::export::export_manuscript,
             commands::export::save_export,
             commands::export::save_export_binary,
+            commands::sync::get_sync_state,
+            commands::sync::save_sync_credentials,
+            commands::sync::clear_sync_credentials,
+            commands::sync::get_project_sync,
+            commands::sync::sync_project,
+            commands::sync::list_cloud_projects,
+            commands::sync::download_cloud_project,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Skribsto");
