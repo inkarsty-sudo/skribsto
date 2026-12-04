@@ -287,6 +287,7 @@ export type EditorViewMode =
   | "split"
   | "scrivenings"
   | "timeline"
+  | "graph"
   | "codex";
 
 export type ViewMode = EditorViewMode;

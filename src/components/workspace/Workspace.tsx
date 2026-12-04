@@ -12,6 +12,7 @@ import {
   ScrollText,
   Search,
   Table,
+  Waypoints,
   X,
 } from "lucide-react";
 import { highlightParts } from "../../lib/highlight";
@@ -35,6 +36,7 @@ import { OutlinerView } from "../views/OutlinerView";
 import { ScriveningsView } from "../views/ScriveningsView";
 import { SplitView } from "../views/SplitView";
 import { TimelineView } from "../views/TimelineView";
+import { GraphView } from "../views/GraphView";
 import { LanguagePicker } from "../ui/LanguagePicker";
 import { ExportDialog } from "./ExportDialog";
 
@@ -48,6 +50,7 @@ const VIEWS: {
   { id: "outliner", icon: ListTree, labelKey: "view.outliner" },
   { id: "scrivenings", icon: ScrollText, labelKey: "view.scrivenings" },
   { id: "timeline", icon: Route, labelKey: "view.timeline" },
+  { id: "graph", icon: Waypoints, labelKey: "view.graph" },
   { id: "split", icon: Columns2, labelKey: "view.split" },
   { id: "codex", icon: BookMarked, labelKey: "view.codex" },
 ];
@@ -421,6 +424,7 @@ export function Workspace() {
         {viewMode === "outliner" && <OutlinerView />}
         {viewMode === "scrivenings" && <ScriveningsView />}
         {viewMode === "timeline" && <TimelineView />}
+        {viewMode === "graph" && <GraphView />}
         {viewMode === "split" && <SplitView />}
         {viewMode === "codex" && <CodexEntryEditor />}
 

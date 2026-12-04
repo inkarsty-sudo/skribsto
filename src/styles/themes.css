@@ -43,6 +43,15 @@
   --diag-passive: #d19a66;
   --diag-ai: #bb9af7;
 
+  --codex-character: #61afef;
+  --codex-location: #98c379;
+  --codex-item: #e5c07b;
+  --codex-faction: #c678dd;
+  --codex-subplot: #e06c9f;
+  --codex-rule: #56b6c2;
+  --codex-promise: #d19a66;
+  --codex-custom: #8b929e;
+
   /* Sentence-length heatmap */
   --heat-short: rgb(97 175 239 / 0.1);
   --heat-med: rgb(152 195 121 / 0.1);
@@ -84,6 +93,15 @@
   --diag-passive: #ca6f1e;
   --diag-ai: #6c3483;
 
+  --codex-character: #2b6cb0;
+  --codex-location: #3e7d3a;
+  --codex-item: #b07d2a;
+  --codex-faction: #7d3c98;
+  --codex-subplot: #b03a6e;
+  --codex-rule: #217f8f;
+  --codex-promise: #ca6f1e;
+  --codex-custom: #6f6a5d;
+
   --heat-short: rgb(43 108 176 / 0.07);
   --heat-med: rgb(62 125 58 / 0.07);
   --heat-long: rgb(176 125 42 / 0.09);
@@ -123,6 +141,15 @@
   --diag-adverb: #1f7284;
   --diag-passive: #b05f2a;
   --diag-ai: #7a3a8f;
+
+  --codex-character: #2f5f8f;
+  --codex-location: #4f7a34;
+  --codex-item: #a5762c;
+  --codex-faction: #6d3a8f;
+  --codex-subplot: #9c3a5e;
+  --codex-rule: #1f7284;
+  --codex-promise: #b05f2a;
+  --codex-custom: #7a7264;
 
   --heat-short: rgb(47 95 143 / 0.08);
   --heat-med: rgb(79 122 52 / 0.08);
@@ -164,6 +191,15 @@
   --diag-passive: #d08770;
   --diag-ai: #a3be8c;
 
+  --codex-character: #81a1c1;
+  --codex-location: #a3be8c;
+  --codex-item: #ebcb8b;
+  --codex-faction: #b48ead;
+  --codex-subplot: #bf616a;
+  --codex-rule: #8fbcbb;
+  --codex-promise: #d08770;
+  --codex-custom: #8892a8;
+
   --heat-short: rgb(129 161 193 / 0.12);
   --heat-med: rgb(163 190 140 / 0.12);
   --heat-long: rgb(235 203 139 / 0.12);
@@ -203,6 +239,15 @@
   --diag-adverb: #005f5f;
   --diag-passive: #7a3b00;
   --diag-ai: #4b0082;
+
+  --codex-character: #00308f;
+  --codex-location: #0b6e0b;
+  --codex-item: #8a5a00;
+  --codex-faction: #5b008f;
+  --codex-subplot: #a3004b;
+  --codex-rule: #005f5f;
+  --codex-promise: #7a3b00;
+  --codex-custom: #3d3d3d;
 
   --heat-short: rgb(0 0 0 / 0.04);
   --heat-med: rgb(0 0 0 / 0.07);
