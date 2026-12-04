@@ -381,6 +381,19 @@ pub struct AiMessage {
     pub created_at: String,
 }
 
+/// One conversation in a book's AI chat history. A book can hold several;
+/// the transcript is scoped to the active one.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiConversation {
+    pub id: String,
+    /// User-given, or derived from the first message. Empty until then.
+    pub title: String,
+    pub created_at: String,
+    pub updated_at: String,
+    pub message_count: i64,
+}
+
 /// Streaming chunks pushed to the frontend over a Tauri Channel.
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -433,6 +446,7 @@ pub struct OllamaStatus {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChatTurn {
+    pub conversation_id: String,
     pub user_message_id: String,
     pub assistant_message_id: String,
     pub context_tokens: u32,

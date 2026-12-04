@@ -8,6 +8,7 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import type {
   AiChunk,
+  AiConversation,
   AiMessage,
   AiProfile,
   AppErrorPayload,
@@ -397,19 +398,70 @@ export async function detectOllama(): Promise<OllamaStatus> {
   return invoke<OllamaStatus>("detect_ollama");
 }
 
-export async function listChatMessages(root: string): Promise<AiMessage[]> {
-  return invoke<AiMessage[]>("list_chat_messages", { root });
+export async function listConversations(
+  root: string,
+): Promise<AiConversation[]> {
+  return invoke<AiConversation[]>("list_conversations", { root });
 }
 
-export async function clearChat(root: string): Promise<void> {
-  return invoke<void>("clear_chat", { root });
+export async function createConversation(
+  root: string,
+  title?: string,
+): Promise<AiConversation> {
+  return invoke<AiConversation>("create_conversation", {
+    root,
+    title: title ?? null,
+  });
+}
+
+export async function renameConversation(
+  root: string,
+  id: string,
+  title: string,
+): Promise<void> {
+  return invoke<void>("rename_conversation", { root, id, title });
+}
+
+export async function deleteConversation(root: string, id: string): Promise<void> {
+  return invoke<void>("delete_conversation", { root, id });
+}
+
+export async function listChatMessages(
+  root: string,
+  conversationId: string,
+): Promise<AiMessage[]> {
+  return invoke<AiMessage[]>("list_chat_messages", {
+    root,
+    conversationId,
+  });
+}
+
+export async function updateChatMessage(
+  root: string,
+  id: string,
+  content: string,
+): Promise<void> {
+  return invoke<void>("update_chat_message", { root, id, content });
+}
+
+export async function deleteChatMessage(root: string, id: string): Promise<void> {
+  return invoke<void>("delete_chat_message", { root, id });
+}
+
+export async function clearChat(root: string, conversationId: string): Promise<void> {
+  return invoke<void>("clear_chat", { root, conversationId });
 }
 
 export async function previewContext(
   root: string,
   question: string,
+  conversationId: string | null,
 ): Promise<ContextPreview> {
-  return invoke<ContextPreview>("preview_context", { root, question });
+  return invoke<ContextPreview>("preview_context", {
+    root,
+    question,
+    conversationId,
+  });
 }
 
 export async function cancelChatStream(requestId: string): Promise<void> {
@@ -426,6 +478,8 @@ export async function chatStream(args: {
   profileId: string | null;
   requestId: string;
   content: string;
+  /** null = start a new conversation; Rust returns the id in ChatTurn. */
+  conversationId: string | null;
   onChunk: (chunk: AiChunk) => void;
 }): Promise<ChatTurn> {
   // The channel cleans itself up when Rust drops it at the end of the turn.
@@ -435,6 +489,7 @@ export async function chatStream(args: {
     profileId: args.profileId,
     requestId: args.requestId,
     content: args.content,
+    conversationId: args.conversationId,
     channel,
   });
 }
