@@ -3,7 +3,7 @@ import type { Editor } from "@tiptap/core";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
-import { ScanText, Sparkles } from "lucide-react";
+import { ScanText, ShieldCheck, Sparkles } from "lucide-react";
 import type { EditorView } from "@tiptap/pm/view";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { htmlToMd, mdToHtml } from "../../lib/markdownIO";
@@ -15,6 +15,7 @@ import { useCodex } from "../../stores/codexStore";
 import { useUI } from "../../stores/uiStore";
 import { useAiStore } from "../../stores/aiStore";
 import { useAuditStore, type AuditHit } from "../../stores/auditStore";
+import { useContinuityStore } from "../../stores/continuityStore";
 import { snapshotBeforeAiEdit } from "../../stores/snapshotStore";
 import { focusModePlugin } from "./focusPlugin";
 import { codexMentionsPlugin, refreshCodexIndex } from "./codexDecoration";
@@ -178,6 +179,10 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
   const [ghostStreaming, setGhostStreaming] = useState(false);
   const auditHits = useAuditStore((s) => (s.docId === documentId ? s.hits : NO_HITS));
   const auditRunning = useAuditStore((s) => s.running);
+  const continuityCount = useContinuityStore((s) =>
+    s.docId === documentId ? s.hits.length : 0,
+  );
+  const continuityRunning = useContinuityStore((s) => s.running);
 
   const auditMarks = useMemo<AuditMark[]>(
     () =>
@@ -493,6 +498,16 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
     void useAuditStore.getState().run(root, documentId, text);
   }, [documentId]);
 
+  /** Continuity guardian: the open page against the Story Bible. */
+  const runContinuity = useCallback(() => {
+    const live = editorRef.current;
+    if (!live) return;
+    const root = useProject.getState().current?.root;
+    if (!root) return;
+    const { text } = extractPlain(live.view.state.doc);
+    void useContinuityStore.getState().run(root, documentId, text);
+  }, [documentId]);
+
   const flush = useCallback(
     (editor: Editor, id: string) => {
       if (timerRef.current !== null) {
@@ -567,6 +582,7 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
       unregisterView(documentId, view);
       useDetectorStore.getState().clearFor(documentId);
       useAuditStore.getState().clearFor(documentId);
+      useContinuityStore.getState().clearFor(documentId);
     };
   }, [editor, documentId]);
 
@@ -736,6 +752,30 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
             {!auditRunning && auditHits.length > 0 && (
               <span className="absolute -right-0.5 -top-0.5 flex h-2.5 w-2.5 items-center justify-center rounded-full bg-accent text-[7px] font-bold text-accent-fg">
                 {auditHits.length > 9 ? "9+" : auditHits.length}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            className="btn-icon relative !h-6 !w-6 text-faint hover:text-accent disabled:opacity-50"
+            onClick={runContinuity}
+            disabled={continuityRunning}
+            title={
+              continuityRunning
+                ? t("editor.guardianRunning")
+                : t("editor.guardianTip")
+            }
+            aria-label={t("editor.guardian")}
+          >
+            <ShieldCheck
+              size={13}
+              strokeWidth={1.75}
+              className={continuityRunning ? "animate-pulse" : ""}
+              aria-hidden
+            />
+            {!continuityRunning && continuityCount > 0 && (
+              <span className="absolute -right-0.5 -top-0.5 flex h-2.5 w-2.5 items-center justify-center rounded-full bg-accent text-[7px] font-bold text-accent-fg">
+                {continuityCount > 9 ? "9+" : continuityCount}
               </span>
             )}
           </button>

@@ -14,6 +14,7 @@ import type {
   AppErrorPayload,
   AppInfo,
   AuditFinding,
+  ContinuityFinding,
   ChatTurn,
   CloudProject,
   CodexEntry,
@@ -555,6 +556,24 @@ export async function auditProse(args: {
 }): Promise<AuditFinding[]> {
   const channel = new Channel<AiChunk>(args.onChunk);
   return invoke<AuditFinding[]>("audit_prose", {
+    root: args.root,
+    profileId: args.profileId,
+    text: args.text,
+    requestId: args.requestId,
+    channel,
+  });
+}
+
+/** Continuity guardian: the page vs. the Story Bible, as structured findings. */
+export async function continuityCheck(args: {
+  root: string;
+  profileId: string | null;
+  text: string;
+  requestId: string;
+  onChunk: (chunk: AiChunk) => void;
+}): Promise<ContinuityFinding[]> {
+  const channel = new Channel<AiChunk>(args.onChunk);
+  return invoke<ContinuityFinding[]>("continuity_check", {
     root: args.root,
     profileId: args.profileId,
     text: args.text,

@@ -11,6 +11,10 @@ import {
   type AuditHit,
   type AuditSpan,
 } from "../../stores/auditStore";
+import {
+  useContinuityStore,
+  type ContinuityHit,
+} from "../../stores/continuityStore";
 import { RefreshCw, Check } from "lucide-react";
 import { useUI } from "../../stores/uiStore";
 import { useProject } from "../../stores/projectStore";
@@ -54,6 +58,11 @@ export function ProsePanel() {
   const auditRunning = useAuditStore((s) => s.running);
   const auditError = useAuditStore((s) => s.error);
   const auditDocId = useAuditStore((s) => s.docId);
+
+  const continuityHits = useContinuityStore((s) => s.hits);
+  const continuityRunning = useContinuityStore((s) => s.running);
+  const continuityError = useContinuityStore((s) => s.error);
+  const continuityDocId = useContinuityStore((s) => s.docId);
 
   useEffect(() => {
     void loadCustomWords();
@@ -214,6 +223,37 @@ export function ProsePanel() {
                 key={`${index}-${hit.finding.quote.slice(0, 24)}`}
                 hit={hit}
                 docId={auditDocId}
+                onJump={jump}
+              />
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="border-t border-edge pt-4">
+        <p className="label-caps flex items-baseline justify-between">
+          {t("prose.guardian")}
+          <span className="font-mono text-[10px] normal-case text-faint">
+            {t("prose.tier2")}
+          </span>
+        </p>
+        {continuityRunning ? (
+          <p className="mt-1.5 font-serif text-sm italic leading-6 text-faint">
+            {t("prose.guardianReading")}
+          </p>
+        ) : continuityError ? (
+          <p className="mt-1.5 text-xs text-danger">{continuityError}</p>
+        ) : continuityHits.length === 0 ? (
+          <p className="mt-1.5 font-serif text-sm italic leading-6 text-faint">
+            {t("prose.guardianEmpty")}
+          </p>
+        ) : (
+          <ul className="mt-1.5 space-y-2.5">
+            {continuityHits.map((hit, index) => (
+              <ContinuityHitRow
+                key={`${index}-${hit.finding.quote.slice(0, 24)}`}
+                hit={hit}
+                docId={continuityDocId}
                 onJump={jump}
               />
             ))}
@@ -411,6 +451,63 @@ function AuditHitRow({
             </button>
           ))}
         </div>
+      ) : null}
+    </li>
+  );
+}
+
+function ContinuityHitRow({
+  hit,
+  docId,
+  onJump,
+}: {
+  hit: ContinuityHit;
+  docId: string | null;
+  onJump: (start: number, end: number) => void;
+}) {
+  const { t } = useI18n();
+  const { finding, span } = hit;
+
+  return (
+    <li className="rounded-panel border border-edge bg-layer px-2.5 py-2">
+      <div className="flex items-start gap-1.5">
+        <span
+          className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full"
+          style={{
+            backgroundColor:
+              SEVERITY_COLOR[finding.severity as Severity] ??
+              SEVERITY_COLOR.low,
+          }}
+        />
+        <button
+          type="button"
+          className="min-w-0 flex-1 text-left"
+          title={span ? t("prose.jumpPassage") : undefined}
+          disabled={!span || !docId}
+          onClick={() => span && onJump(span.start, span.end)}
+        >
+          <span className="font-serif text-xs italic leading-5 text-muted">
+            “{finding.quote.length > 90 ? `${finding.quote.slice(0, 90)}…` : finding.quote}”
+          </span>
+          <span className="ml-1.5 font-mono text-[10px] uppercase tracking-wide text-faint">
+            {t(`continuity.kind.${finding.kind}`)}
+          </span>
+        </button>
+      </div>
+      {finding.codexRef ? (
+        <p className="mt-1 truncate text-[10px] text-faint">
+          {t("continuity.refersTo")}{" "}
+          <span className="text-muted">{finding.codexRef}</span>
+        </p>
+      ) : null}
+      <p className="mt-1 text-[11px] leading-5 text-muted">{finding.explanation}</p>
+      {finding.fix ? (
+        <p className="mt-1 text-[11px] leading-5 text-muted">
+          <span className="font-mono text-[10px] uppercase tracking-wide text-faint">
+            {t("continuity.fix")}
+          </span>{" "}
+          {finding.fix}
+        </p>
       ) : null}
     </li>
   );

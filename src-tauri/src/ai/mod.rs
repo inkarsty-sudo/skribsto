@@ -9,5 +9,6 @@
 
 pub mod audit;
 pub mod context;
+pub mod continuity;
 pub mod credentials;
 pub mod providers;

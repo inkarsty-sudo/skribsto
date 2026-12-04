@@ -121,6 +121,12 @@ pub enum CodexEntryType {
     Item,
     Faction,
     Subplot,
+    /// A world rule: magic system law, custom, or constraint the story
+    /// must never break (checked by the continuity guardian).
+    Rule,
+    /// A planted setup the story owes the reader — foreshadowing with
+    /// a debt attached.
+    Promise,
     Custom,
 }
 
@@ -520,6 +526,24 @@ pub struct AuditFinding {
     pub explanation: String,
     /// 2–3 concrete rewrites the author can apply.
     pub suggestions: Vec<String>,
+}
+
+/// One contradiction the continuity guardian found between a passage and
+/// the Story Bible (or the passage's own internals).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ContinuityFinding {
+    /// Exact substring of the checked passage (the jump anchor).
+    pub quote: String,
+    /// "character" | "timeline" | "setting" | "object" | "promise" | "rule" | "other"
+    pub kind: String,
+    /// "low" | "medium" | "high"
+    pub severity: String,
+    /// Story Bible entry name this contradicts ("" when internal).
+    pub codex_ref: String,
+    pub explanation: String,
+    /// One concrete, minimal fix.
+    pub fix: String,
 }
 
 // ---------------------------------------------------------------------------

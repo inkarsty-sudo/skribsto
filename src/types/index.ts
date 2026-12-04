@@ -75,6 +75,10 @@ export type CodexEntryType =
   | "item"
   | "faction"
   | "subplot"
+  // Keep in sync with CodexEntryType in src-tauri/src/models.rs and the
+  // migration 005 CHECK constraint.
+  | "rule"
+  | "promise"
   | "custom";
 
 /** How an entry participates in AI prompts. */
@@ -375,6 +379,20 @@ export interface AuditFinding {
   explanation: string;
   /** Drop-in rewrites, at most 3. */
   suggestions: string[];
+}
+
+/** One contradiction the continuity guardian found against the Story Bible. */
+export interface ContinuityFinding {
+  /** Exact substring of the checked passage (jump anchor). */
+  quote: string;
+  /** Kinds the panel badges; anything else arrives as "other". */
+  kind: "character" | "timeline" | "setting" | "object" | "promise" | "rule" | "other";
+  severity: "low" | "medium" | "high";
+  /** Story Bible entry name this contradicts ("" when internal). */
+  codexRef: string;
+  explanation: string;
+  /** One concrete, minimal fix. */
+  fix: string;
 }
 
 export type TransformAction =
