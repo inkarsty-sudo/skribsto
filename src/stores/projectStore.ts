@@ -95,6 +95,12 @@ const fail = (err: unknown) =>
   useUI.getState().toast("error", formatTauriError(err));
 
 let searchSeq = 0;
+// Race-condition guards for the async store actions. Each action captures the
+// counter value when it starts and only commits state when the counter is
+// unchanged when its promise resolves — so a newer open/select invalidates
+// every older in-flight request instead of letting it clobber fresh state.
+let projectEpoch = 0;
+let docEpoch = 0;
 
 const needsDesktop = () => {
   if (isTauri()) return false;
@@ -139,10 +145,15 @@ export const useProject = create<ProjectState>((set, get) => ({
 
   open: async (root) => {
     if (needsDesktop()) return false;
+    const epoch = ++projectEpoch;
     set({ busy: true });
     try {
       const summary = await openProject(root);
+      if (epoch !== projectEpoch) return false;
       const nodes = await listDocuments(summary.root);
+      if (epoch !== projectEpoch) return false;
+      // Invalidate any search still in flight for the previous project.
+      searchSeq += 1;
       set({
         current: { root: summary.root, meta: summary.meta, nodes },
         selectedId: null,
@@ -156,71 +167,102 @@ export const useProject = create<ProjectState>((set, get) => ({
       void get().loadStats();
       return true;
     } catch (err) {
-      fail(err);
+      if (epoch === projectEpoch) {
+        fail(err);
+        return false;
+      }
       return false;
     } finally {
-      set({ busy: false });
+      // Only the most recent open owns the busy flag; a superseded call
+      // must not clear it while its replacement is still running.
+      if (epoch === projectEpoch) set({ busy: false });
     }
   },
 
   createAndOpen: async (root, title, author) => {
     if (needsDesktop()) return false;
+    const epoch = ++projectEpoch;
     set({ busy: true });
     try {
       const summary = await createProject(root, title, author);
+      if (epoch !== projectEpoch) return false;
       const nodes = await listDocuments(summary.root);
+      if (epoch !== projectEpoch) return false;
+      searchSeq += 1;
       set({
         current: { root: summary.root, meta: summary.meta, nodes },
         selectedId: null,
         body: null,
         results: null,
         query: "",
-        stats: [],
+        stats: null,
         goal: null,
       });
       void get().loadRecents();
       void get().loadStats();
       return true;
     } catch (err) {
-      fail(err);
+      if (epoch === projectEpoch) {
+        fail(err);
+        return false;
+      }
       return false;
     } finally {
-      set({ busy: false });
+      if (epoch === projectEpoch) set({ busy: false });
     }
   },
 
-  close: () =>
+  close: () => {
+    searchSeq += 1;
     set({
       current: null,
       selectedId: null,
       body: null,
       results: null,
       query: "",
-    }),
+      stats: null,
+      goal: null,
+    });
+  },
 
   select: async (id) => {
-    set({ selectedId: id });
+    // Bump on every call — including `null` — so an in-flight fetch for a
+    // previous document can never commit after the selection moved on.
+    const epoch = ++docEpoch;
     if (!id) {
-      set({ body: null });
+      set({ selectedId: null, body: null });
       return;
     }
     const current = get().current;
     if (!current) return;
+    // Clear the body synchronously so the pane shows its "reading"
+    // placeholder: the editor is keyed on the document id and TipTap only
+    // applies `content` at mount, so a leftover body would render the
+    // previous document's text under the new document's key — permanently,
+    // and the autosave flush could even write it over the new document.
+    set({ selectedId: id, body: null });
     try {
       const content = await getDocument(current.root, id);
+      if (epoch !== docEpoch) return;
       set({ body: content.body });
     } catch (err) {
+      if (epoch !== docEpoch) return;
       set({ body: "" });
       fail(err);
     }
   },
 
   refreshTree: async () => {
-    const current = get().current;
-    if (!current) return;
+    const captured = get().current;
+    if (!captured) return;
     try {
-      const nodes = await listDocuments(current.root);
-      set({ current: { ...current, nodes } });
+      const nodes = await listDocuments(captured.root);
+      // Re-read the live project: this refresh may have spanned an open,
+      // close, or re-open, and writing stale nodes over a newer project
+      // would corrupt the tree.
+      const live = get().current;
+      if (!live || live.root !== captured.root) return;
+      set({ current: { ...live, nodes } });
     } catch (err) {
       fail(err);
     }
@@ -277,20 +319,29 @@ export const useProject = create<ProjectState>((set, get) => ({
   saveContent: async (id, content, opts) => {
     const current = get().current;
     if (!current) return false;
+    const root = current.root;
     try {
-      const outcome = await updateDocumentContent(current.root, id, content);
-      await get().refreshTree();
-      set({ body: content });
-      if (!opts?.silent && outcome.wordDelta !== 0) {
-        useUI
-          .getState()
-          .toast(
-            "info",
-            outcome.wordDelta > 0
-              ? `+${outcome.wordDelta} words`
-              : `${outcome.wordDelta} words`,
-          );
+      const outcome = await updateDocumentContent(root, id, content);
+      // The write is committed either way; only mirror it into the store if
+      // this project and document are still the open ones. Otherwise a late
+      // autosave from a document the user already left would clobber the
+      // freshly opened document's body (or a whole other project's tree).
+      const live = get().current;
+      if (!live || live.root !== root) return true;
+      if (get().selectedId === id) {
+        set({ body: content });
+        if (!opts?.silent && outcome.wordDelta !== 0) {
+          useUI
+            .getState()
+            .toast(
+              "info",
+              outcome.wordDelta > 0
+                ? `+${outcome.wordDelta} words`
+                : `${outcome.wordDelta} words`,
+            );
+        }
       }
+      await get().refreshTree();
       void get().loadStats();
       return true;
     } catch (err) {
@@ -302,11 +353,14 @@ export const useProject = create<ProjectState>((set, get) => ({
   loadStats: async () => {
     const current = get().current;
     if (!current) return;
+    const root = current.root;
     try {
       const [stats, goalRaw] = await Promise.all([
-        statsProject(current.root, 90),
-        getSetting(current.root, "dailyGoal"),
+        statsProject(root, 90),
+        getSetting(root, "dailyGoal"),
       ]);
+      // Drop the result if the project changed while the query was in flight.
+      if (get().current?.root !== root) return;
       let goal: number | null = null;
       if (goalRaw) {
         const parsed: unknown = JSON.parse(goalRaw);
@@ -321,9 +375,10 @@ export const useProject = create<ProjectState>((set, get) => ({
   setGoal: async (words) => {
     const current = get().current;
     if (!current) return;
+    const root = current.root;
     try {
-      await setSetting(current.root, "dailyGoal", JSON.stringify(words));
-      set({ goal: words });
+      await setSetting(root, "dailyGoal", JSON.stringify(words));
+      if (get().current?.root === root) set({ goal: words });
     } catch (err) {
       fail(err);
     }
@@ -396,7 +451,10 @@ export const useProject = create<ProjectState>((set, get) => ({
     if (!current) return;
     try {
       const nodes = await restoreDocument(current.root, id);
-      set({ current: { ...current, nodes } });
+      const live = get().current;
+      if (live && live.root === current.root) {
+        set({ current: { ...live, nodes } });
+      }
     } catch (err) {
       fail(err);
     }
@@ -407,7 +465,9 @@ export const useProject = create<ProjectState>((set, get) => ({
     if (!current) return;
     try {
       const nodes = await purgeDocument(current.root, id);
-      set({ current: { ...current, nodes } });
+      const live = get().current;
+      if (!live || live.root !== current.root) return;
+      set({ current: { ...live, nodes } });
       await get().select(get().selectedId);
     } catch (err) {
       fail(err);
@@ -417,13 +477,16 @@ export const useProject = create<ProjectState>((set, get) => ({
   search: async (query) => {
     const current = get().current;
     set({ query });
+    // Every call invalidates any search still in flight, including a
+    // cleared/empty query — otherwise a late hit list would repopulate
+    // results the user already dismissed.
+    const seq = (searchSeq += 1);
     if (!current) return;
     if (!query.trim()) {
       set({ results: null });
       return;
     }
     // Out-of-order IPC responses must not clobber newer ones.
-    const seq = (searchSeq += 1);
     try {
       const hits = await searchProject(current.root, query);
       if (seq === searchSeq) set({ results: hits });
@@ -435,5 +498,10 @@ export const useProject = create<ProjectState>((set, get) => ({
     }
   },
 
-  clearSearch: () => set({ results: null, query: "" }),
+  clearSearch: () => {
+    // Bump the sequence too, so an in-flight searchProject from the query
+    // being cleared cannot repopulate results after the clear.
+    searchSeq += 1;
+    set({ results: null, query: "" });
+  },
 }));
