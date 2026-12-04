@@ -116,6 +116,24 @@ impl LineBuffer {
         }
         lines
     }
+
+    /// End of stream: decode any leftover partial line. Some servers end the
+    /// response without a trailing newline; without this flush the final
+    /// frame — often the last sentence — would be silently dropped.
+    fn finish(&mut self) -> Vec<String> {
+        if self.buf.is_empty() {
+            return Vec::new();
+        }
+        let rest = std::mem::take(&mut self.buf);
+        let text = String::from_utf8_lossy(&rest)
+            .trim_end_matches('\r')
+            .to_string();
+        if text.trim().is_empty() {
+            Vec::new()
+        } else {
+            vec![text]
+        }
+    }
 }
 
 async fn error_detail(response: reqwest::Response) -> String {
@@ -182,35 +200,50 @@ where
     let mut buffer = LineBuffer::new();
     let mut full = String::new();
 
+    // Handle one SSE line; `Some(cancelled)` ends the stream ([DONE] or a
+    // cancel), `None` keeps reading. Shared by the live loop and the
+    // end-of-stream flush so a final unterminated frame is not dropped.
+    let mut handle_line = |full: &mut String, line: String| -> AppResult<Option<bool>> {
+        let Some(payload) = line.strip_prefix("data:").map(str::trim) else {
+            return Ok(None);
+        };
+        if payload == "[DONE]" {
+            return Ok(Some(false));
+        }
+        if payload.is_empty() {
+            return Ok(None);
+        }
+        let Ok(value) = serde_json::from_str::<Value>(payload) else {
+            return Ok(None); // Tolerate keep-alives and partial frames.
+        };
+        // Standard `delta`, with a `message` fallback for servers that
+        // ignore the stream flag and answer in one shot.
+        let text = value
+            .pointer("/choices/0/delta/content")
+            .or_else(|| value.pointer("/choices/0/message/content"))
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        if text.is_empty() {
+            return Ok(None);
+        }
+        full.push_str(text);
+        if on_delta(text)? {
+            return Ok(Some(true));
+        }
+        Ok(None)
+    };
+
     while let Some(item) = stream.next().await {
         let chunk = item.map_err(network_err)?;
         for line in buffer.push(&chunk) {
-            let Some(payload) = line.strip_prefix("data:").map(str::trim) else {
-                continue;
-            };
-            if payload == "[DONE]" {
-                return Ok((full, false));
+            if let Some(cancelled) = handle_line(&mut full, line)? {
+                return Ok((full, cancelled));
             }
-            if payload.is_empty() {
-                continue;
-            }
-            let Ok(value) = serde_json::from_str::<Value>(payload) else {
-                continue; // Tolerate keep-alives and partial frames.
-            };
-            // Standard `delta`, with a `message` fallback for servers that
-            // ignore the stream flag and answer in one shot.
-            let text = value
-                .pointer("/choices/0/delta/content")
-                .or_else(|| value.pointer("/choices/0/message/content"))
-                .and_then(Value::as_str)
-                .unwrap_or("");
-            if text.is_empty() {
-                continue;
-            }
-            full.push_str(text);
-            if on_delta(text)? {
-                return Ok((full, true));
-            }
+        }
+    }
+    for line in buffer.finish() {
+        if let Some(cancelled) = handle_line(&mut full, line)? {
+            return Ok((full, cancelled));
         }
     }
     Ok((full, false))
@@ -259,31 +292,44 @@ where
     let mut buffer = LineBuffer::new();
     let mut full = String::new();
 
+    // One NDJSON line; `Some(cancelled)` ends the stream, `None` keeps going.
+    let mut handle_line = |full: &mut String, line: String| -> AppResult<Option<bool>> {
+        if line.trim().is_empty() {
+            return Ok(None);
+        }
+        let Ok(value) = serde_json::from_str::<Value>(&line) else {
+            return Ok(None);
+        };
+        if let Some(error) = value.get("error").and_then(Value::as_str) {
+            return Err(AppError::ai(format!("ollama: {error}")));
+        }
+        let text = value
+            .pointer("/message/content")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        if !text.is_empty() {
+            full.push_str(text);
+            if on_delta(text)? {
+                return Ok(Some(true));
+            }
+        }
+        if value.get("done").and_then(Value::as_bool) == Some(true) {
+            return Ok(Some(false));
+        }
+        Ok(None)
+    };
+
     while let Some(item) = stream.next().await {
         let chunk = item.map_err(network_err)?;
         for line in buffer.push(&chunk) {
-            if line.trim().is_empty() {
-                continue;
+            if let Some(cancelled) = handle_line(&mut full, line)? {
+                return Ok((full, cancelled));
             }
-            let Ok(value) = serde_json::from_str::<Value>(&line) else {
-                continue;
-            };
-            if let Some(error) = value.get("error").and_then(Value::as_str) {
-                return Err(AppError::ai(format!("ollama: {error}")));
-            }
-            let text = value
-                .pointer("/message/content")
-                .and_then(Value::as_str)
-                .unwrap_or("");
-            if !text.is_empty() {
-                full.push_str(text);
-                if on_delta(text)? {
-                    return Ok((full, true));
-                }
-            }
-            if value.get("done").and_then(Value::as_bool) == Some(true) {
-                return Ok((full, false));
-            }
+        }
+    }
+    for line in buffer.finish() {
+        if let Some(cancelled) = handle_line(&mut full, line)? {
+            return Ok((full, cancelled));
         }
     }
     Ok((full, false))
@@ -340,38 +386,51 @@ where
     let mut buffer = LineBuffer::new();
     let mut full = String::new();
 
+    // One SSE line; `Some(cancelled)` ends the stream, `None` keeps going.
+    let mut handle_line = |full: &mut String, line: String| -> AppResult<Option<bool>> {
+        let Some(payload) = line.strip_prefix("data:").map(str::trim) else {
+            return Ok(None);
+        };
+        let Ok(value) = serde_json::from_str::<Value>(payload) else {
+            return Ok(None);
+        };
+        match value.get("type").and_then(Value::as_str).unwrap_or("") {
+            "content_block_delta" => {
+                let text = value
+                    .pointer("/delta/text")
+                    .and_then(Value::as_str)
+                    .unwrap_or("");
+                if !text.is_empty() {
+                    full.push_str(text);
+                    if on_delta(text)? {
+                        return Ok(Some(true));
+                    }
+                }
+                Ok(None)
+            }
+            "error" => {
+                let message = value
+                    .pointer("/error/message")
+                    .and_then(Value::as_str)
+                    .unwrap_or("unknown error");
+                Err(AppError::ai(format!("anthropic: {message}")))
+            }
+            "message_stop" => Ok(Some(false)),
+            _ => Ok(None),
+        }
+    };
+
     while let Some(item) = stream.next().await {
         let chunk = item.map_err(network_err)?;
         for line in buffer.push(&chunk) {
-            let Some(payload) = line.strip_prefix("data:").map(str::trim) else {
-                continue;
-            };
-            let Ok(value) = serde_json::from_str::<Value>(payload) else {
-                continue;
-            };
-            match value.get("type").and_then(Value::as_str).unwrap_or("") {
-                "content_block_delta" => {
-                    let text = value
-                        .pointer("/delta/text")
-                        .and_then(Value::as_str)
-                        .unwrap_or("");
-                    if !text.is_empty() {
-                        full.push_str(text);
-                        if on_delta(text)? {
-                            return Ok((full, true));
-                        }
-                    }
-                }
-                "error" => {
-                    let message = value
-                        .pointer("/error/message")
-                        .and_then(Value::as_str)
-                        .unwrap_or("unknown error");
-                    return Err(AppError::ai(format!("anthropic: {message}")));
-                }
-                "message_stop" => return Ok((full, false)),
-                _ => {}
+            if let Some(cancelled) = handle_line(&mut full, line)? {
+                return Ok((full, cancelled));
             }
+        }
+    }
+    for line in buffer.finish() {
+        if let Some(cancelled) = handle_line(&mut full, line)? {
+            return Ok((full, cancelled));
         }
     }
     Ok((full, false))
@@ -434,36 +493,49 @@ where
     let mut buffer = LineBuffer::new();
     let mut full = String::new();
 
+    // One SSE line; `Some(cancelled)` ends the stream, `None` keeps going.
+    let mut handle_line = |full: &mut String, line: String| -> AppResult<Option<bool>> {
+        let Some(payload) = line.strip_prefix("data:").map(str::trim) else {
+            return Ok(None);
+        };
+        let Ok(value) = serde_json::from_str::<Value>(payload) else {
+            return Ok(None);
+        };
+        if let Some(error) = value.pointer("/error/message").and_then(Value::as_str) {
+            return Err(AppError::ai(format!("gemini: {error}")));
+        }
+        let Some(parts) = value
+            .pointer("/candidates/0/content/parts")
+            .and_then(Value::as_array)
+        else {
+            return Ok(None);
+        };
+        for part in parts {
+            let Some(text) = part.get("text").and_then(Value::as_str) else {
+                continue;
+            };
+            if text.is_empty() {
+                continue;
+            }
+            full.push_str(text);
+            if on_delta(text)? {
+                return Ok(Some(true));
+            }
+        }
+        Ok(None)
+    };
+
     while let Some(item) = stream.next().await {
         let chunk = item.map_err(network_err)?;
         for line in buffer.push(&chunk) {
-            let Some(payload) = line.strip_prefix("data:").map(str::trim) else {
-                continue;
-            };
-            let Ok(value) = serde_json::from_str::<Value>(payload) else {
-                continue;
-            };
-            if let Some(error) = value.pointer("/error/message").and_then(Value::as_str) {
-                return Err(AppError::ai(format!("gemini: {error}")));
+            if let Some(cancelled) = handle_line(&mut full, line)? {
+                return Ok((full, cancelled));
             }
-            let Some(parts) = value
-                .pointer("/candidates/0/content/parts")
-                .and_then(Value::as_array)
-            else {
-                continue;
-            };
-            for part in parts {
-                let Some(text) = part.get("text").and_then(Value::as_str) else {
-                    continue;
-                };
-                if text.is_empty() {
-                    continue;
-                }
-                full.push_str(text);
-                if on_delta(text)? {
-                    return Ok((full, true));
-                }
-            }
+        }
+    }
+    for line in buffer.finish() {
+        if let Some(cancelled) = handle_line(&mut full, line)? {
+            return Ok((full, cancelled));
         }
     }
     Ok((full, false))
@@ -666,5 +738,53 @@ pub async fn detect_ollama() -> OllamaStatus {
     OllamaStatus {
         running: true,
         models,
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn push_splits_on_newlines_and_keeps_tail() {
+        let mut buffer = LineBuffer::new();
+        let lines = buffer.push(b"data: one\ndata: two\n");
+        assert_eq!(lines, vec!["data: one".to_string(), "data: two".to_string()]);
+        // The trailing partial line stays buffered until it is completed.
+        assert!(buffer.finish().is_empty());
+    }
+
+    #[test]
+    fn push_handles_lines_split_across_chunks() {
+        let mut buffer = LineBuffer::new();
+        assert!(buffer.push(b"data: hel").is_empty());
+        assert_eq!(buffer.push(b"lo\n"), vec!["data: hello".to_string()]);
+    }
+
+    #[test]
+    fn finish_returns_unterminated_tail_once() {
+        let mut buffer = LineBuffer::new();
+        buffer.push(b"data: first\nlast-without-newline");
+        // `push` already emitted the complete line; the tail is still held.
+        assert_eq!(buffer.finish(), vec!["last-without-newline".to_string()]);
+        // The buffer is drained: a second flush yields nothing.
+        assert!(buffer.finish().is_empty());
+    }
+
+    #[test]
+    fn finish_trims_crlf_and_blank_tails() {
+        let mut buffer = LineBuffer::new();
+        buffer.push(b"data: crlf\r");
+        assert_eq!(buffer.finish(), vec!["data: crlf".to_string()]);
+
+        let mut blank = LineBuffer::new();
+        blank.push(b"   ");
+        assert!(blank.finish().is_empty());
+    }
+
+    #[test]
+    fn finish_preserves_multibyte_characters() {
+        let mut buffer = LineBuffer::new();
+        buffer.push("donnée — ".as_bytes());
+        assert_eq!(buffer.finish(), vec!["donnée — ".to_string()]);
     }
 }
