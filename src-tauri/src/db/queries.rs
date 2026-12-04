@@ -101,7 +101,10 @@ mod tests {
                 "missing table {expected} in {table_names:?}"
             );
         }
-        assert_eq!(status.user_version, 1);
+        assert_eq!(
+            status.user_version,
+            crate::db::MIGRATIONS.last().unwrap().version
+        );
         assert!(!status.sqlite_version.is_empty());
 
         std::fs::remove_dir_all(&dir).ok();
