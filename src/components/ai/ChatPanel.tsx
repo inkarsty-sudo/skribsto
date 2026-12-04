@@ -21,6 +21,22 @@ import { useAiStore } from "../../stores/aiStore";
 import { useI18n } from "../../lib/i18n";
 import { ProfileDialog } from "./ProfileDialog";
 
+/**
+ * One-click prompt sparks: the chat backend already injects the book's
+ * context (Story Bible, Style DNA, matching passages), so a spark is just a
+ * well-shaped question the author would otherwise have to type.
+ */
+const SPARKS: { labelKey: string; promptKey: string }[] = [
+  { labelKey: "chat.sparkTwistLabel", promptKey: "chat.sparkTwist" },
+  { labelKey: "chat.sparkSceneLabel", promptKey: "chat.sparkScene" },
+  { labelKey: "chat.sparkDialogueLabel", promptKey: "chat.sparkDialogue" },
+  { labelKey: "chat.sparkCharacterLabel", promptKey: "chat.sparkCharacter" },
+  { labelKey: "chat.sparkTitleLabel", promptKey: "chat.sparkTitle" },
+  { labelKey: "chat.sparkBlurbLabel", promptKey: "chat.sparkBlurb" },
+  { labelKey: "chat.sparkOutlineLabel", promptKey: "chat.sparkOutline" },
+  { labelKey: "chat.sparkContinuityLabel", promptKey: "chat.sparkContinuity" },
+];
+
 export function ChatPanel() {
   const { t } = useI18n();
   const current = useProject((s) => s.current)!;
@@ -99,6 +115,12 @@ export function ChatPanel() {
     if (!text || streaming) return;
     setDraft("");
     void send(current.root, text);
+  };
+
+  /** Drop a spark prompt into the draft (appending, never clobbering). */
+  const addSpark = (promptKey: string) => {
+    const prompt = t(promptKey);
+    setDraft((prev) => (prev.trim() ? `${prev.trimEnd()}\n\n${prompt}` : prompt));
   };
 
   const openInspect = () => {
@@ -518,6 +540,25 @@ export function ChatPanel() {
 
       {/* Composer */}
       <div className="shrink-0 border-t border-edge px-3 py-2">
+        {/* One-click prompt sparks — horizontally scrollable, never
+            pushing the composer out of the pane. */}
+        <div
+          className="mb-1.5 flex gap-1 overflow-x-auto pb-1"
+          role="group"
+          aria-label={t("chat.sparks")}
+        >
+          {SPARKS.map((spark) => (
+            <button
+              key={spark.promptKey}
+              type="button"
+              className="shrink-0 rounded-full border border-edge px-2 py-0.5 text-[10px] text-muted transition-colors hover:border-accent hover:text-ink"
+              title={t(spark.promptKey)}
+              onClick={() => addSpark(spark.promptKey)}
+            >
+              {t(spark.labelKey)}
+            </button>
+          ))}
+        </div>
         <textarea
           rows={3}
           value={draft}
