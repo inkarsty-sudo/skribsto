@@ -23,6 +23,27 @@ DESKTOP_FILE="${HOME}/.local/share/applications/${BIN_NAME}.desktop"
 die() { printf 'install: %s\n' "$*" >&2; exit 1; }
 info() { printf 'install: %s\n' "$*"; }
 
+# unattended-upgrades claims the dpkg lock for minutes right after boot, and
+# a bare `apt-get install` dies on the spot. Probe once so the user knows why
+# the install might pause, then let apt itself wait the lock out via
+# DPkg::Lock::Timeout (apt >= 2.4 — every distro new enough to carry
+# libwebkit2gtk-4.1; on older apt the option is ignored, harmlessly).
+DPKG_LOCK_TIMEOUT=600
+wait_for_package_lock() {
+  command -v apt-get >/dev/null 2>&1 || return 0
+  local probe
+  if probe="$($sudo apt-get check 2>&1)"; then
+    return 0
+  fi
+  case "$probe" in
+    *"Could not get lock"*)
+      info "the package manager is busy — likely unattended-upgrades after boot."
+      info "waiting for the dpkg lock (up to ${DPKG_LOCK_TIMEOUT}s); this is normal, no action needed."
+      ;;
+  esac
+  return 0
+}
+
 FORCE_APPIMAGE=0
 UNINSTALL=0
 VERSION=""
@@ -76,7 +97,7 @@ if [ "$UNINSTALL" -eq 1 ]; then
   fi
   if command -v dpkg >/dev/null 2>&1 && dpkg -s "$BIN_NAME" >/dev/null 2>&1; then
     [ -n "$sudo" ] || die "removing the package needs root"
-    $sudo apt-get remove -y "$BIN_NAME"
+    $sudo apt-get -o "DPkg::Lock::Timeout=${DPKG_LOCK_TIMEOUT}" remove -y "$BIN_NAME"
     removed=1
   elif command -v rpm >/dev/null 2>&1 && rpm -q "$BIN_NAME" >/dev/null 2>&1; then
     [ -n "$sudo" ] || die "removing the package needs root"
@@ -141,7 +162,13 @@ case "$family" in
     info "downloading ${tag} (${family})…"
     curl -fsSL --retry 2 -o "$file" "$asset"
     if [ "$family" = "deb" ]; then
-      $sudo apt-get install -y "$file"
+      wait_for_package_lock
+      if ! $sudo apt-get -o "DPkg::Lock::Timeout=${DPKG_LOCK_TIMEOUT}" install -y "$file"; then
+        info ""
+        info "if the error above mentions a lock, unattended-upgrades is still"
+        info "running — wait a minute and re-run the install command; retrying is safe."
+        exit 1
+      fi
     elif command -v dnf >/dev/null 2>&1; then
       $sudo dnf install -y "$file"
     else
