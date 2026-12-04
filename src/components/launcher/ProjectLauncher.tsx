@@ -50,8 +50,8 @@ export function ProjectLauncher() {
   }, [t]);
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="mx-auto flex w-full max-w-2xl items-center justify-between px-6 pt-8">
+    <div className="flex h-screen flex-col overflow-hidden">
+      <header className="mx-auto flex w-full max-w-2xl shrink-0 items-center justify-between px-6 pt-8">
         <span className="flex items-baseline gap-2">
           <span className="label-caps">Skribsto</span>
           <span
@@ -67,7 +67,7 @@ export function ProjectLauncher() {
         </span>
       </header>
 
-      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-6">
+      <main className="mx-auto flex w-full max-w-2xl min-h-0 flex-1 flex-col overflow-y-auto px-6">
         <div className="mb-12 mt-20">
           <h1 className="font-serif text-5xl tracking-tight">Skribsto</h1>
           <p className="mt-3 font-serif text-lg italic text-muted">
@@ -146,7 +146,7 @@ export function ProjectLauncher() {
         </div>
       </main>
 
-      <footer className="mx-auto w-full max-w-2xl px-6 pb-6 pt-12">
+      <footer className="mx-auto w-full max-w-2xl shrink-0 px-6 pb-6 pt-12">
         <div className="flex items-baseline justify-between border-t border-edge pt-3 text-[11px] text-faint">
           <span>{status ?? t("launcher.localFirst")}</span>
           <span className="font-mono">v{APP_VERSION}</span>

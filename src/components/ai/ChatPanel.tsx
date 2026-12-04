@@ -8,6 +8,8 @@ import {
   ArrowUp,
   Check,
   FileSearch,
+  MessageSquarePlus,
+  Pencil,
   Plus,
   Settings2,
   Square,
@@ -28,6 +30,14 @@ export function ChatPanel() {
   const setActiveProfile = useAiStore((s) => s.setActiveProfile);
   const loadProfiles = useAiStore((s) => s.loadProfiles);
   const messages = useAiStore((s) => s.messages);
+  const conversations = useAiStore((s) => s.conversations);
+  const activeConversationId = useAiStore((s) => s.activeConversationId);
+  const selectConversation = useAiStore((s) => s.selectConversation);
+  const newConversation = useAiStore((s) => s.newConversation);
+  const renameConversation = useAiStore((s) => s.renameConversation);
+  const deleteConversation = useAiStore((s) => s.deleteConversation);
+  const editMessage = useAiStore((s) => s.editMessage);
+  const deleteMessage = useAiStore((s) => s.deleteMessage);
   const streaming = useAiStore((s) => s.streaming);
   const streamText = useAiStore((s) => s.streamText);
   const streamError = useAiStore((s) => s.streamError);
@@ -45,6 +55,11 @@ export function ChatPanel() {
   const [draft, setDraft] = useState("");
   const [manageOpen, setManageOpen] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [confirmDeleteChat, setConfirmDeleteChat] = useState(false);
+  const [renamingChat, setRenamingChat] = useState(false);
+  const [renameDraft, setRenameDraft] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState("");
   const [inspectOpen, setInspectOpen] = useState(false);
   const lastContext = useAiStore((s) => s.lastContext);
   const inspect = useAiStore((s) => s.inspect);
@@ -60,11 +75,20 @@ export function ChatPanel() {
     void useAiStore.getState().loadChat(current.root);
   }, [current.root]);
 
-  // Keep the transcript pinned to the newest line.
+  // Keep the transcript pinned to the newest line — including right after
+  // switching to another conversation.
   useEffect(() => {
     const el = scrollRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [messages.length, streamText]);
+  }, [messages.length, streamText, activeConversationId]);
+
+  // A conversation switch or project change must not leave a stale edit or
+  // rename form hanging over the wrong transcript.
+  useEffect(() => {
+    setEditingId(null);
+    setRenamingChat(false);
+    setConfirmDeleteChat(false);
+  }, [activeConversationId, current.root]);
 
   const activeProfile =
     profiles.find((profile) => profile.id === activeProfileId) ?? null;
@@ -83,8 +107,151 @@ export function ChatPanel() {
     void inspect(current.root, question);
   };
 
+  const activeConversation =
+    conversations.find((c) => c.id === activeConversationId) ?? null;
+
+  const startRename = () => {
+    if (!activeConversation) return;
+    setRenameDraft(activeConversation.title);
+    setRenamingChat(true);
+  };
+
+  const commitRename = () => {
+    setRenamingChat(false);
+    if (!activeConversationId) return;
+    const title = renameDraft.trim();
+    if (!title || title === activeConversation?.title) return;
+    void renameConversation(current.root, activeConversationId, title);
+  };
+
+  const saveEdit = (id: string) => {
+    const content = editDraft;
+    setEditingId(null);
+    void editMessage(current.root, id, content);
+  };
+
   return (
     <div className="flex h-full min-h-0 flex-col">
+      {/* Conversation row: pick, create, rename, or delete chats */}
+      <div className="flex shrink-0 items-center gap-2 border-b border-edge px-3 py-2">
+        {renamingChat ? (
+          <>
+            <input
+              autoFocus
+              value={renameDraft}
+              onChange={(e) => setRenameDraft(e.target.value)}
+              onFocus={(e) => e.target.select()}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  commitRename();
+                } else if (e.key === "Escape") {
+                  setRenamingChat(false);
+                }
+              }}
+              onBlur={commitRename}
+              maxLength={80}
+              className="min-w-0 flex-1 border-b border-edge bg-transparent py-0.5 text-xs text-ink focus:border-accent focus:outline-none"
+              placeholder={t("chat.renamePlaceholder")}
+              aria-label={t("chat.renameChat")}
+            />
+            <button
+              type="button"
+              className="btn-icon !h-6 !w-6 shrink-0"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={commitRename}
+              title={t("common.save")}
+              aria-label={t("common.save")}
+            >
+              <Check className="h-3.5 w-3.5" aria-hidden />
+            </button>
+            <button
+              type="button"
+              className="btn-icon !h-6 !w-6 shrink-0"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => setRenamingChat(false)}
+              title={t("common.cancel")}
+              aria-label={t("common.cancel")}
+            >
+              <X className="h-3.5 w-3.5" aria-hidden />
+            </button>
+          </>
+        ) : (
+          <>
+            <select
+              className="min-w-0 flex-1 border-b border-edge bg-transparent py-0.5 text-xs text-ink focus:border-accent focus:outline-none"
+              value={activeConversationId ?? ""}
+              onChange={(e) =>
+                void selectConversation(current.root, e.target.value)
+              }
+              disabled={streaming || conversations.length === 0}
+              title={t("chat.conversations")}
+              aria-label={t("chat.conversations")}
+            >
+              {conversations.length === 0 ? (
+                <option value="">{t("chat.noConversations")}</option>
+              ) : (
+                conversations.map((conversation) => (
+                  <option key={conversation.id} value={conversation.id}>
+                    {(conversation.title || t("chat.untitled")) +
+                      (conversation.messageCount > 0
+                        ? ` (${conversation.messageCount})`
+                        : "")}
+                  </option>
+                ))
+              )}
+            </select>
+            <button
+              type="button"
+              className="btn-icon !h-6 !w-6 shrink-0 disabled:opacity-40"
+              onClick={() => void newConversation(current.root)}
+              disabled={streaming}
+              title={t("chat.newChat")}
+              aria-label={t("chat.newChat")}
+            >
+              <MessageSquarePlus className="h-3.5 w-3.5" aria-hidden />
+            </button>
+            <button
+              type="button"
+              className="btn-icon !h-6 !w-6 shrink-0 disabled:opacity-40"
+              onClick={startRename}
+              disabled={!activeConversation || streaming}
+              title={t("chat.renameChat")}
+              aria-label={t("chat.renameChat")}
+            >
+              <Pencil className="h-3.5 w-3.5" aria-hidden />
+            </button>
+            <button
+              type="button"
+              className={
+                "btn-icon !h-6 !w-6 shrink-0 disabled:opacity-40 " +
+                (confirmDeleteChat ? "!text-danger" : "")
+              }
+              disabled={!activeConversation || streaming}
+              title={
+                confirmDeleteChat
+                  ? t("chat.deleteChatConfirm")
+                  : t("chat.deleteChat")
+              }
+              aria-label={t("chat.deleteChat")}
+              onClick={() => {
+                if (!confirmDeleteChat) {
+                  setConfirmDeleteChat(true);
+                  return;
+                }
+                if (activeConversationId) {
+                  void deleteConversation(current.root, activeConversationId);
+                }
+                setConfirmDeleteChat(false);
+              }}
+              onBlur={() => setConfirmDeleteChat(false)}
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden />
+            </button>
+          </>
+        )}
+      </div>
+
       {/* Profile row */}
       <div className="flex shrink-0 items-center gap-2 border-b border-edge px-3 py-2">
         <select
@@ -127,7 +294,9 @@ export function ChatPanel() {
                 setConfirmClear(true);
                 return;
               }
-              void clearTranscript(current.root);
+              if (activeConversationId) {
+                void clearTranscript(current.root, activeConversationId);
+              }
               setConfirmClear(false);
             }}
             onBlur={() => setConfirmClear(false)}
@@ -169,23 +338,96 @@ export function ChatPanel() {
           </p>
         ) : null}
 
-        {messages.map((message) =>
-          message.role === "user" ? (
-            <div key={message.id}>
-              <p className="label-caps text-faint">{t("chat.you")}</p>
-              <p className="mt-0.5 whitespace-pre-wrap text-sm leading-6 text-ink">
-                {message.content}
-              </p>
-            </div>
-          ) : (
-            <div key={message.id}>
-              <p className="label-caps text-faint">
-                {activeProfile?.name ?? t("chat.assistant")}
-              </p>
-              <p className="mt-0.5 whitespace-pre-wrap text-sm leading-6 text-muted">
-                {message.content}
-              </p>
-              {message.contextTokens > 0 ? (
+        {messages.map((message) => {
+          const label =
+            message.role === "user"
+              ? t("chat.you")
+              : (activeProfile?.name ?? t("chat.assistant"));
+          const editing = editingId === message.id;
+          return (
+            <div key={message.id} className="group">
+              <div className="flex items-center justify-between gap-2">
+                <p className="label-caps min-w-0 flex-1 truncate text-faint">
+                  {label}
+                </p>
+                {!editing ? (
+                  <span className="flex shrink-0 gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
+                    <button
+                      type="button"
+                      className="btn-icon !h-5 !w-5"
+                      onClick={() => {
+                        setEditingId(message.id);
+                        setEditDraft(message.content);
+                      }}
+                      title={t("chat.editMessage")}
+                      aria-label={t("chat.editMessage")}
+                    >
+                      <Pencil className="h-3 w-3" aria-hidden />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-icon !h-5 !w-5"
+                      onClick={() => void deleteMessage(current.root, message.id)}
+                      title={t("chat.deleteMessage")}
+                      aria-label={t("chat.deleteMessage")}
+                    >
+                      <Trash2 className="h-3 w-3" aria-hidden />
+                    </button>
+                  </span>
+                ) : null}
+              </div>
+
+              {editing ? (
+                <div className="mt-0.5">
+                  <textarea
+                    autoFocus
+                    rows={Math.min(16, Math.max(3, editDraft.split("\n").length + 1))}
+                    value={editDraft}
+                    onChange={(e) => setEditDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                        e.preventDefault();
+                        saveEdit(message.id);
+                      } else if (e.key === "Escape") {
+                        setEditingId(null);
+                      }
+                    }}
+                    aria-label={t("chat.editMessage")}
+                    className="w-full resize-none border-b border-edge bg-transparent text-sm leading-6 text-ink focus:border-accent focus:outline-none"
+                  />
+                  <div className="mt-1 flex justify-end gap-1">
+                    <button
+                      type="button"
+                      className="btn-icon !h-6 !w-6"
+                      onClick={() => setEditingId(null)}
+                      title={t("common.cancel")}
+                      aria-label={t("common.cancel")}
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-icon !h-6 !w-6"
+                      onClick={() => saveEdit(message.id)}
+                      title={t("common.save")}
+                      aria-label={t("common.save")}
+                    >
+                      <Check className="h-3.5 w-3.5" aria-hidden />
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <p
+                  className={
+                    "mt-0.5 whitespace-pre-wrap break-words text-sm leading-6 " +
+                    (message.role === "user" ? "text-ink" : "text-muted")
+                  }
+                >
+                  {message.content}
+                </p>
+              )}
+
+              {!editing && message.role !== "user" && message.contextTokens > 0 ? (
                 <p className="mt-0.5 font-mono text-[10px] text-faint">
                   {t("chat.tokensInContext").replace(
                     "{n}",
@@ -194,15 +436,15 @@ export function ChatPanel() {
                 </p>
               ) : null}
             </div>
-          ),
-        )}
+          );
+        })}
 
         {streaming ? (
           <div>
             <p className="label-caps text-faint">
               {activeProfile?.name ?? t("chat.assistant")}
             </p>
-            <p className="mt-0.5 whitespace-pre-wrap text-sm leading-6 text-muted">
+            <p className="mt-0.5 whitespace-pre-wrap break-words text-sm leading-6 text-muted">
               {streamText}
               <span className="ai-caret ml-0.5 inline-block">▍</span>
             </p>

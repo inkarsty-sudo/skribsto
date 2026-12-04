@@ -250,7 +250,7 @@ export const fr: Record<string, string> = {
   // ---- chat extras ---------------------------------------------------------------------------------
   "chat.noProfileHint": "Aucun fournisseur IA. Ajoutez-en un dans les réglages pour poser vos questions.",
   "chat.ollamaRunning": "Ollama tourne en local avec {n} modèle(s) ; aucune clé nécessaire.",
-  "chat.emptyHint": "Posez vos questions sur le livre. Les réponses voient la Bible, votre ADN de style et les passages pertinents — dans une budget de tokens inspectable.",
+  "chat.emptyHint": "Posez vos questions sur le livre. Les réponses voient la Bible, votre ADN de style et les passages pertinents — dans un budget de tokens inspectable.",
   "chat.you": "Vous",
   "chat.assistant": "assistant",
   "chat.tokensInContext": "≈ {n} tokens en contexte",
@@ -273,6 +273,16 @@ export const fr: Record<string, string> = {
   "chat.assembling": "assemblage…",
   "chat.promptAsSent": "L'invite, telle qu'envoyée",
   "chat.total": "Total",
+  "chat.conversations": "Conversations",
+  "chat.noConversations": "Aucune conversation",
+  "chat.newChat": "Nouvelle conversation",
+  "chat.renameChat": "Renommer la conversation",
+  "chat.renamePlaceholder": "Titre de la conversation…",
+  "chat.deleteChat": "Supprimer la conversation",
+  "chat.deleteChatConfirm": "Supprimer cette conversation et ses messages ?",
+  "chat.untitled": "Conversation sans titre",
+  "chat.editMessage": "Modifier le message",
+  "chat.deleteMessage": "Supprimer le message",
 
   // ---- prose detector toggle ----------------------------------------------------------------------------
   "prose.toggleOn": "Détecteur de style — {n} marques. Cliquer pour masquer.",

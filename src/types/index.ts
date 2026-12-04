@@ -315,6 +315,16 @@ export interface AiMessage {
   createdAt: string;
 }
 
+/** One conversation in a book's chat history; a book can hold several. */
+export interface AiConversation {
+  id: string;
+  /** User-given or derived from the first message; "" = untitled. */
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+  messageCount: number;
+}
+
 export type AiChunk =
   | { kind: "delta"; text: string }
   | { kind: "done"; messageId: string; contextTokens: number; elapsedMs: number }
@@ -346,6 +356,7 @@ export interface OllamaStatus {
 }
 
 export interface ChatTurn {
+  conversationId: string;
   userMessageId: string;
   assistantMessageId: string;
   contextTokens: number;

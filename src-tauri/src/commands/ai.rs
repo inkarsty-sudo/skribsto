@@ -18,8 +18,8 @@ use crate::ai::{context, credentials, providers};
 use crate::commands::project::{app_conn, expand_tilde, open_project_conn};
 use crate::error::{AppError, AppResult};
 use crate::models::{
-    AiChunk, AiMessage, AiProfile, AuditFinding, ChatTurn, ContextPreview, OllamaStatus,
-    ProfileKind, ProfileTest,
+    AiChunk, AiConversation, AiMessage, AiProfile, AuditFinding, ChatTurn, ContextPreview,
+    OllamaStatus, ProfileKind, ProfileTest,
 };
 use crate::AppState;
 
@@ -285,14 +285,144 @@ pub fn cancel_chat_stream(request_id: String) {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Conversations (several chats per book) + message editing
+// ---------------------------------------------------------------------------
+
+const CONVERSATION_COLS: &str =
+    "c.id, c.title, c.created_at, c.updated_at,
+     (SELECT COUNT(*) FROM ai_messages m WHERE m.conversation_id = c.id)";
+
+fn row_to_conversation(row: &rusqlite::Row) -> rusqlite::Result<AiConversation> {
+    Ok(AiConversation {
+        id: row.get(0)?,
+        title: row.get(1)?,
+        created_at: row.get(2)?,
+        updated_at: row.get(3)?,
+        message_count: row.get(4)?,
+    })
+}
+
+fn fetch_conversation(
+    conn: &rusqlite::Connection,
+    id: &str,
+) -> AppResult<AiConversation> {
+    conn.query_row(
+        &format!(
+            "SELECT {CONVERSATION_COLS} FROM ai_conversations c WHERE c.id = ?1"
+        ),
+        params![id],
+        row_to_conversation,
+    )
+    .map_err(|err| match err {
+        rusqlite::Error::QueryReturnedNoRows => {
+            AppError::not_found("that conversation no longer exists")
+        }
+        other => AppError::from(other),
+    })
+}
+
+/// Resolve the conversation a turn belongs to. `None` starts a new one;
+/// an id that no longer exists (deleted while the frontend still had it
+/// selected) is re-created as an empty shell so the turn is never lost.
+fn ensure_conversation(conn: &rusqlite::Connection, id: Option<&str>) -> AppResult<String> {
+    if let Some(id) = id {
+        let exists: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM ai_conversations WHERE id = ?1",
+            params![id],
+            |row| row.get(0),
+        )?;
+        if exists > 0 {
+            return Ok(id.to_string());
+        }
+        conn.execute(
+            "INSERT OR IGNORE INTO ai_conversations (id) VALUES (?1)",
+            params![id],
+        )?;
+        return Ok(id.to_string());
+    }
+    let id = ulid::Ulid::new().to_string();
+    conn.execute(
+        "INSERT INTO ai_conversations (id) VALUES (?1)",
+        params![id],
+    )?;
+    Ok(id)
+}
+
+/// Name an untitled conversation after its first message (truncated).
+fn auto_title(conn: &rusqlite::Connection, conversation_id: &str, question: &str) {
+    let _ = conn.execute(
+        "UPDATE ai_conversations
+            SET title = substr(?2, 1, 60)
+          WHERE id = ?1 AND title = ''",
+        params![conversation_id, question],
+    );
+}
+
+fn touch_conversation(conn: &rusqlite::Connection, conversation_id: &str) {
+    let _ = conn.execute(
+        "UPDATE ai_conversations
+            SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+          WHERE id = ?1",
+        params![conversation_id],
+    );
+}
+
 #[tauri::command]
-pub fn list_chat_messages(root: String) -> AppResult<Vec<AiMessage>> {
+pub fn list_conversations(root: String) -> AppResult<Vec<AiConversation>> {
+    let conn = open_project_conn(&expand_tilde(&root))?;
+    let mut stmt = conn.prepare(&format!(
+        "SELECT {CONVERSATION_COLS} FROM ai_conversations c
+         ORDER BY c.updated_at DESC, c.id DESC"
+    ))?;
+    let rows = stmt.query_map([], row_to_conversation)?;
+    rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
+}
+
+#[tauri::command]
+pub fn create_conversation(root: String, title: Option<String>) -> AppResult<AiConversation> {
+    let conn = open_project_conn(&expand_tilde(&root))?;
+    let id = ulid::Ulid::new().to_string();
+    conn.execute(
+        "INSERT INTO ai_conversations (id, title) VALUES (?1, ?2)",
+        params![id, title.map(|t| t.trim().to_string()).unwrap_or_default()],
+    )?;
+    fetch_conversation(&conn, &id)
+}
+
+#[tauri::command]
+pub fn rename_conversation(root: String, id: String, title: String) -> AppResult<()> {
+    let conn = open_project_conn(&expand_tilde(&root))?;
+    let changed = conn.execute(
+        "UPDATE ai_conversations SET title = ?2 WHERE id = ?1",
+        params![id, title.trim()],
+    )?;
+    if changed == 0 {
+        return Err(AppError::not_found("that conversation no longer exists"));
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn delete_conversation(root: String, id: String) -> AppResult<()> {
+    let conn = open_project_conn(&expand_tilde(&root))?;
+    // Explicit delete first: the FK cascade covers it too, but being
+    // explicit keeps the intent obvious and works even on connections
+    // opened without `foreign_keys`.
+    conn.execute("DELETE FROM ai_messages WHERE conversation_id = ?1", params![id])?;
+    conn.execute("DELETE FROM ai_conversations WHERE id = ?1", params![id])?;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn list_chat_messages(root: String, conversation_id: String) -> AppResult<Vec<AiMessage>> {
     let conn = open_project_conn(&expand_tilde(&root))?;
     let mut stmt = conn.prepare(
         "SELECT id, role, content, context_tokens, created_at
-         FROM ai_messages ORDER BY created_at, id",
+         FROM ai_messages WHERE conversation_id = ?1
+         ORDER BY created_at, id",
     )?;
-    let rows = stmt.query_map([], |row| {
+    let rows = stmt.query_map(params![conversation_id], |row| {
         Ok(AiMessage {
             id: row.get(0)?,
             role: row.get(1)?,
@@ -305,16 +435,56 @@ pub fn list_chat_messages(root: String) -> AppResult<Vec<AiMessage>> {
 }
 
 #[tauri::command]
-pub fn clear_chat(root: String) -> AppResult<()> {
+pub fn update_chat_message(root: String, id: String, content: String) -> AppResult<()> {
     let conn = open_project_conn(&expand_tilde(&root))?;
-    conn.execute("DELETE FROM ai_messages", [])?;
+    let changed = conn.execute(
+        "UPDATE ai_messages SET content = ?2 WHERE id = ?1",
+        params![id, content],
+    )?;
+    if changed == 0 {
+        return Err(AppError::not_found("that message no longer exists"));
+    }
     Ok(())
 }
 
 #[tauri::command]
-pub fn preview_context(root: String, question: String) -> AppResult<ContextPreview> {
+pub fn delete_chat_message(root: String, id: String) -> AppResult<()> {
     let conn = open_project_conn(&expand_tilde(&root))?;
-    let history = load_history(&conn)?;
+    conn.execute("DELETE FROM ai_messages WHERE id = ?1", params![id])?;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn clear_chat(root: String, conversation_id: String) -> AppResult<()> {
+    let conn = open_project_conn(&expand_tilde(&root))?;
+    conn.execute(
+        "DELETE FROM ai_messages WHERE conversation_id = ?1",
+        params![conversation_id],
+    )?;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn preview_context(
+    root: String,
+    question: String,
+    conversation_id: Option<String>,
+) -> AppResult<ContextPreview> {
+    let conn = open_project_conn(&expand_tilde(&root))?;
+    // No explicit conversation: preview against the most recent one so the
+    // token estimate matches what sending would actually cost.
+    let scoped = match conversation_id {
+        Some(id) => Some(id),
+        None => conn
+            .query_row(
+                "SELECT id FROM ai_conversations
+                 ORDER BY updated_at DESC, id DESC LIMIT 1",
+                [],
+                |row| row.get::<_, String>(0),
+            )
+            .ok(),
+    };
+    let history = load_history(&conn, scoped.as_deref())?;
     context::build(context::ContextInput {
         root: root.as_str(),
         question: question.as_str(),
@@ -322,12 +492,21 @@ pub fn preview_context(root: String, question: String) -> AppResult<ContextPrevi
     })
 }
 
-fn load_history(conn: &rusqlite::Connection) -> AppResult<Vec<(String, String)>> {
+/// The last `HISTORY_TURNS` messages of one conversation, oldest first.
+/// `None` (or an unknown conversation) means no history at all.
+fn load_history(
+    conn: &rusqlite::Connection,
+    conversation_id: Option<&str>,
+) -> AppResult<Vec<(String, String)>> {
+    let Some(conversation_id) = conversation_id else {
+        return Ok(Vec::new());
+    };
     let mut stmt = conn.prepare(
         "SELECT role, content FROM ai_messages
-         ORDER BY created_at DESC, id DESC LIMIT ?1",
+         WHERE conversation_id = ?1
+         ORDER BY created_at DESC, id DESC LIMIT ?2",
     )?;
-    let rows = stmt.query_map(params![HISTORY_TURNS], |row| {
+    let rows = stmt.query_map(params![conversation_id, HISTORY_TURNS], |row| {
         Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
     })?;
     let mut turns: Vec<(String, String)> = rows
@@ -346,6 +525,7 @@ pub async fn chat_stream(
     profile_id: Option<String>,
     request_id: String,
     content: String,
+    conversation_id: Option<String>,
     channel: Channel<AiChunk>,
 ) -> AppResult<ChatTurn> {
     let question = content.trim().to_string();
@@ -365,7 +545,10 @@ pub async fn chat_stream(
         .insert(request_id.clone(), Arc::clone(&flag));
 
     let conn = open_project_conn(&root_path)?;
-    let history = load_history(&conn)?;
+    // `None` starts a fresh conversation; the id comes back in ChatTurn so
+    // the frontend can adopt it.
+    let conversation = ensure_conversation(&conn, conversation_id.as_deref())?;
+    let history = load_history(&conn, Some(&conversation))?;
     let preview = context::build(context::ContextInput {
         root: root.as_str(),
         question: question.as_str(),
@@ -374,10 +557,16 @@ pub async fn chat_stream(
 
     let user_id = ulid::Ulid::new().to_string();
     conn.execute(
-        "INSERT INTO ai_messages (id, role, content, context_tokens, created_at)
-         VALUES (?1, 'user', ?2, ?3, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
-        params![user_id, question, preview.estimated_tokens as i64],
+        "INSERT INTO ai_messages (id, role, content, context_tokens, conversation_id, created_at)
+         VALUES (?1, 'user', ?2, ?3, ?4, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
+        params![
+            user_id,
+            question,
+            preview.estimated_tokens as i64,
+            conversation
+        ],
     )?;
+    auto_title(&conn, &conversation, &question);
 
     let client = providers::chat_client()?;
     let history_messages: Vec<providers::ChatMessage> = history
@@ -423,8 +612,14 @@ pub async fn chat_stream(
         Err(err) => {
             // Keep whatever streamed before the failure; the user sees it.
             if !collected.is_empty() {
-                let _ = persist_assistant(&conn, &collected, preview.estimated_tokens);
+                let _ = persist_assistant(
+                    &conn,
+                    &conversation,
+                    &collected,
+                    preview.estimated_tokens,
+                );
             }
+            touch_conversation(&conn, &conversation);
             let _ = channel.send(AiChunk::Error {
                 message: err.to_string(),
             });
@@ -432,7 +627,8 @@ pub async fn chat_stream(
         }
     };
 
-    let assistant_id = persist_assistant(&conn, &text, preview.estimated_tokens)?;
+    let assistant_id = persist_assistant(&conn, &conversation, &text, preview.estimated_tokens)?;
+    touch_conversation(&conn, &conversation);
     let elapsed_ms = started.elapsed().as_millis() as u64;
     channel.send(AiChunk::Done {
         message_id: assistant_id.clone(),
@@ -442,6 +638,7 @@ pub async fn chat_stream(
     .map_err(|err| AppError::ai(format!("channel: {err}")))?;
 
     Ok(ChatTurn {
+        conversation_id: conversation,
         user_message_id: user_id,
         assistant_message_id: assistant_id,
         context_tokens: preview.estimated_tokens as u32,
@@ -452,14 +649,15 @@ pub async fn chat_stream(
 
 fn persist_assistant(
     conn: &rusqlite::Connection,
+    conversation_id: &str,
     text: &str,
     context_tokens: usize,
 ) -> AppResult<String> {
     let id = ulid::Ulid::new().to_string();
     conn.execute(
-        "INSERT INTO ai_messages (id, role, content, context_tokens, created_at)
-         VALUES (?1, 'assistant', ?2, ?3, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
-        params![id, text, context_tokens as i64],
+        "INSERT INTO ai_messages (id, role, content, context_tokens, conversation_id, created_at)
+         VALUES (?1, 'assistant', ?2, ?3, ?4, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
+        params![id, text, context_tokens as i64, conversation_id],
     )?;
     Ok(id)
 }
@@ -727,4 +925,147 @@ pub async fn audit_prose(
         return Err(AppError::validation("audit cancelled"));
     }
     crate::ai::audit::parse_findings(&raw)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    /// A throwaway novel folder that `open_project_conn` accepts.
+    fn temp_project() -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("skribsto-ai-{}", ulid::Ulid::new()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("project.json"), "{}\n").unwrap();
+        dir
+    }
+
+    #[test]
+    fn conversations_are_isolated_and_messages_are_editable() {
+        let dir = temp_project();
+        let root = dir.to_string_lossy().to_string();
+
+        assert!(list_conversations(root.clone()).unwrap().is_empty());
+
+        let named = create_conversation(root.clone(), Some("Plot ideas".into())).unwrap();
+        assert_eq!(named.title, "Plot ideas");
+        let unnamed = create_conversation(root.clone(), None).unwrap();
+        assert_eq!(unnamed.title, "");
+
+        let mut titles: Vec<String> = list_conversations(root.clone())
+            .unwrap()
+            .into_iter()
+            .map(|conversation| conversation.title)
+            .collect();
+        titles.sort();
+        assert_eq!(titles, vec!["".to_string(), "Plot ideas".to_string()]);
+
+        // Messages in one conversation must never leak into another.
+        {
+            let conn = open_project_conn(&dir).unwrap();
+            conn.execute(
+                "INSERT INTO ai_messages (id, role, content, conversation_id)
+                 VALUES ('m1', 'user', 'What about the twin?', ?1)",
+                params![named.id],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO ai_messages (id, role, content, conversation_id)
+                 VALUES ('m2', 'assistant', 'Good question.', ?1)",
+                params![named.id],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO ai_messages (id, role, content, conversation_id)
+                 VALUES ('m3', 'user', 'Unrelated thought.', ?1)",
+                params![unnamed.id],
+            )
+            .unwrap();
+        }
+
+        assert_eq!(list_chat_messages(root.clone(), named.id.clone()).unwrap().len(), 2);
+        assert_eq!(
+            list_chat_messages(root.clone(), unnamed.id.clone()).unwrap().len(),
+            1
+        );
+
+        update_chat_message(root.clone(), "m1".into(), "What about the twins?".into()).unwrap();
+        let edited = list_chat_messages(root.clone(), named.id.clone()).unwrap();
+        assert_eq!(edited[0].content, "What about the twins?");
+
+        delete_chat_message(root.clone(), "m2".into()).unwrap();
+        assert_eq!(
+            list_chat_messages(root.clone(), named.id.clone()).unwrap().len(),
+            1
+        );
+
+        rename_conversation(root.clone(), named.id.clone(), "Twin arc".into()).unwrap();
+        assert!(rename_conversation(root.clone(), "nope".into(), "x".into()).is_err());
+
+        clear_chat(root.clone(), unnamed.id.clone()).unwrap();
+        assert!(list_chat_messages(root.clone(), unnamed.id.clone()).unwrap().is_empty());
+
+        delete_conversation(root.clone(), named.id.clone()).unwrap();
+        let left = list_conversations(root.clone()).unwrap();
+        assert_eq!(left.len(), 1);
+        assert_eq!(left[0].id, unnamed.id);
+        assert!(list_chat_messages(root, named.id).unwrap().is_empty());
+    }
+
+    #[test]
+    fn migration_four_gathers_legacy_messages() {
+        let dir = temp_project();
+        let root = dir.to_string_lossy().to_string();
+
+        // Build a database as v0.1.5 would have left it: schema version 3
+        // with a flat transcript and no conversations.
+        let db_path = crate::commands::project::project_db_path(&dir);
+        std::fs::create_dir_all(db_path.parent().unwrap()).unwrap();
+        {
+            let mut conn = rusqlite::Connection::open(&db_path).unwrap();
+            for migration in &crate::db::MIGRATIONS[..3] {
+                conn.execute_batch(migration.sql).unwrap();
+            }
+            conn.pragma_update(None, "user_version", 3).unwrap();
+            conn.execute(
+                "INSERT INTO ai_messages (id, role, content)
+                 VALUES ('legacy-1', 'user', 'Chapter one begins in the rain')",
+                [],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO ai_messages (id, role, content)
+                 VALUES ('legacy-2', 'assistant', 'Understood.')",
+                [],
+            )
+            .unwrap();
+        }
+
+        // Reopening through the normal path runs migration 4: the old rows
+        // land in one legacy conversation titled after the first question.
+        let conversations = list_conversations(root.clone()).unwrap();
+        assert_eq!(conversations.len(), 1);
+        assert_eq!(conversations[0].id, "legacy");
+        assert_eq!(conversations[0].title, "Chapter one begins in the rain");
+        assert_eq!(conversations[0].message_count, 2);
+
+        let messages = list_chat_messages(root.clone(), "legacy".into()).unwrap();
+        assert_eq!(messages.len(), 2);
+        assert_eq!(messages[0].role, "user");
+
+        // Deleting it takes its messages along.
+        delete_conversation(root.clone(), "legacy".into()).unwrap();
+        assert!(list_conversations(root.clone()).unwrap().is_empty());
+        assert!(list_chat_messages(root, "legacy".into()).unwrap().is_empty());
+    }
+
+    #[test]
+    fn fresh_projects_start_without_conversations() {
+        let dir = temp_project();
+        let root = dir.to_string_lossy().to_string();
+        // Opening migrates to the latest schema; an empty book must not get
+        // a phantom legacy conversation.
+        assert!(list_conversations(root).unwrap().is_empty());
+    }
 }
