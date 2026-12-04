@@ -152,6 +152,10 @@ fi
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
+# mktemp dirs are 0700; apt's sandbox user `_apt` then cannot read the
+# downloaded bundle and falls back to "unsandboxed as root" (an N: notice).
+# The bundle is a public release artifact, so let the sandbox in.
+chmod 755 "$tmp"
 
 case "$family" in
   deb | rpm)
