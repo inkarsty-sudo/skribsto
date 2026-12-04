@@ -374,18 +374,23 @@ export function ChatPanel() {
                 </p>
                 {!editing ? (
                   <span className="flex shrink-0 gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
-                    <button
-                      type="button"
-                      className="btn-icon !h-5 !w-5"
-                      onClick={() => {
-                        setEditingId(message.id);
-                        setEditDraft(message.content);
-                      }}
-                      title={t("chat.editMessage")}
-                      aria-label={t("chat.editMessage")}
-                    >
-                      <Pencil className="h-3 w-3" aria-hidden />
-                    </button>
+                    {/* Only the author's own turns are editable: an edited
+                        assistant message would be re-sent as model output
+                        (backend enforces this too). */}
+                    {message.role === "user" ? (
+                      <button
+                        type="button"
+                        className="btn-icon !h-5 !w-5"
+                        onClick={() => {
+                          setEditingId(message.id);
+                          setEditDraft(message.content);
+                        }}
+                        title={t("chat.editMessage")}
+                        aria-label={t("chat.editMessage")}
+                      >
+                        <Pencil className="h-3 w-3" aria-hidden />
+                      </button>
+                    ) : null}
                     <button
                       type="button"
                       className="btn-icon !h-5 !w-5"

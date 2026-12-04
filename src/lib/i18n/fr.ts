@@ -202,6 +202,7 @@ export const fr: Record<string, string> = {
   "continuity.kind.object": "Objet",
   "continuity.kind.promise": "Promesse",
   "continuity.kind.rule": "Règle",
+  "continuity.kind.knowledge": "Savoir",
   "continuity.kind.other": "Autre",
   "continuity.refersTo": "Contredit",
   "continuity.fix": "Correctif",
