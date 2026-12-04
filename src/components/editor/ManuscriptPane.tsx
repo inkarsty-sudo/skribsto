@@ -6,6 +6,7 @@ import { useEditorStore } from "../../stores/editorStore";
 import { useI18n } from "../../lib/i18n";
 import type { DocumentNode } from "../../types";
 import { ManuscriptEditor } from "./ManuscriptEditor";
+import { SpellcheckControl } from "./SpellcheckControl";
 
 function breadcrumb(nodes: DocumentNode[], node: DocumentNode): string {
   const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -112,7 +113,10 @@ export function ManuscriptPane({ zen = false }: { zen?: boolean }) {
               <p className="truncate text-[11px] tracking-wide text-faint">
                 {breadcrumb(current.nodes, node)}
               </p>
-              <DetectorToggle />
+              <div className="flex shrink-0 items-center gap-1">
+                <SpellcheckControl />
+                <DetectorToggle />
+              </div>
             </div>
           )}
 

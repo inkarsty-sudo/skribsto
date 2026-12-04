@@ -18,7 +18,9 @@ within each group.
 8. Page-type views: ruled manuscript paper, A4/letter proofs
 9. Paragraph indents & first-line styles per book (Scrivener "manuscript format")
 10. Smart quotes / em-dash auto-correction toggle
-11. Selection spellcheck underline (system hunspell via worker)
+11. ✅ Spellcheck underline (typo-js engine; per-language hunspell dictionaries
+    downloaded from GitHub on first pick and cached; Story Bible names and an
+    ignore list are never flagged)
 12. Inline definitions: hover a Story Bible term, see its summary
 13. Writing time tracker per session (already stored — surface a timer ring)
 14. Session goal bar: "500 more words to today's goal" in the status bar

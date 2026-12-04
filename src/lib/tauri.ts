@@ -730,6 +730,39 @@ export async function whatifSimulate(args: {
 }
 
 // ---------------------------------------------------------------------------
+// Spellcheck
+// ---------------------------------------------------------------------------
+
+/** The cached dictionary pair for a language, if an earlier download left one. */
+export async function readCachedDictionary(
+  lang: string,
+): Promise<[string, string] | null> {
+  return invoke<[string, string] | null>("read_cached_dictionary", { lang });
+}
+
+/** Store a freshly downloaded dictionary pair under the OS cache directory. */
+export async function saveCachedDictionary(
+  lang: string,
+  aff: string,
+  dic: string,
+): Promise<void> {
+  return invoke<void>("save_cached_dictionary", { lang, aff, dic });
+}
+
+/** Words this project agreed to stop flagging. */
+export async function listSpellIgnores(root: string): Promise<string[]> {
+  return invoke<string[]>("list_spell_ignores", { root });
+}
+
+export async function addSpellIgnore(root: string, word: string): Promise<void> {
+  return invoke<void>("add_spell_ignore", { root, word });
+}
+
+export async function clearSpellIgnores(root: string): Promise<void> {
+  return invoke<void>("clear_spell_ignores", { root });
+}
+
+// ---------------------------------------------------------------------------
 // Snapshots and export (Phase 8)
 // ---------------------------------------------------------------------------
 

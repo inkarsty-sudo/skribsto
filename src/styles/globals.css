@@ -187,6 +187,16 @@ mark {
   background: var(--accent-soft);
 }
 
+/* Spellcheck: the classic wavy underline, theme-aware. */
+.pm-spell-bad {
+  text-decoration-line: underline;
+  text-decoration-style: wavy;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--danger);
+  cursor: pointer;
+}
+
 /* --------------------------------------------------------------------------
    Prose detector: one underline language, colored per rule. Severity picks
    the stroke — wavy for "reword this", dotted for "worth a look". The
