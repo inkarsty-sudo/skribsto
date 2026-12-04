@@ -110,7 +110,9 @@ mod tests {
 
     #[test]
     fn cached_dictionaries_round_trip_and_refuse_hostile_langs() {
-        let lang = format!("test-{}", ulid::Ulid::new());
+        // Real language codes are short (`es-MX`, `en-US`); the fixture must
+        // fit the same budget the sanitizer allows.
+        let lang = format!("test-{}", &ulid::Ulid::new().to_string()[..6]);
         assert!(read_cached_dictionary(lang.clone()).unwrap().is_none());
         save_cached_dictionary(
             lang.clone(),
