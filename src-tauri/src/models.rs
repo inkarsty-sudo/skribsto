@@ -375,6 +375,48 @@ pub struct SearchEverythingHit {
     pub conversation_id: Option<String>,
 }
 
+// ---------------------------------------------------------------------------
+// Knowledge & Secrets Engine (who knows what)
+// ---------------------------------------------------------------------------
+
+/// One tracked fact or secret in the Knowledge & Secrets Engine.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KnowledgeItem {
+    pub id: String,
+    pub title: String,
+    /// "secret" | "fact" | "foreshadow"
+    pub kind: String,
+    pub summary: String,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+/// One character's stance on one item. A row only exists for a real stance;
+/// "unknown" is the absence of a row.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KnowledgeCell {
+    /// "suspects" | "knows"
+    pub status: String,
+    /// Free-form note: where the reveal happened ("ch. 12", "the letter").
+    pub revealed_in: String,
+    pub updated_at: String,
+}
+
+/// The whole matrix in one payload. BTreeMap keeps the JSON deterministic —
+/// HashMap iteration order is random and would churn every diff.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KnowledgeMatrix {
+    pub items: Vec<KnowledgeItem>,
+    /// character_id → item_id → cell
+    pub states: std::collections::BTreeMap<
+        String,
+        std::collections::BTreeMap<String, KnowledgeCell>,
+    >,
+}
+
 
 // ---------------------------------------------------------------------------
 // AI engine (Phase 6)

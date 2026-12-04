@@ -3,6 +3,7 @@ import {
   BookMarked,
   Columns2,
   Download,
+  EyeOff,
   Library,
   ListTree,
   PanelRight,
@@ -37,6 +38,7 @@ import { ScriveningsView } from "../views/ScriveningsView";
 import { SplitView } from "../views/SplitView";
 import { TimelineView } from "../views/TimelineView";
 import { GraphView } from "../views/GraphView";
+import { KnowledgeView } from "../views/KnowledgeView";
 import { LanguagePicker } from "../ui/LanguagePicker";
 import { ExportDialog } from "./ExportDialog";
 
@@ -51,6 +53,7 @@ const VIEWS: {
   { id: "scrivenings", icon: ScrollText, labelKey: "view.scrivenings" },
   { id: "timeline", icon: Route, labelKey: "view.timeline" },
   { id: "graph", icon: Waypoints, labelKey: "view.graph" },
+  { id: "knowledge", icon: EyeOff, labelKey: "view.knowledge" },
   { id: "split", icon: Columns2, labelKey: "view.split" },
   { id: "codex", icon: BookMarked, labelKey: "view.codex" },
 ];
@@ -425,6 +428,7 @@ export function Workspace() {
         {viewMode === "scrivenings" && <ScriveningsView />}
         {viewMode === "timeline" && <TimelineView />}
         {viewMode === "graph" && <GraphView />}
+        {viewMode === "knowledge" && <KnowledgeView />}
         {viewMode === "split" && <SplitView />}
         {viewMode === "codex" && <CodexEntryEditor />}
 

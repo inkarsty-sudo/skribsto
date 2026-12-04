@@ -53,6 +53,11 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "codex_types",
         sql: include_str!("migrations/005_codex_types.sql"),
     },
+    Migration {
+        version: 6,
+        name: "knowledge",
+        sql: include_str!("migrations/006_knowledge.sql"),
+    },
 ];
 
 /// Resolve XDG Base Directory paths per the freedesktop spec, with a
