@@ -366,6 +366,8 @@ pub fn create_project(
         tense: None,
         style_dna: None,
         targets: None,
+        // Assigned on first cloud sync (see commands::sync).
+        sync_id: None,
         created_at: now_iso(),
         updated_at: now_iso(),
     };

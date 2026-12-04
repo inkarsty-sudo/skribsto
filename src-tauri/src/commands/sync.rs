@@ -544,7 +544,7 @@ fn write_file_if_newer(
     let path = safe_relative(root, rel)?;
     if let Ok(metadata) = std::fs::metadata(&path) {
         if let Ok(mtime) = metadata.modified() {
-            if system_time_to_rfc3339(mtime) >= updated_at {
+            if system_time_to_rfc3339(mtime).as_str() >= updated_at {
                 return Ok(false);
             }
         }
@@ -655,7 +655,7 @@ fn state_from_credentials() -> AppResult<SyncState> {
         configured,
         url: url.filter(|u| !u.trim().is_empty()),
         backend: if configured {
-            Some(credentials::backend_label(KEY_KEY))
+            Some(credentials::backend_label(KEY_KEY).to_string())
         } else {
             None
         },
@@ -818,8 +818,12 @@ pub async fn sync_project(root: String) -> AppResult<SyncReport> {
     cloud.delete_filtered("sync_records", &filter).await?;
 
     // --- pull (never deletes local data) ------------------------------------
+    // Fetch happens async WITHOUT the connection; applying it is synchronous.
+    // `&Connection` must never cross an await point (Connection is Send but
+    // not Sync, and command futures must be Send).
+    let state = fetch_cloud_state(&cloud, &sync_id).await?;
     let (pulled_files, pulled_records, project_updated) =
-        pull_into(&cloud, &root_path, &conn, &sync_id).await?;
+        apply_pulled(&root_path, &conn, &sync_id, &state)?;
 
     // --- remember when we last synced ---------------------------------------
     let at = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
@@ -844,21 +848,47 @@ pub async fn sync_project(root: String) -> AppResult<SyncReport> {
     })
 }
 
-/// Apply cloud state into the local project. Returns
+/// Everything the cloud holds for one project.
+///
+/// Fetched in one async burst so the SQLite connection is never borrowed
+/// across an `.await`: `rusqlite::Connection` is `Send` but not `Sync`, and
+/// Tauri command futures must be `Send` — holding `&Connection` over an
+/// await point fails the bound (learned the hard way in CI).
+struct PulledState {
+    project_row: Option<Value>,
+    files: Vec<Value>,
+    records: Vec<Value>,
+}
+
+async fn fetch_cloud_state(cloud: &Cloud, sync_id: &str) -> AppResult<PulledState> {
+    let projects = cloud
+        .get_all("sync_projects", &format!("id=eq.{sync_id}&select=*"))
+        .await?;
+    let files = cloud
+        .get_all("sync_files", &format!("project_id=eq.{sync_id}&select=*"))
+        .await?;
+    let records = cloud
+        .get_all("sync_records", &format!("project_id=eq.{sync_id}&select=*"))
+        .await?;
+    Ok(PulledState {
+        project_row: projects.into_iter().next(),
+        files,
+        records,
+    })
+}
+
+/// Apply the fetched cloud state. Returns
 /// (files written, records applied, project.json replaced).
-async fn pull_into(
-    cloud: &Cloud,
+fn apply_pulled(
     root_path: &Path,
     conn: &rusqlite::Connection,
     sync_id: &str,
+    state: &PulledState,
 ) -> AppResult<(usize, usize, bool)> {
     let mut project_updated = false;
 
     // project.json (carries Style DNA and targets)
-    let projects = cloud
-        .get_all("sync_projects", &format!("id=eq.{sync_id}&select=*"))
-        .await?;
-    if let Some(row) = projects.first() {
+    if let Some(row) = &state.project_row {
         let remote_updated = row.get("updated_at").and_then(Value::as_str).unwrap_or("");
         let local = read_meta(root_path)?;
         if remote_updated > local.updated_at.as_str() {
@@ -873,11 +903,8 @@ async fn pull_into(
     }
 
     // files, then rebuild the index from disk (house rule: .md is truth)
-    let remote_files = cloud
-        .get_all("sync_files", &format!("project_id=eq.{sync_id}&select=*"))
-        .await?;
     let mut pulled_files = 0usize;
-    for file in &remote_files {
+    for file in &state.files {
         let Some(rel) = file.get("path").and_then(Value::as_str) else {
             continue;
         };
@@ -901,14 +928,13 @@ async fn pull_into(
 
     // database-only records; conversations before messages (FK order),
     // trash last (needs the reindexed documents rows).
-    let remote_records = cloud
-        .get_all("sync_records", &format!("project_id=eq.{sync_id}&select=*"))
-        .await?;
     let mut pulled_records = 0usize;
     for kind in ["conversation", "message", "snapshot", "trash"] {
-        for record in remote_records.iter().filter(|r| {
-            r.get("kind").and_then(Value::as_str) == Some(kind)
-        }) {
+        for record in state
+            .records
+            .iter()
+            .filter(|r| r.get("kind").and_then(Value::as_str) == Some(kind))
+        {
             apply_record(conn, record)?;
             pulled_records += 1;
         }

@@ -1023,7 +1023,7 @@ mod tests {
         let db_path = crate::commands::project::project_db_path(&dir);
         std::fs::create_dir_all(db_path.parent().unwrap()).unwrap();
         {
-            let mut conn = rusqlite::Connection::open(&db_path).unwrap();
+            let conn = rusqlite::Connection::open(&db_path).unwrap();
             for migration in &crate::db::MIGRATIONS[..3] {
                 conn.execute_batch(migration.sql).unwrap();
             }
