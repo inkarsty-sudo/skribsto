@@ -35,6 +35,10 @@ pub enum AppError {
     /// AI provider problems (network, auth, bad JSON from model, ...).
     #[error("AI provider error: {message}")]
     Ai { message: String },
+
+    /// Cloud sync problems (network, rejected key, missing cloud schema).
+    #[error("Sync error: {message}")]
+    Sync { message: String },
 }
 
 impl AppError {
@@ -48,6 +52,7 @@ impl AppError {
             AppError::Validation { .. } => "validation",
             AppError::Config { .. } => "config",
             AppError::Ai { .. } => "ai",
+            AppError::Sync { .. } => "sync",
         }
     }
 
@@ -71,6 +76,12 @@ impl AppError {
 
     pub fn ai(message: impl Into<String>) -> Self {
         AppError::Ai {
+            message: message.into(),
+        }
+    }
+
+    pub fn sync(message: impl Into<String>) -> Self {
+        AppError::Sync {
             message: message.into(),
         }
     }

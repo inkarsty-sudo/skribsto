@@ -83,3 +83,11 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 export function useI18n(): I18nValue {
   return useContext(I18nContext);
 }
+
+/**
+ * Translate outside React (store toasts, error paths). Reads the persisted
+ * language fresh each call — cheap, and always current after a switch.
+ */
+export function translate(key: string): string {
+  return DICTS[detect()][key] ?? en[key] ?? key;
+}

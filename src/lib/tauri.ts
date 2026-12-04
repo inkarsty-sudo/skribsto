@@ -15,6 +15,7 @@ import type {
   AppInfo,
   AuditFinding,
   ChatTurn,
+  CloudProject,
   CodexEntry,
   CodexLink,
   ContextPreview,
@@ -30,12 +31,15 @@ import type {
   ProfileKind,
   ProfileTest,
   ProjectSummary,
+  ProjectSyncInfo,
   RecentProject,
   ReindexReport,
   SaveOutcome,
   SearchHit,
   SnapshotDetail,
   SnapshotMeta,
+  SyncReport,
+  SyncState,
   TransformAction,
 } from "../types";
 
@@ -629,4 +633,45 @@ export async function saveExportBinary(
     path,
     contentBase64,
   });
+}
+
+// ---------------------------------------------------------------------------
+// Cloud sync (Supabase)
+// ---------------------------------------------------------------------------
+
+export async function getSyncState(): Promise<SyncState> {
+  return invoke<SyncState>("get_sync_state");
+}
+
+/** Validates + connection-tests before storing; throws on failure. */
+export async function saveSyncCredentials(
+  url: string,
+  key: string,
+): Promise<SyncState> {
+  return invoke<SyncState>("save_sync_credentials", { url, key });
+}
+
+export async function clearSyncCredentials(): Promise<void> {
+  return invoke<void>("clear_sync_credentials");
+}
+
+export async function getProjectSync(root: string): Promise<ProjectSyncInfo> {
+  return invoke<ProjectSyncInfo>("get_project_sync", { root });
+}
+
+/** One push+pull cycle for a project. Push mirrors; pull never deletes. */
+export async function syncProject(root: string): Promise<SyncReport> {
+  return invoke<SyncReport>("sync_project", { root });
+}
+
+export async function listCloudProjects(): Promise<CloudProject[]> {
+  return invoke<CloudProject[]>("list_cloud_projects");
+}
+
+/** Downloads a cloud project into `parentDir`; returns the new folder. */
+export async function downloadCloudProject(
+  cloudId: string,
+  parentDir: string,
+): Promise<string> {
+  return invoke<string>("download_cloud_project", { cloudId, parentDir });
 }

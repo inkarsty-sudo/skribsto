@@ -24,6 +24,7 @@ import { BinderTree } from "../binder/BinderTree";
 import { CodexEntryEditor } from "../codex/CodexEntryEditor";
 import { CodexPanel } from "../codex/CodexPanel";
 import { CommandPalette } from "../layout/CommandPalette";
+import { SyncDialog } from "../sync/SyncDialog";
 import { StatusBar } from "../layout/StatusBar";
 import { ManuscriptPane } from "../editor/ManuscriptPane";
 import { InspectorPane } from "../inspector/InspectorPane";
@@ -114,6 +115,8 @@ export function Workspace() {
   const setViewMode = useUI((s) => s.setViewMode);
   const leftTab = useUI((s) => s.leftTab);
   const setLeftTab = useUI((s) => s.setLeftTab);
+  const syncOpen = useUI((s) => s.syncOpen);
+  const setSyncOpen = useUI((s) => s.setSyncOpen);
 
   const liveWords = useEditorStore((s) => s.liveWords);
 
@@ -386,6 +389,7 @@ export function Workspace() {
       <StatusBar />
       <CommandPalette />
       <ExportDialog open={exportOpen} onOpenChange={setExportOpen} />
+      <SyncDialog open={syncOpen} onOpenChange={setSyncOpen} />
     </div>
   );
 }

@@ -722,6 +722,7 @@ mod tests {
             tense: None,
             style_dna: None,
             targets: None,
+            sync_id: None,
             created_at: String::new(),
             updated_at: String::new(),
         }

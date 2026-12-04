@@ -11,4 +11,5 @@ pub mod settings;
 pub mod snapshots;
 pub mod slop;
 pub mod stats;
+pub mod sync;
 pub mod system;
