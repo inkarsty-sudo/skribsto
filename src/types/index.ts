@@ -335,6 +335,7 @@ export type EditorViewMode =
   | "timeline"
   | "graph"
   | "knowledge"
+  | "whatif"
   | "codex";
 
 export type ViewMode = EditorViewMode;
@@ -466,6 +467,17 @@ export interface ContinuityFinding {
   explanation: string;
   /** One concrete, minimal fix. */
   fix: string;
+}
+
+/** One ripple effect from the What-if simulator (backend-normalised). */
+export interface WhatIfEffect {
+  kind: "character" | "faction" | "plot" | "timeline" | "knowledge" | "rule";
+  /** The person, group, thread or rule it lands on ("" when general). */
+  subject: string;
+  effect: string;
+  severity: "minor" | "moderate" | "major";
+  /** One concrete follow-up the author might want to write ("" when none). */
+  action: string;
 }
 
 export type TransformAction =

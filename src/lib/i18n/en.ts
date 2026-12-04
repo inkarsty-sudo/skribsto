@@ -44,6 +44,7 @@ export const en: Record<string, string> = {
   "view.timeline": "Timeline",
   "view.graph": "Story Graph",
   "view.knowledge": "Knowledge",
+  "view.whatif": "What-if",
   "view.codex": "Codex",
   "view.group": "Views",
 
@@ -99,6 +100,41 @@ export const en: Record<string, string> = {
   "knowledge.noItems": "Nothing tracked yet. Add the first secret, fact, or foreshadow.",
   "knowledge.revealedIn": "Revealed in",
   "knowledge.confirmDelete": "Delete this item and every stance on it?",
+
+  // ---- what-if simulator ---------------------------------------------------
+  "whatif.heading": "What-if Simulator",
+  "whatif.hypothesisLabel": "Hypothesis",
+  "whatif.placeholder":
+    "Pose a hypothetical change — what if X had happened instead?",
+  "whatif.run": "Simulate",
+  "whatif.running": "Mapping the ripples…",
+  "whatif.cancel": "Stop",
+  "whatif.empty":
+    "Nothing simulated yet. Pose a hypothesis — the simulator reads your Story Bible, knowledge matrix and outline, and maps what the change would ripple into.",
+  "whatif.noRipples":
+    "No ripples found — this change touches nothing in your story facts.",
+  "whatif.noRippleToast": "No ripples found.",
+  "whatif.doneToast": "Mapped {n} ripple(s).",
+  "whatif.stale":
+    "The hypothesis changed since the last run — simulate again for fresh ripples.",
+  "whatif.hint":
+    "Facts come from your Story Bible, knowledge matrix and outline. Results are suggestions: nothing is written to your project.",
+  "whatif.actionLabel": "Follow-up:",
+  "whatif.severity.major": "Major",
+  "whatif.severity.moderate": "Moderate",
+  "whatif.severity.minor": "Minor",
+  "whatif.kind.character": "Character",
+  "whatif.kind.faction": "Faction",
+  "whatif.kind.plot": "Plot",
+  "whatif.kind.timeline": "Timeline",
+  "whatif.kind.knowledge": "Knowledge",
+  "whatif.kind.rule": "Rule",
+  "whatif.example1": "What if the mentor had died in chapter one instead?",
+  "whatif.example1Short": "Mentor dies early",
+  "whatif.example2": "What if the secret was revealed in public?",
+  "whatif.example2Short": "Secret goes public",
+  "whatif.example3": "What if the rival switched sides and joined us?",
+  "whatif.example3Short": "Rival switches sides",
 
   // ---- workspace top bar ---------------------------------------------------
   "workspace.shelf": "Shelf",

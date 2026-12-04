@@ -12,3 +12,4 @@ pub mod context;
 pub mod continuity;
 pub mod credentials;
 pub mod providers;
+pub mod whatif;

@@ -638,6 +638,24 @@ pub struct ContinuityFinding {
     pub fix: String,
 }
 
+/// One ripple effect from the What-if simulator (wishlist: What-if
+/// Simulator). Nothing is persisted — the panel shows them, the author
+/// decides what (if anything) to write.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WhatIfEffect {
+    /// "character" | "faction" | "plot" | "timeline" | "knowledge" | "rule"
+    pub kind: String,
+    /// The person, group, thread or rule the effect lands on ("" when general).
+    pub subject: String,
+    /// The ripple itself, one or two sentences.
+    pub effect: String,
+    /// "minor" | "moderate" | "major"
+    pub severity: String,
+    /// One concrete follow-up the author might want to write.
+    pub action: String,
+}
+
 // ---------------------------------------------------------------------------
 // Snapshots (Phase 8): per-scene version history. `content` is the Markdown
 // body WITHOUT frontmatter — the same string the editor round-trips.
