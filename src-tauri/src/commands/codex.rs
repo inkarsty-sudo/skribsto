@@ -357,29 +357,19 @@ pub fn entry_mentions(root: String, entry_id: String) -> AppResult<Vec<EntryAppe
     let entry = fetch_entry(&conn, &entry_id)?;
 
     // Needles: the name plus every alias, lowercased and de-duplicated.
-    // Longest first, then drop any needle contained in a longer one so
-    // "Ann" never double-counts inside "Anna".
-    let mut candidates: Vec<String> = vec![entry.name.trim().to_lowercase()];
+    // No substring filtering is needed: the word-boundary matcher in
+    // count_mentions already refuses "Ann" inside "Anna" (the following
+    // letter is alphanumeric), and dropping shorter needles would blind
+    // the scan to legitimate standalone mentions like "El".
+    let mut needles: Vec<String> = vec![entry.name.trim().to_lowercase()];
     let aliases: Vec<String> =
         serde_json::from_str(&entry.aliases_json).unwrap_or_default();
     for alias in aliases {
         let trimmed = alias.trim().to_lowercase();
-        if !trimmed.is_empty() && !candidates.contains(&trimmed) {
-            candidates.push(trimmed);
+        if !trimmed.is_empty() && !needles.contains(&trimmed) {
+            needles.push(trimmed);
         }
     }
-    candidates.sort_by_key(|candidate| std::cmp::Reverse(candidate.chars().count()));
-    candidates.dedup();
-    let needles: Vec<String> = candidates
-        .iter()
-        .filter(|needle| {
-            !candidates.iter().any(|other| {
-                other.as_str() != needle.as_str()
-                    && other.contains(needle.as_str())
-            })
-        })
-        .cloned()
-        .collect();
     if needles.is_empty() {
         return Ok(Vec::new());
     }
