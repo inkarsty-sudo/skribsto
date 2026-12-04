@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, Link2, Plus, Trash2, X } from "lucide-react";
 import { useCodex } from "../../stores/codexStore";
+import { useProject } from "../../stores/projectStore";
 import { useUI } from "../../stores/uiStore";
 import { useI18n } from "../../lib/i18n";
-import type { CodexEntryType, InjectMode } from "../../types";
+import { entryMentions, formatTauriError } from "../../lib/tauri";
+import type { CodexEntryType, EntryAppearance, InjectMode } from "../../types";
 
 interface Draft {
   name: string;
@@ -106,6 +108,8 @@ export function CodexEntryEditor() {
   const [linkTarget, setLinkTarget] = useState("");
   const [linkLabel, setLinkLabel] = useState("related");
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [appearances, setAppearances] = useState<EntryAppearance[] | null>(null);
+  const [appearancesError, setAppearancesError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!entry) {
@@ -120,6 +124,32 @@ export function CodexEntryEditor() {
       Object.entries(next.traits).map(([key, value]) => ({ key, value })),
     );
     setConfirmDelete(false);
+  }, [entry?.id]);
+
+  // The appearance map: where this entry shows up across the whole book.
+  // Scanned locally from the .md files; refreshed whenever the entry opens.
+  useEffect(() => {
+    if (!entry) {
+      setAppearances(null);
+      setAppearancesError(null);
+      return;
+    }
+    const root = useProject.getState().current?.root;
+    if (!root) return;
+    let cancelled = false;
+    setAppearances(null);
+    setAppearancesError(null);
+    void entryMentions(root, entry.id).then(
+      (report) => {
+        if (!cancelled) setAppearances(report);
+      },
+      (err) => {
+        if (!cancelled) setAppearancesError(formatTauriError(err));
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
   }, [entry?.id]);
 
   if (!entry || !draft) {
@@ -153,6 +183,10 @@ export function CodexEntryEditor() {
   const incoming = (links ?? []).filter((l) => l.targetId === entry.id);
   const nameOf = (id: string) =>
     entries?.find((e) => e.id === id)?.name ?? t("codex.unknown");
+  const totalMentions = (appearances ?? []).reduce(
+    (sum, appearance) => sum + appearance.count,
+    0,
+  );
 
   const onSave = async () => {
     const ok = await save(entry.id, current);
@@ -367,6 +401,53 @@ export function CodexEntryEditor() {
                 <Link2 className="h-4 w-4" aria-hidden />
               </button>
             </div>
+          </div>
+
+          <div className="mt-8">
+            <span className="label-caps flex items-baseline justify-between">
+              {t("codex.mentions")}
+              {appearances && appearances.length > 0 ? (
+                <span className="font-mono text-[10px] normal-case text-faint">
+                  {t("codex.mentionsSummary")
+                    .replace("{count}", String(totalMentions))
+                    .replace("{docs}", String(appearances.length))}
+                </span>
+              ) : null}
+            </span>
+            {appearancesError ? (
+              <p className="mt-1.5 text-xs text-danger">{appearancesError}</p>
+            ) : appearances === null ? (
+              <p className="mt-1.5 font-serif text-sm italic text-faint">
+                {t("codex.mentionsReading")}
+              </p>
+            ) : appearances.length === 0 ? (
+              <p className="mt-1.5 font-serif text-sm italic leading-6 text-faint">
+                {t("codex.mentionsEmpty")}
+              </p>
+            ) : (
+              <ul className="mt-2 max-h-56 space-y-0.5 overflow-y-auto pr-1">
+                {appearances.map((appearance) => (
+                  <li key={appearance.docId}>
+                    <button
+                      type="button"
+                      className="flex w-full items-baseline gap-2 rounded px-1 py-0.5 text-left text-sm transition-colors hover:bg-layer-2"
+                      title={t("codex.jumpToDoc")}
+                      onClick={() => {
+                        useUI.getState().setViewMode("editor");
+                        void useProject.getState().select(appearance.docId);
+                      }}
+                    >
+                      <span className="min-w-0 flex-1 truncate text-muted">
+                        {appearance.title}
+                      </span>
+                      <span className="shrink-0 font-mono text-[10px] text-faint">
+                        {appearance.count}×
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
 
           <div className="mt-10 flex items-center gap-3 border-t border-edge pt-4">

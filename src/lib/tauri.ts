@@ -19,6 +19,7 @@ import type {
   CloudProject,
   CodexEntry,
   CodexLink,
+  EntryAppearance,
   ContextPreview,
   DailyStat,
   DbStatus,
@@ -281,6 +282,17 @@ export async function unlinkCodex(
     sourceId: sourceId,
     targetId: targetId,
     relationLabel: relationLabel,
+  });
+}
+
+/** Where one Story Bible entry shows up across the whole book. */
+export async function entryMentions(
+  root: string,
+  entryId: string,
+): Promise<EntryAppearance[]> {
+  return invoke<EntryAppearance[]>("entry_mentions", {
+    root,
+    entryId: entryId,
   });
 }
 

@@ -9,7 +9,7 @@ use rusqlite::{params, Connection, Row};
 use crate::commands::project::{expand_tilde, open_project_conn};
 use crate::error::{AppError, AppResult};
 use crate::fs::markdown::{Frontmatter, FmValue};
-use crate::models::{CodexEntry, CodexEntryType, CodexLink, InjectMode};
+use crate::models::{CodexEntry, CodexEntryType, CodexLink, EntryAppearance, InjectMode};
 
 const CODEX_COLS: &str = "id, entry_type, name, aliases_json, summary, traits_json, \
                           notes, inject_mode, image_path, file_path, created_at, updated_at";
@@ -320,6 +320,103 @@ pub fn unlink_codex(
     Ok(())
 }
 
+/// Count word-boundary-safe occurrences of every needle. The text must be
+/// pre-lowercased; the boundary check uses Unicode alphanumerics so accented
+/// names behave in French as well as English.
+fn count_mentions(lowered: &str, needles: &[String]) -> u32 {
+    let chars: Vec<char> = lowered.chars().collect();
+    let mut total = 0u32;
+    for needle in needles {
+        let nchars: Vec<char> = needle.chars().collect();
+        if nchars.is_empty() || nchars.len() > chars.len() {
+            continue;
+        }
+        for i in 0..=(chars.len() - nchars.len()) {
+            if chars[i..i + nchars.len()] != nchars[..] {
+                continue;
+            }
+            let before_ok = i == 0 || !chars[i - 1].is_alphanumeric();
+            let end = i + nchars.len();
+            let after_ok = end == chars.len() || !chars[end].is_alphanumeric();
+            if before_ok && after_ok {
+                total += 1;
+            }
+        }
+    }
+    total
+}
+
+/// Scan the whole book for mentions of one Story Bible entry (its name plus
+/// every alias) and report where it shows up. Story prose lives in `.md`
+/// files, so this reads them from disk; research notes and trashed documents
+/// are skipped. Cheap at book scale — a few megabytes, one pass.
+#[tauri::command]
+pub fn entry_mentions(root: String, entry_id: String) -> AppResult<Vec<EntryAppearance>> {
+    let dir = expand_tilde(&root);
+    let conn = open_project_conn(&dir)?;
+    let entry = fetch_entry(&conn, &entry_id)?;
+
+    // Needles: the name plus every alias, lowercased and de-duplicated.
+    // Longest first, then drop any needle contained in a longer one so
+    // "Ann" never double-counts inside "Anna".
+    let mut candidates: Vec<String> = vec![entry.name.trim().to_lowercase()];
+    let aliases: Vec<String> =
+        serde_json::from_str(&entry.aliases_json).unwrap_or_default();
+    for alias in aliases {
+        let trimmed = alias.trim().to_lowercase();
+        if !trimmed.is_empty() && !candidates.contains(&trimmed) {
+            candidates.push(trimmed);
+        }
+    }
+    candidates.sort_by_key(|candidate| std::cmp::Reverse(candidate.chars().count()));
+    candidates.dedup();
+    let needles: Vec<String> = candidates
+        .iter()
+        .filter(|needle| {
+            !candidates.iter().any(|other| {
+                other.as_str() != needle.as_str()
+                    && other.contains(needle.as_str())
+            })
+        })
+        .cloned()
+        .collect();
+    if needles.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let mut stmt = conn.prepare(
+        "SELECT id, title, doc_type, file_path FROM documents
+          WHERE deleted_at IS NULL AND doc_type != 'research' AND file_path != ''
+          ORDER BY sort_order",
+    )?;
+    let docs = stmt.query_map([], |row| {
+        Ok((
+            row.get::<_, String>(0)?,
+            row.get::<_, String>(1)?,
+            row.get::<_, String>(2)?,
+            row.get::<_, String>(3)?,
+        ))
+    })?;
+
+    let mut appearances = Vec::new();
+    for doc in docs {
+        let (doc_id, title, doc_type, file_path) = doc?;
+        let Ok(raw) = std::fs::read_to_string(dir.join(&file_path)) else {
+            continue; // Unwritten page or missing file: zero mentions.
+        };
+        let count = count_mentions(&raw.to_lowercase(), &needles);
+        if count > 0 {
+            appearances.push(EntryAppearance {
+                doc_id,
+                title,
+                doc_type,
+                count,
+            });
+        }
+    }
+    Ok(appearances)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -421,5 +518,103 @@ mod tests {
                 .unwrap();
             assert_eq!(remaining, 0);
         }
+    }
+
+    #[test]
+    fn entry_mentions_scans_the_book() {
+        let dir = temp_project();
+        let root = dir.to_string_lossy().to_string();
+        let entry =
+            create_codex(root.clone(), "character".into(), "Elara".into()).unwrap();
+
+        // An alias pair plus the document zoo: two story chapters, one
+        // trashed scene, one research note.
+        {
+            let conn = open_project_conn(&dir).unwrap();
+            conn.execute(
+                "UPDATE codex_entries SET aliases_json = '[\"El\", \"Lara\"]' WHERE id = ?1",
+                params![entry.id],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO documents (id, doc_type, title, sort_order, file_path)
+                 VALUES ('d1', 'chapter', 'One', 1, 'manuscript/one.md')",
+                [],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO documents (id, doc_type, title, sort_order, file_path)
+                 VALUES ('d2', 'chapter', 'Two', 2, 'manuscript/two.md')",
+                [],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO documents (id, doc_type, title, sort_order, file_path, deleted_at)
+                 VALUES ('d3', 'scene', 'Gone', 3, 'manuscript/gone.md', '2024-01-01T00:00:00Z')",
+                [],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO documents (id, doc_type, title, sort_order, file_path)
+                 VALUES ('d4', 'research', 'Notes', 4, 'research/notes.md')",
+                [],
+            )
+            .unwrap();
+        }
+        std::fs::create_dir_all(dir.join("manuscript")).unwrap();
+        std::fs::create_dir_all(dir.join("research")).unwrap();
+        std::fs::write(
+            dir.join("manuscript/one.md"),
+            "Elara crossed the bridge. ELARA waited. elara smiled.\n",
+        )
+        .unwrap();
+        std::fs::write(dir.join("manuscript/two.md"), "Nothing here but Lara and El.\n")
+            .unwrap();
+        std::fs::write(dir.join("manuscript/gone.md"), "Elara everywhere in the trash.\n")
+            .unwrap();
+        std::fs::write(dir.join("research/notes.md"), "Elara research notes.\n").unwrap();
+
+        let report = entry_mentions(root, entry.id).unwrap();
+        // Case-insensitive in d1 (3), aliases in d2 (2); trashed and
+        // research never appear.
+        assert_eq!(report.len(), 2);
+        assert_eq!(report[0].doc_id, "d1");
+        assert_eq!(report[0].count, 3);
+        assert_eq!(report[1].doc_id, "d2");
+        assert_eq!(report[1].count, 2);
+    }
+
+    #[test]
+    fn substring_aliases_do_not_double_count() {
+        let dir = temp_project();
+        let root = dir.to_string_lossy().to_string();
+        let entry =
+            create_codex(root.clone(), "character".into(), "Anna".into()).unwrap();
+        {
+            let conn = open_project_conn(&dir).unwrap();
+            conn.execute(
+                "UPDATE codex_entries SET aliases_json = '[\"Ann\"]' WHERE id = ?1",
+                params![entry.id],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO documents (id, doc_type, title, sort_order, file_path)
+                 VALUES ('d1', 'chapter', 'One', 1, 'manuscript/one.md')",
+                [],
+            )
+            .unwrap();
+        }
+        std::fs::create_dir_all(dir.join("manuscript")).unwrap();
+        // "Anna" twice; the shorter alias must not fire inside it, and a
+        // word-boundary miss ("Annabelle") must not count either.
+        std::fs::write(
+            dir.join("manuscript/one.md"),
+            "Anna walked. anna ran. Annabelle watched.\n",
+        )
+        .unwrap();
+
+        let report = entry_mentions(root, entry.id).unwrap();
+        assert_eq!(report.len(), 1);
+        assert_eq!(report[0].count, 2);
     }
 }

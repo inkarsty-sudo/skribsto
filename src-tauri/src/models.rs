@@ -172,6 +172,18 @@ pub struct CodexLink {
     pub relation_label: String,
 }
 
+/// One book document where a Story Bible entry is mentioned (name or
+/// alias), with a word-boundary-safe occurrence count.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EntryAppearance {
+    pub doc_id: String,
+    pub title: String,
+    /// "part" | "chapter" | "scene" (research notes are never scanned).
+    pub doc_type: String,
+    pub count: u32,
+}
+
 // ---------------------------------------------------------------------------
 // Snapshots, stats, diagnostics
 // ---------------------------------------------------------------------------
