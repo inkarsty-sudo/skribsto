@@ -8,6 +8,10 @@ All notable changes to Skribsto are documented here. The format follows
 
 ### Added
 
+- **All ten spellcheck dictionaries ship inside the app** (en-US, fr, de,
+  es-MX, it, pt, nl, ru, cs, pl) — no system hunspell packages, no
+  first-run download; a jsDelivr → raw-GitHub mirror remains only for
+  future languages.
 - **DOCX export** — a fifth export format alongside Markdown, plain text,
   styled HTML and EPUB (Word/LibreOffice-compatible `.docx`).
 - Unit tests for the Web Worker prose detector and the i18n contract

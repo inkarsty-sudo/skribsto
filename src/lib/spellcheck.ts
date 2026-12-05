@@ -1,29 +1,53 @@
 /**
  * The spellcheck engine: language list, dictionary acquisition, word checks.
  *
- * English ships bundled with typo-js; every other language is a hunspell
- * dictionary pair (.aff + .dic) downloaded from the public
- * wooorm/dictionaries repository on GitHub the first time the author picks
- * it, then cached in the OS cache directory so switching back is instant.
- * Checking itself is synchronous (trie lookups); only the download is async.
+ * Every language the picker offers ships INSIDE the app — no system
+ * packages, no "install dictionaries" step, no network on first use:
+ *
+ * - English comes from typo-js's own en_US pair (bundled by Vite);
+ * - the other nine are hunspell pairs vendored from the wooorm
+ *   dictionaries npm packages under src/assets/dictionaries/<lang>/,
+ *   each with its license file alongside (see that folder's README).
+ *
+ * A mirrored network path (jsDelivr → raw GitHub → OS cache) remains only
+ * as a safety net for future languages added to SPELL_LANGS without a
+ * bundled pair. Checking itself is synchronous (trie lookups); loading a
+ * bundled pair is two asset fetches from the app's own origin.
  */
 import { Typo } from "typo-js";
 import enAffUrl from "typo-js/dictionaries/en_US/en_US.aff?url";
 import enDicUrl from "typo-js/dictionaries/en_US/en_US.dic?url";
+import csAffUrl from "../assets/dictionaries/cs/index.aff?url";
+import csDicUrl from "../assets/dictionaries/cs/index.dic?url";
+import deAffUrl from "../assets/dictionaries/de/index.aff?url";
+import deDicUrl from "../assets/dictionaries/de/index.dic?url";
+import esMxAffUrl from "../assets/dictionaries/es-MX/index.aff?url";
+import esMxDicUrl from "../assets/dictionaries/es-MX/index.dic?url";
+import frAffUrl from "../assets/dictionaries/fr/index.aff?url";
+import frDicUrl from "../assets/dictionaries/fr/index.dic?url";
+import itAffUrl from "../assets/dictionaries/it/index.aff?url";
+import itDicUrl from "../assets/dictionaries/it/index.dic?url";
+import nlAffUrl from "../assets/dictionaries/nl/index.aff?url";
+import nlDicUrl from "../assets/dictionaries/nl/index.dic?url";
+import plAffUrl from "../assets/dictionaries/pl/index.aff?url";
+import plDicUrl from "../assets/dictionaries/pl/index.dic?url";
+import ptAffUrl from "../assets/dictionaries/pt/index.aff?url";
+import ptDicUrl from "../assets/dictionaries/pt/index.dic?url";
+import ruAffUrl from "../assets/dictionaries/ru/index.aff?url";
+import ruDicUrl from "../assets/dictionaries/ru/index.dic?url";
 import { readCachedDictionary, saveCachedDictionary } from "./tauri";
 
 export interface SpellLang {
-  /** Cache key, setting value, and the typo dictionary name. */
+  /** Setting value and dictionary key. */
   id: string;
-  /** Directory inside wooorm/dictionaries on GitHub. */
+  /** Directory inside wooorm/dictionaries — mirror fallback only. */
   dir: string;
   /** Native-language label — language names are not translated. */
   label: string;
-  bundled?: boolean;
 }
 
 export const SPELL_LANGS: SpellLang[] = [
-  { id: "en-US", dir: "en", label: "English (US)", bundled: true },
+  { id: "en-US", dir: "en", label: "English (US)" },
   { id: "fr", dir: "fr", label: "Français" },
   { id: "de", dir: "de", label: "Deutsch" },
   { id: "es-MX", dir: "es-MX", label: "Español" },
@@ -37,8 +61,29 @@ export const SPELL_LANGS: SpellLang[] = [
 
 export const DEFAULT_SPELL_LANG = "en-US";
 
-const RAW_BASE =
-  "https://raw.githubusercontent.com/wooorm/dictionaries/main/dictionaries";
+/** Pairs shipped with the app: language id → bundled asset URLs. */
+const BUNDLED: Record<string, { aff: string; dic: string }> = {
+  "en-US": { aff: enAffUrl, dic: enDicUrl },
+  fr: { aff: frAffUrl, dic: frDicUrl },
+  de: { aff: deAffUrl, dic: deDicUrl },
+  "es-MX": { aff: esMxAffUrl, dic: esMxDicUrl },
+  it: { aff: itAffUrl, dic: itDicUrl },
+  pt: { aff: ptAffUrl, dic: ptDicUrl },
+  nl: { aff: nlAffUrl, dic: nlDicUrl },
+  ru: { aff: ruAffUrl, dic: ruDicUrl },
+  cs: { aff: csAffUrl, dic: csDicUrl },
+  pl: { aff: plAffUrl, dic: plDicUrl },
+};
+
+/**
+ * Mirrors for future languages without a bundled pair: jsDelivr first (a
+ * CDN reachable where raw.githubusercontent.com often is not), raw GitHub
+ * second. Results still land in the OS cache so the pair is fetched once.
+ */
+const MIRRORS = [
+  "https://cdn.jsdelivr.net/gh/wooorm/dictionaries@main/dictionaries",
+  "https://raw.githubusercontent.com/wooorm/dictionaries/main/dictionaries",
+];
 
 /** Parsed dictionaries, one per language, for the lifetime of the tab. */
 const loaded = new Map<string, Typo>();
@@ -83,10 +128,28 @@ async function fetchText(url: string): Promise<string> {
   return response.text();
 }
 
+/** Try each mirror in order; the first complete pair wins. */
+async function fetchMirrored(dir: string): Promise<[string, string]> {
+  let last: Error = new Error("no dictionary mirror answered");
+  for (const base of MIRRORS) {
+    try {
+      const [aff, dic] = await Promise.all([
+        fetchText(`${base}/${dir}/index.aff`),
+        fetchText(`${base}/${dir}/index.dic`),
+      ]);
+      return [aff, dic];
+    } catch (err) {
+      last = err instanceof Error ? err : new Error(String(err));
+    }
+  }
+  throw last;
+}
+
 /**
- * The dictionary for a language: bundled for English, OS cache (desktop) or
- * GitHub download for everything else. Throws when the download fails — the
- * store turns that into a status line; the app never crashes on it.
+ * The dictionary for a language. Bundled pairs (all ten the picker offers)
+ * load from the app's own assets — offline, instantly. Anything else goes
+ * OS cache (desktop) → mirror download. Throws when even that fails; the
+ * store turns that into a status line, the app never crashes on it.
  */
 export async function loadDictionary(langId: string): Promise<Typo> {
   const hit = loaded.get(langId);
@@ -96,19 +159,20 @@ export async function loadDictionary(langId: string): Promise<Typo> {
 
   let aff: string;
   let dic: string;
-  if (lang.bundled) {
-    [aff, dic] = await Promise.all([fetchText(enAffUrl), fetchText(enDicUrl)]);
+  const bundled = BUNDLED[langId];
+  if (bundled) {
+    [aff, dic] = await Promise.all([
+      fetchText(bundled.aff),
+      fetchText(bundled.dic),
+    ]);
   } else {
     // Desktop reads the OS cache first; in the browser preview the invoke
-    // fails and we fall straight through to the network.
+    // fails and we fall straight through to the mirrors.
     const cached = await readCachedDictionary(langId).catch(() => null);
     if (cached) {
       [aff, dic] = cached;
     } else {
-      [aff, dic] = await Promise.all([
-        fetchText(`${RAW_BASE}/${lang.dir}/index.aff`),
-        fetchText(`${RAW_BASE}/${lang.dir}/index.dic`),
-      ]);
+      [aff, dic] = await fetchMirrored(lang.dir);
       await saveCachedDictionary(langId, aff, dic).catch(() => {});
     }
   }
@@ -121,8 +185,7 @@ export async function loadDictionary(langId: string): Promise<Typo> {
   return typo;
 }
 
-/**
- * Candidate words: letters, apostrophes and hyphens, two characters up.
+/** Candidate words: letters, apostrophes and hyphens, two characters up.
  * Digits join a run ("42nd" stays one token) and tokens carrying a digit are
  * rejected below — a date or a room number is not a spelling mistake.
  */
