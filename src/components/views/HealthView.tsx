@@ -173,12 +173,20 @@ export function HealthView() {
             {t("health.ready").replace("{p}", String(stats.readiness))}
           </span>
           <span className={chip}>
-            {t("health.words")
-              .replace("{n}", stats.words.toLocaleString("en-US"))
-              .replace("{m}", stats.target.toLocaleString("en-US"))}
+            {stats.target > 0
+              ? t("health.words")
+                  .replace("{n}", stats.words.toLocaleString("en-US"))
+                  .replace("{m}", stats.target.toLocaleString("en-US"))
+              : t("health.wordsOnly").replace(
+                  "{n}",
+                  stats.words.toLocaleString("en-US"),
+                )}
           </span>
           <span className={chip}>
-            {t("health.scenes").replace("{n}", String(scenes.length))}
+            {t(scenes.length === 1 ? "health.scene" : "health.scenes").replace(
+              "{n}",
+              String(scenes.length),
+            )}
           </span>
         </div>
       </div>
@@ -272,10 +280,12 @@ export function HealthView() {
                 <li className="flex items-baseline justify-between gap-2">
                   <span className="text-muted">{t("health.plotBeats")}</span>
                   <span className="font-mono text-[10px] text-faint">
-                    {t("health.plotCovered")
-                      .replace("{covered}", String(coveredBeats))
-                      .replace("{total}", String(beats.length))
-                      .replace("{placed}", String(placedScenes))}
+                    {beats.length === 0
+                      ? t("health.plotNone")
+                      : t("health.plotCovered")
+                          .replace("{covered}", String(coveredBeats))
+                          .replace("{total}", String(beats.length))
+                          .replace("{placed}", String(placedScenes))}
                   </span>
                 </li>
               </ul>

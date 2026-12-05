@@ -138,6 +138,35 @@ impl LineBuffer {
 
 async fn error_detail(response: reqwest::Response) -> String {
     let body = response.text().await.unwrap_or_default();
+    human_error_detail(&body)
+}
+
+/// Providers answer with JSON error envelopes ({"error":{"message":…}}).
+/// Pull the human sentence out instead of dumping the payload at the user.
+fn human_error_detail(body: &str) -> String {
+    if let Ok(value) = serde_json::from_str::<Value>(body) {
+        let msg = value
+            .get("error")
+            .map(|e| {
+                e.get("message")
+                    .and_then(Value::as_str)
+                    .map(str::to_string)
+                    .unwrap_or_else(|| match e {
+                        Value::String(s) => s.clone(),
+                        other => other.to_string(),
+                    })
+            })
+            .or_else(|| {
+                value
+                    .get("message")
+                    .and_then(Value::as_str)
+                    .map(str::to_string)
+            });
+        if let Some(msg) = msg {
+            let collapsed = msg.split_whitespace().collect::<Vec<_>>().join(" ");
+            return collapsed.chars().take(280).collect();
+        }
+    }
     let collapsed = body.split_whitespace().collect::<Vec<_>>().join(" ");
     collapsed.chars().take(280).collect()
 }

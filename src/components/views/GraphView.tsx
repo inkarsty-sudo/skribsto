@@ -262,13 +262,13 @@ export function GraphView() {
 
   const posOf = (id: string): Pt => overrides[id] ?? layout.get(id) ?? { x: 0, y: 0 };
 
-  const fitView = (onlyVisible: boolean) => {
+  const fitView = (onlyVisible: boolean): boolean => {
     const svg = svgRef.current;
-    if (!svg) return;
+    if (!svg) return false;
     const ids = onlyVisible ? [...visibleIds] : [...layout.keys()];
-    if (ids.length === 0) return;
+    if (ids.length === 0) return false;
     const rect = svg.getBoundingClientRect();
-    if (rect.width === 0 || rect.height === 0) return;
+    if (rect.width === 0 || rect.height === 0) return false;
     let minX = Infinity;
     let minY = Infinity;
     let maxX = -Infinity;
@@ -294,14 +294,18 @@ export function GraphView() {
       x: rect.width / 2 - ((minX + maxX) / 2) * k,
       y: rect.height / 2 - ((minY + maxY) / 2) * k,
     });
+    return true;
   };
 
-  // Fit once, when the first stars arrive.
+  // Fit once, when the first stars arrive. Only mark fitted when the fit
+  // actually applied — a zero-size canvas on the first frame used to burn
+  // the flag and leave the graph parked in a corner forever.
   useEffect(() => {
-    if (!fittedRef.current && layout.size > 0) {
-      fittedRef.current = true;
-      fitView(true);
-    }
+    if (fittedRef.current || layout.size === 0) return;
+    const raf = requestAnimationFrame(() => {
+      if (fitView(true)) fittedRef.current = true;
+    });
+    return () => cancelAnimationFrame(raf);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layout]);
 

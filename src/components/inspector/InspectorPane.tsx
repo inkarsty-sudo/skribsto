@@ -188,7 +188,7 @@ export function InspectorPane() {
                 </div>
                 <div className="flex justify-between gap-2">
                   <dt className="text-faint">{t("inspector.type")}</dt>
-                  <dd className="text-muted">{node.docType}</dd>
+                  <dd className="text-muted">{t(`binder.type.${node.docType}`)}</dd>
                 </div>
                 <div className="flex justify-between gap-2">
                   <dt className="text-faint">{t("inspector.updated")}</dt>

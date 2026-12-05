@@ -20,6 +20,58 @@ Skribsto aims to rival Scrivener / Novelcrafter / Ulysses / Sudowrite with:
 
 ---
 
+## Screenshots
+
+**Launcher** — your shelf of novels:
+
+![Launcher](docs/screenshots/01-launcher.png)
+
+**Writing view** — the page, the binder, the inspector:
+
+![Writing view](docs/screenshots/02-editor.png)
+
+**Codex entry** — characters and places with portraits:
+
+![Codex entry](docs/screenshots/03-codex-entry.png)
+
+**Corkboard** — scenes as cards, with today's words beside them:
+
+![Corkboard](docs/screenshots/04-corkboard.png)
+
+**Outliner** — the whole manuscript as a table, next to the prose inspector:
+
+![Outliner](docs/screenshots/05-outliner.png)
+
+**Scrivenings** — read a scene as one page, with draft branches:
+
+![Scrivenings](docs/screenshots/06-scrivenings-branches.png)
+
+**Timeline** — chapters, statuses and POV at a glance, with the AI chat:
+
+![Timeline](docs/screenshots/07-timeline-chat.png)
+
+**Story graph** — characters, places and how they connect:
+
+![Story graph](docs/screenshots/08-graph.png)
+
+**What-if simulator** — test a change before you write it:
+
+![What-if simulator](docs/screenshots/09-whatif.png)
+
+**Story health** — draft progress, gaps, and this session's AI findings:
+
+![Story health](docs/screenshots/10-health.png)
+
+**Gallery** — the codex as a visual wall:
+
+![Gallery](docs/screenshots/11-gallery.png)
+
+**Split view** — two documents side by side:
+
+![Split view](docs/screenshots/12-split.png)
+
+---
+
 ## Install
 
 Nothing to compile. Every release ships `.deb`, `.rpm`, and a portable

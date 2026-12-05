@@ -49,6 +49,16 @@ export const fr: Record<string, string> = {
   "view.group": "Vues",
 
   // ---- vue chronologie -----------------------------------------------------
+  "timeline.chipScene": "{n} scène",
+  "timeline.chapterMetaOne": "{scenes} scène · {words} mots",
+  "graph.chipLink": "{n} lien",
+  "health.scene": "{n} scène",
+  "health.wordsOnly": "{n} mots",
+  "health.plotNone": "aucun plan",
+  "plot.chipPlacedOne": "{n} scène placée",
+  "corkboard.empty": "Pas encore de cartes sous ce titre.",
+  "corkboard.add": "Ajouter une scène",
+  "outliner.empty": "Pas encore de scènes — la table attend.",
   "timeline.chipScenes": "{n} scènes",
   "timeline.chipDrafted": "{p}% rédigé",
   "timeline.chipNoPov": "{n} sans POV",
@@ -177,7 +187,7 @@ export const fr: Record<string, string> = {
   "workspace.words": "mots",
 
   // ---- binder ---------------------------------------------------------------
-  "binder.heading": "Project",
+  "binder.heading": "Projet",
   "binder.add": "Ajouter",
   "binder.addPart": "Nouvelle partie",
   "binder.addChapter": "Nouveau chapitre",

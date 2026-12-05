@@ -228,9 +228,9 @@ export function ProsePanel() {
       )}
 
       <section className="border-t border-edge pt-4">
-        <p className="label-caps flex items-baseline justify-between">
-          {t("prose.auditor")}
-          <span className="font-mono text-[10px] normal-case text-faint">
+        <p className="label-caps flex items-baseline justify-between gap-2">
+          <span className="min-w-0 truncate">{t("prose.auditor")}</span>
+          <span className="shrink-0 whitespace-nowrap font-mono text-[10px] normal-case text-faint">
             {t("prose.tier2")}
           </span>
         </p>
@@ -259,9 +259,9 @@ export function ProsePanel() {
       </section>
 
       <section className="border-t border-edge pt-4">
-        <p className="label-caps flex items-baseline justify-between">
-          {t("board.title")}
-          <span className="font-mono text-[10px] normal-case text-faint">
+        <p className="label-caps flex items-baseline justify-between gap-2">
+          <span className="min-w-0 truncate">{t("board.title")}</span>
+          <span className="shrink-0 whitespace-nowrap font-mono text-[10px] normal-case text-faint">
             {t("prose.tier2")}
           </span>
         </p>
@@ -352,9 +352,9 @@ export function ProsePanel() {
       </section>
 
       <section className="border-t border-edge pt-4">
-        <p className="label-caps flex items-baseline justify-between">
-          {t("prose.guardian")}
-          <span className="font-mono text-[10px] normal-case text-faint">
+        <p className="label-caps flex items-baseline justify-between gap-2">
+          <span className="min-w-0 truncate">{t("prose.guardian")}</span>
+          <span className="shrink-0 whitespace-nowrap font-mono text-[10px] normal-case text-faint">
             {t("prose.tier2")}
           </span>
         </p>

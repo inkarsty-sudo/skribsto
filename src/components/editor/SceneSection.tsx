@@ -43,9 +43,15 @@ export function SceneSection({ id, showHeader = true, scrollRef }: Props) {
   return (
     <section>
       {showHeader && (
-        <p className="mb-4 flex items-baseline gap-2 text-xs text-faint">
-          <span className="font-mono">{node.filePath}</span>
-          <span className="ml-auto font-mono">
+        <p className="mb-4 flex items-baseline gap-3 text-xs">
+          <span className="shrink-0 font-medium text-muted">{node.title}</span>
+          <span
+            className="min-w-0 flex-1 truncate font-mono text-[10px] text-faint"
+            title={node.filePath}
+          >
+            {node.filePath}
+          </span>
+          <span className="shrink-0 font-mono text-faint">
             {t("scene.words").replace("{n}", node.wordCount.toLocaleString("en-US"))}
           </span>
         </p>

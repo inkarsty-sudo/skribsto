@@ -135,7 +135,10 @@ export function PlotView() {
               .replace("{total}", String(beats.length))}
           </span>
           <span className={chip}>
-            {t("plot.chipPlaced").replace("{n}", String(placed))}
+            {t(placed === 1 ? "plot.chipPlacedOne" : "plot.chipPlaced").replace(
+              "{n}",
+              String(placed),
+            )}
           </span>
           <span className="ml-auto flex items-center gap-1.5">
             {beats.length > 0 ? (
