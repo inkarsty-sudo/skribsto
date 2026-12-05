@@ -687,6 +687,37 @@ pub struct SnapshotDetail {
     pub content: String,
 }
 
+/// A draft branch without its payload (list views).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BranchMeta {
+    pub id: String,
+    pub document_id: String,
+    pub name: String,
+    pub word_count: u32,
+    /// The implicit "Main" line every document has.
+    pub is_main: bool,
+    /// The line the on-disk draft currently belongs to.
+    pub is_active: bool,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+/// One draft branch with its full body (diff viewer).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BranchDetail {
+    pub id: String,
+    pub document_id: String,
+    pub name: String,
+    pub word_count: u32,
+    pub is_main: bool,
+    pub is_active: bool,
+    pub created_at: String,
+    pub updated_at: String,
+    pub content: String,
+}
+
 /// A finished export awaiting the author's save dialog.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]

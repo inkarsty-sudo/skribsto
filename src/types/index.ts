@@ -516,6 +516,25 @@ export interface SnapshotDetail extends SnapshotMeta {
   content: string;
 }
 
+/** A draft branch line of the open scene (no payload — see BranchDetail). */
+export interface BranchMeta {
+  id: string;
+  documentId: string;
+  name: string;
+  wordCount: number;
+  /** The implicit "Main" line every document has. */
+  isMain: boolean;
+  /** The line the on-disk draft currently belongs to. */
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** One draft branch with its full body (diff viewer). */
+export interface BranchDetail extends BranchMeta {
+  content: string;
+}
+
 /** A rendered export awaiting the save dialog. */
 export interface ExportedFile {
   fileName: string;

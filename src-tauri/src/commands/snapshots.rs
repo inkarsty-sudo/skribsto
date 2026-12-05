@@ -43,7 +43,7 @@ fn valid_kind(kind: &str) -> AppResult<()> {
 /// Read a document's current body straight from its file (frontmatter split
 /// off), so a snapshot captures exactly what the author sees on disk.
 /// Returns (title, body).
-fn read_body(root: &std::path::Path, doc_id: &str) -> AppResult<(String, String)> {
+pub(crate) fn read_body(root: &std::path::Path, doc_id: &str) -> AppResult<(String, String)> {
     let conn = open_project_conn(root)?;
     let (title, file_path): (String, String) = conn
         .query_row(

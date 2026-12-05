@@ -14,6 +14,8 @@ import type {
   AppErrorPayload,
   AppInfo,
   AuditFinding,
+  BranchDetail,
+  BranchMeta,
   ContinuityFinding,
   ChatTurn,
   CloudProject,
@@ -760,6 +762,57 @@ export async function addSpellIgnore(root: string, word: string): Promise<void> 
 
 export async function clearSpellIgnores(root: string): Promise<void> {
   return invoke<void>("clear_spell_ignores", { root });
+}
+
+// ---------------------------------------------------------------------------
+// Draft branching
+// ---------------------------------------------------------------------------
+
+export async function listBranches(root: string, docId: string): Promise<BranchMeta[]> {
+  return invoke<BranchMeta[]>("list_branches", { root, docId });
+}
+
+/** Branch off from the current draft; the new line becomes the live one. */
+export async function createBranch(
+  root: string,
+  docId: string,
+  name: string,
+): Promise<BranchMeta> {
+  return invoke<BranchMeta>("create_branch", { root, docId, name });
+}
+
+/** Move the page onto another draft line (flushes where you were first). */
+export async function switchBranch(
+  root: string,
+  docId: string,
+  branchId: string,
+): Promise<SaveOutcome> {
+  return invoke<SaveOutcome>("switch_branch", { root, docId, branchId });
+}
+
+/** Overwrite a branch with the page as it stands now. */
+export async function updateBranch(
+  root: string,
+  docId: string,
+  branchId: string,
+): Promise<BranchMeta> {
+  return invoke<BranchMeta>("update_branch", { root, docId, branchId });
+}
+
+export async function renameBranch(
+  root: string,
+  branchId: string,
+  name: string,
+): Promise<BranchMeta> {
+  return invoke<BranchMeta>("rename_branch", { root, branchId, name });
+}
+
+export async function deleteBranch(root: string, branchId: string): Promise<void> {
+  return invoke<void>("delete_branch", { root, branchId });
+}
+
+export async function getBranch(root: string, id: string): Promise<BranchDetail> {
+  return invoke<BranchDetail>("get_branch", { root, id });
 }
 
 // ---------------------------------------------------------------------------

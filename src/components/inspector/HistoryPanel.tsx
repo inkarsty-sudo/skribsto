@@ -12,6 +12,7 @@ import { diffWords } from "../../lib/diff";
 import { useProject } from "../../stores/projectStore";
 import { useI18n } from "../../lib/i18n";
 import { useSnapshotStore } from "../../stores/snapshotStore";
+import { BranchSection } from "./BranchSection";
 
 const KIND_LABEL_KEY: Record<string, string> = {
   manual: "history.kindManual",
@@ -62,6 +63,7 @@ export function HistoryPanel() {
 
   return (
     <div className="space-y-4">
+      {selectedId ? <BranchSection docId={selectedId} /> : null}
       <div className="flex items-center justify-between">
         <p className="label-caps">{t("history.title")}</p>
         <button
@@ -170,6 +172,7 @@ export function HistoryPanel() {
       )}
 
       {detail ? (
+        body === null ? null : (
         <section className="border-t border-edge pt-3">
           <div className="flex items-center justify-between gap-2">
             <p className="label-caps">
@@ -219,6 +222,7 @@ export function HistoryPanel() {
           </div>
           <p className="mt-1 text-[10px] text-faint">{t("history.legend")}</p>
         </section>
+        )
       ) : storeDocId && items.length > 0 ? (
         <p className="font-serif text-xs italic text-faint">
           {t("history.pick")}
