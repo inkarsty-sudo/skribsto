@@ -18,8 +18,9 @@ use crate::ai::{context, credentials, providers};
 use crate::commands::project::{app_conn, expand_tilde, open_project_conn};
 use crate::error::{AppError, AppResult};
 use crate::models::{
-    AiChunk, AiConversation, AiMessage, AiProfile, AuditFinding, ChatTurn, ContinuityFinding,
-    ContextPreview, OllamaStatus, ProfileKind, ProfileTest, WhatIfEffect,
+    AiChunk, AiConversation, AiMessage, AiProfile, AuditFinding, BoardFinding, BoardMember,
+    ChatTurn, ContinuityFinding, ContextPreview, OllamaStatus, ProfileKind, ProfileTest,
+    WhatIfEffect,
 };
 use crate::AppState;
 
@@ -954,6 +955,121 @@ pub async fn audit_prose(
         return Err(AppError::validation("audit cancelled"));
     }
     crate::ai::audit::parse_findings(&raw)
+}
+
+/// The editorial board roster: the seats the UI offers, in roster order.
+#[tauri::command]
+pub fn list_board_members() -> AppResult<Vec<BoardMember>> {
+    Ok(crate::ai::board::KNOWN_SEATS
+        .iter()
+        .map(|id| BoardMember {
+            id: id.to_string(),
+            name: crate::ai::board::member_name(id).to_string(),
+        })
+        .collect())
+}
+
+/// Convene the editorial board on a passage: each seat reviews it in turn
+/// through the shared findings contract, streaming its notes over the
+/// channel as they land. Seats are independent calls — one noisy or failing
+/// seat never sinks the others; only a total failure (or cancellation
+/// before any note) comes back as an error.
+#[tauri::command]
+pub async fn editorial_board(
+    state: State<'_, AppState>,
+    root: String,
+    profile_id: Option<String>,
+    text: String,
+    personas: Vec<String>,
+    request_id: String,
+    channel: Channel<BoardFinding>,
+) -> AppResult<Vec<BoardFinding>> {
+    let seats = crate::ai::board::resolve_seats(&personas)?;
+    let profile = resolve_profile(&state, profile_id.as_deref())?;
+    let api_key = credentials::load_key(&profile.id)?;
+    let dna = style_dna_or_empty(&root)?;
+
+    // Same read cap as one audit (~6k tokens per seat).
+    let capped: String = text.chars().take(24_000).collect();
+    if capped.trim().is_empty() {
+        return Err(AppError::validation("the page is empty"));
+    }
+
+    let flag = Arc::new(AtomicBool::new(false));
+    cancels()
+        .lock()
+        .map_err(|_| AppError::ai("cancellation registry unavailable"))?
+        .insert(request_id.clone(), Arc::clone(&flag));
+
+    let client = providers::chat_client()?;
+    let mut notes: Vec<BoardFinding> = Vec::new();
+    let mut first_error: Option<AppError> = None;
+
+    for seat in &seats {
+        if flag.load(Ordering::SeqCst) {
+            break;
+        }
+        let system = crate::ai::board::seat_system_prompt(seat, dna.as_deref())?;
+        let request = providers::ChatRequest {
+            kind: profile.kind,
+            base_url: profile.base_url.as_str(),
+            model: profile.model.as_str(),
+            api_key: api_key.as_deref(),
+            temperature: 0.3,
+            max_tokens: 2048,
+            system: system.as_str(),
+            history: &[],
+            question: capped.as_str(),
+        };
+
+        let result = providers::stream_chat(&client, &request, |_delta| {
+            Ok(flag.load(Ordering::SeqCst))
+        })
+        .await;
+
+        match result {
+            // The author stopped the board mid-seat: keep what arrived.
+            Ok((_raw, true)) => break,
+            Ok((raw, false)) => match crate::ai::audit::parse_findings(&raw) {
+                Ok(findings) => {
+                    for finding in findings.into_iter().take(crate::ai::board::MAX_PER_SEAT) {
+                        let note = BoardFinding {
+                            editor: seat.clone(),
+                            finding,
+                        };
+                        channel
+                            .send(note.clone())
+                            .map_err(|err| AppError::ai(format!("channel: {err}")))?;
+                        notes.push(note);
+                    }
+                }
+                Err(err) => {
+                    if first_error.is_none() {
+                        first_error = Some(err);
+                    }
+                }
+            },
+            Err(err) => {
+                if first_error.is_none() {
+                    first_error = Some(err);
+                }
+            }
+        }
+    }
+
+    if let Ok(mut registry) = cancels().lock() {
+        registry.remove(&request_id);
+    }
+
+    if notes.is_empty() {
+        if flag.load(Ordering::SeqCst) {
+            return Err(AppError::validation("audit cancelled"));
+        }
+        if let Some(err) = first_error {
+            return Err(err);
+        }
+    }
+    Ok(notes)
 }
 
 /// Assemble the canon-facts block for the continuity guardian: every Story

@@ -20,7 +20,9 @@ import {
   useContinuityStore,
   type ContinuityHit,
 } from "../../stores/continuityStore";
-import { RefreshCw, Check } from "lucide-react";
+import { useBoardStore } from "../../stores/boardStore";
+import type { BoardHit } from "../../types";
+import { RefreshCw, Check, Square, Users, X } from "lucide-react";
 import { useUI } from "../../stores/uiStore";
 import { useProject } from "../../stores/projectStore";
 import { useI18n } from "../../lib/i18n";
@@ -68,6 +70,25 @@ export function ProsePanel() {
   const continuityRunning = useContinuityStore((s) => s.running);
   const continuityError = useContinuityStore((s) => s.error);
   const continuityDocId = useContinuityStore((s) => s.docId);
+
+  const boardMembers = useBoardStore((s) => s.members);
+  const boardSelected = useBoardStore((s) => s.selected);
+  const boardRunning = useBoardStore((s) => s.running);
+  const boardError = useBoardStore((s) => s.error);
+  const boardHits = useBoardStore((s) => s.hits);
+  const boardDocId = useBoardStore((s) => s.docId);
+  const loadBoardMembers = useBoardStore((s) => s.loadMembers);
+  const loadBoardSelection = useBoardStore((s) => s.loadSelection);
+  const toggleBoardSeat = useBoardStore((s) => s.toggleSeat);
+  const stopBoard = useBoardStore((s) => s.stop);
+
+  const projectRoot = useProject((s) => s.current?.root ?? null);
+  // The detector's copy of the live page — what the panel convenes with.
+  const detectorText = useDetectorStore((s) => s.lastText);
+  useEffect(() => {
+    void loadBoardMembers();
+    if (projectRoot) void loadBoardSelection(projectRoot);
+  }, [loadBoardMembers, loadBoardSelection, projectRoot]);
 
   useEffect(() => {
     void loadCustomWords();
@@ -230,6 +251,99 @@ export function ProsePanel() {
                 key={`${index}-${hit.finding.quote.slice(0, 24)}`}
                 hit={hit}
                 docId={auditDocId}
+                onJump={jump}
+              />
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="border-t border-edge pt-4">
+        <p className="label-caps flex items-baseline justify-between">
+          {t("board.title")}
+          <span className="font-mono text-[10px] normal-case text-faint">
+            {t("prose.tier2")}
+          </span>
+        </p>
+        <div className="mt-1.5 flex flex-wrap gap-1">
+          {boardMembers.map((member) => {
+            const on = boardSelected.includes(member.id);
+            return (
+              <button
+                key={member.id}
+                type="button"
+                aria-pressed={on}
+                disabled={boardRunning}
+                title={t(`board.focus.${member.id}`)}
+                className={
+                  "rounded-full border px-2 py-0.5 text-[10px] transition-colors disabled:opacity-60 " +
+                  (on
+                    ? "border-accent text-accent"
+                    : "border-edge text-faint hover:border-muted hover:text-muted")
+                }
+                onClick={() => {
+                  if (projectRoot) toggleBoardSeat(projectRoot, member.id);
+                }}
+              >
+                {t(`board.role.${member.id}`)}
+              </button>
+            );
+          })}
+        </div>
+        <div className="mt-2 flex items-center gap-2">
+          {boardRunning ? (
+            <>
+              <span className="flex items-center gap-1.5 font-serif text-[11px] italic text-faint">
+                <Users size={12} strokeWidth={1.75} className="animate-pulse" aria-hidden />
+                {t("board.running")}
+              </span>
+              <button
+                type="button"
+                className="btn-icon !h-6 !w-6 text-faint hover:!text-danger"
+                title={t("board.stopTip")}
+                aria-label={t("board.stopTip")}
+                onClick={stopBoard}
+              >
+                <Square size={11} strokeWidth={2} aria-hidden />
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              disabled={
+                !projectRoot ||
+                boardSelected.length === 0 ||
+                detectorText === null ||
+                docId === null
+              }
+              title={boardSelected.length === 0 ? t("board.pickSeat") : undefined}
+              className="rounded border border-edge px-2.5 py-1 text-[11px] text-muted transition-colors hover:border-accent hover:text-ink disabled:opacity-50"
+              onClick={() => {
+                // The editor's button convenes with the exact live text; the
+                // panel uses the detector's copy of the same page.
+                if (!projectRoot || detectorText === null || docId === null) return;
+                void useBoardStore
+                  .getState()
+                  .run(projectRoot, docId, detectorText);
+              }}
+            >
+              {t("board.convene")}
+            </button>
+          )}
+        </div>
+        {boardRunning ? null : boardError ? (
+          <p className="mt-2 text-xs text-danger">{boardError}</p>
+        ) : boardHits.length === 0 ? (
+          <p className="mt-2 font-serif text-sm italic leading-6 text-faint">
+            {t("board.empty")}
+          </p>
+        ) : (
+          <ul className="mt-2 space-y-2.5">
+            {boardHits.map((hit, index) => (
+              <BoardHitRow
+                key={`${index}-${hit.finding.finding.quote.slice(0, 24)}`}
+                hit={hit}
+                docId={boardDocId}
                 onJump={jump}
               />
             ))}
@@ -575,6 +689,95 @@ function AuditHitRow({
           <span className="ml-1.5 font-mono text-[10px] uppercase tracking-wide text-faint">
             {finding.category}
           </span>
+        </button>
+      </div>
+      <p className="mt-1 text-[11px] leading-5 text-muted">{finding.explanation}</p>
+      {finding.suggestions.length > 0 ? (
+        <div className="mt-1.5 space-y-1">
+          {finding.suggestions.map((suggestion, index) => (
+            <button
+              key={index}
+              type="button"
+              className="block w-full rounded border border-edge px-2 py-1 text-left font-serif text-[11px] italic leading-5 text-muted transition-colors hover:border-accent hover:text-ink"
+              title={t("prose.replaceTip")}
+              onClick={() => span && apply(span, suggestion)}
+            >
+              {suggestion}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
+/** One board note: which editor raised it, the quote, and drop-in rewrites. */
+function BoardHitRow({
+  hit,
+  docId,
+  onJump,
+}: {
+  hit: BoardHit;
+  docId: string | null;
+  onJump: (start: number, end: number) => void;
+}) {
+  const { t } = useI18n();
+  const { editor, finding } = hit.finding;
+  const span = hit.spans[0];
+  const seatLabel = t(`board.role.${editor}`);
+
+  const apply = (candidate: { start: number; end: number; text: string }, suggestion: string) => {
+    const root = useProject.getState().current?.root;
+    if (root && docId) snapshotBeforeAiEdit(root, docId, "before board suggestion");
+    const ok = replacePlainSpan(
+      docId,
+      candidate.start,
+      candidate.end,
+      candidate.text,
+      suggestion,
+    );
+    if (!ok) {
+      useUI.getState().toast("error", t("prose.staleError"));
+      return;
+    }
+    useUI.getState().toast("success", t("prose.applied"));
+    useBoardStore.getState().dropSpan(hit, candidate.start, candidate.end);
+  };
+
+  return (
+    <li className="group rounded-panel border border-edge bg-layer px-2.5 py-2">
+      <div className="flex items-start gap-1.5">
+        <span
+          className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full"
+          style={{
+            backgroundColor:
+              SEVERITY_COLOR[finding.severity as Severity] ?? SEVERITY_COLOR.low,
+          }}
+        />
+        <button
+          type="button"
+          className="min-w-0 flex-1 text-left"
+          title={t("prose.jumpPassage")}
+          onClick={() => span && onJump(span.start, span.end)}
+        >
+          <span className="font-serif text-xs italic leading-5 text-muted">
+            “{finding.quote.length > 90 ? `${finding.quote.slice(0, 90)}…` : finding.quote}”
+          </span>
+          <span className="ml-1.5 font-mono text-[10px] uppercase tracking-wide text-accent">
+            {seatLabel}
+          </span>
+          <span className="ml-1.5 font-mono text-[10px] uppercase tracking-wide text-faint">
+            {finding.category}
+          </span>
+        </button>
+        <button
+          type="button"
+          className="btn-icon !h-5 !w-5 shrink-0 text-faint opacity-0 transition-opacity hover:!text-danger group-hover:opacity-100"
+          title={t("board.dismiss")}
+          aria-label={t("board.dismiss")}
+          onClick={() => useBoardStore.getState().dismiss(hit)}
+        >
+          <X size={12} strokeWidth={1.75} aria-hidden />
         </button>
       </div>
       <p className="mt-1 text-[11px] leading-5 text-muted">{finding.explanation}</p>

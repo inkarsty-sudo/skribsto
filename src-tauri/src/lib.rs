@@ -141,6 +141,8 @@ pub fn run() {
             commands::ai::ai_transform,
             commands::ai::continue_writing,
             commands::ai::audit_prose,
+            commands::ai::list_board_members,
+            commands::ai::editorial_board,
             commands::ai::continuity_check,
             commands::ai::whatif_simulate,
             commands::snapshots::create_snapshot,

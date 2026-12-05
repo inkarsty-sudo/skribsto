@@ -8,6 +8,7 @@
 //! - Context assembly is deterministic and inspectable ("Inspect prompt").
 
 pub mod audit;
+pub mod board;
 pub mod context;
 pub mod continuity;
 pub mod credentials;
