@@ -1,7 +1,8 @@
 /**
  * The spellcheck control in the editor header: enable toggle, dictionary
- * language picker (downloading a hunspell pair from GitHub on first pick),
- * dictionary status and the personal-dictionary escape hatch.
+ * language picker (every pair ships inside the app — see
+ * src/assets/dictionaries), dictionary status and the personal-dictionary
+ * escape hatch.
  */
 import { useEffect, useRef, useState } from "react";
 import { Check, SpellCheck } from "lucide-react";
