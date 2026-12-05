@@ -190,8 +190,7 @@ export function GraphView() {
   // re-runs on it so the listener attaches when the canvas first appears.
   const hasCanvas = entries !== null && entries.length > 0;
 
-  const chip =
-    "rounded-full border border-edge px-2 py-0.5 font-mono text-[10px] text-muted";
+  const chip = "chip";
 
   // The layout runs over ALL entries so filtering never re-shuffles the
   // picture — hidden stars just fade out in place.
@@ -463,7 +462,7 @@ export function GraphView() {
                 onClick={() => toggleType(type)}
                 aria-pressed={!hidden}
                 title={t(`codex.type.${type}`)}
-                className={`flex items-center gap-1.5 rounded-full border border-edge px-2 py-0.5 font-mono text-[10px] transition-opacity ${
+                className={`chip gap-1.5 transition-opacity ${
                   hidden ? "text-faint opacity-40" : "text-muted"
                 }`}
               >
@@ -479,7 +478,7 @@ export function GraphView() {
             <button
               type="button"
               onClick={() => setHiddenTypes(new Set())}
-              className="rounded-full border border-edge px-2 py-0.5 font-mono text-[10px] text-faint transition-colors hover:text-ink"
+              className="chip text-faint transition-colors hover:text-ink"
             >
               {t("graph.clearFilters")}
             </button>

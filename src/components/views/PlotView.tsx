@@ -111,8 +111,7 @@ export function PlotView() {
     void bootstrap(root, payload);
   };
 
-  const chip =
-    "rounded-full border border-edge px-2 py-0.5 font-mono text-[10px] text-faint";
+  const chip = "chip";
 
   return (
     <section className="flex min-w-0 flex-1 flex-col bg-[var(--editor-bg)]">
@@ -385,7 +384,7 @@ function BeatRow({
             onChange={(e) => setDraftIntent(e.target.value)}
             placeholder={t("plot.intentPh")}
             aria-label={t("plot.intentLabel")}
-            className="w-full rounded border border-edge bg-transparent px-1.5 py-1 font-serif text-[11px] italic text-muted focus:border-accent focus:outline-none"
+            className="w-full input px-1.5 py-1 font-serif text-[11px] italic text-muted"
           />
           <textarea
             rows={2}
@@ -393,7 +392,7 @@ function BeatRow({
             onChange={(e) => setDraftSummary(e.target.value)}
             placeholder={t("plot.planPh")}
             aria-label={t("plot.planLabel")}
-            className="w-full resize-none rounded border border-edge bg-transparent px-1.5 py-1 text-[11px] text-muted focus:border-accent focus:outline-none"
+            className="w-full resize-none input px-1.5 py-1 text-[11px] text-muted"
           />
         </div>
       ) : (
@@ -418,7 +417,7 @@ function BeatRow({
         {beat.documents.map((doc) => (
           <span
             key={doc.id}
-            className="group flex items-center gap-1 rounded-full border border-edge bg-layer-2 px-2 py-0.5 text-[10px] text-muted"
+            className="chip group bg-layer-2"
           >
             <button
               type="button"

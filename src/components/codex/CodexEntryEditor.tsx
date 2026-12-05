@@ -34,7 +34,7 @@ const INJECTS: { value: InjectMode; labelKey: string }[] = [
 ];
 
 const FIELD =
-  "w-full border-b border-edge bg-transparent py-1.5 text-sm text-ink placeholder:text-faint focus:border-accent focus:outline-none";
+  "w-full input-underline py-1.5 text-sm text-ink placeholder:text-faint";
 
 function parseAliases(json: string): string[] {
   try {
@@ -217,7 +217,7 @@ export function CodexEntryEditor() {
                 onChange={(e) =>
                   setDraft({ ...draft, entryType: e.target.value as CodexEntryType })
                 }
-                className="border-b border-edge bg-transparent py-0.5 text-xs text-muted focus:border-accent focus:outline-none"
+                className="input-underline py-0.5 text-xs text-muted"
               >
                 {TYPES.map((type) => (
                   <option key={type} value={type}>
@@ -233,7 +233,7 @@ export function CodexEntryEditor() {
                 onChange={(e) =>
                   setDraft({ ...draft, inject: e.target.value as InjectMode })
                 }
-                className="border-b border-edge bg-transparent py-0.5 text-xs text-muted focus:border-accent focus:outline-none"
+                className="input-underline py-0.5 text-xs text-muted"
               >
                 {INJECTS.map((inject) => (
                   <option key={inject.value} value={inject.value}>
@@ -292,7 +292,7 @@ export function CodexEntryEditor() {
                   />
                   <button
                     type="button"
-                    aria-label="Remove trait"
+                    aria-label={t("codex.removeTrait")}
                     className="shrink-0 text-faint hover:text-danger"
                     onClick={() =>
                       setTraitRows(traitRows.filter((_, i) => i !== index))

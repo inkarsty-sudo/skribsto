@@ -1,15 +1,5 @@
+import { useI18n } from "../../lib/i18n";
 import type { CodexEntry } from "../../types";
-
-const TYPE_LABEL: Record<CodexEntry["entryType"], string> = {
-  character: "Character",
-  location: "Location",
-  item: "Item",
-  faction: "Faction",
-  subplot: "Subplot",
-  rule: "Rule",
-  promise: "Promise",
-  custom: "Custom",
-};
 
 interface Props {
   entry: CodexEntry;
@@ -20,6 +10,7 @@ interface Props {
 
 /** The quick-look card that appears when a mention is hovered. */
 export function CodexHoverCard({ entry, x, y, onOpen }: Props) {
+  const { t } = useI18n();
   let aliases: string[] = [];
   try {
     const parsed: unknown = JSON.parse(entry.aliasesJson);
@@ -43,12 +34,12 @@ export function CodexHoverCard({ entry, x, y, onOpen }: Props) {
             {entry.name}
           </span>
           <span className="shrink-0 text-[10px] uppercase tracking-wider text-faint">
-            {TYPE_LABEL[entry.entryType]}
+            {t(`codex.kind.${entry.entryType}`)}
           </span>
         </p>
         {aliases.length > 0 && (
           <p className="mt-0.5 truncate text-[11px] text-faint">
-            also: {aliases.join(", ")}
+            {t("codex.also")} {aliases.join(", ")}
           </p>
         )}
         {entry.summary && (
@@ -57,7 +48,7 @@ export function CodexHoverCard({ entry, x, y, onOpen }: Props) {
           </p>
         )}
         <p className="mt-2 text-[10px] text-faint group-hover:text-muted">
-          open the entry →
+          {t("codex.openEntry")}
         </p>
       </button>
     </div>

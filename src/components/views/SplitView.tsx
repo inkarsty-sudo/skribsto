@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useProject } from "../../stores/projectStore";
 import { SceneSection } from "../editor/SceneSection";
+import { useI18n } from "../../lib/i18n";
 
 function Pane({
   scenes,
@@ -13,15 +14,16 @@ function Pane({
   onChange: (id: string) => void;
   scrollRef: React.RefObject<HTMLDivElement>;
 }) {
+  const { t } = useI18n();
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        aria-label="Choose scene"
-        className="shrink-0 border-b border-edge bg-transparent px-4 py-2 font-serif text-sm text-muted focus:border-accent focus:outline-none"
+        aria-label={t("split.chooseScene")}
+        className="shrink-0 input-underline px-4 py-2 font-serif text-sm text-muted"
       >
-        {scenes.length === 0 && <option value="">No scenes</option>}
+        {scenes.length === 0 && <option value="">{t("split.noScenes")}</option>}
         {scenes.map((scene) => (
           <option key={scene.id} value={scene.id}>
             {scene.title}
@@ -32,7 +34,7 @@ function Pane({
         {value ? (
           <SceneSection id={value} showHeader={false} scrollRef={scrollRef} />
         ) : (
-          <p className="font-serif text-sm italic text-faint">Nothing to show.</p>
+          <p className="font-serif text-sm italic text-faint">{t("split.empty")}</p>
         )}
       </div>
     </div>

@@ -33,8 +33,24 @@
     border: 2px solid transparent;
     background-clip: content-box;
   }
+  *::-webkit-scrollbar-thumb:hover {
+    background: var(--ink-faint);
+    background-clip: content-box;
+  }
   *::-webkit-scrollbar-track {
     background: transparent;
+  }
+
+  /* Motion is decoration: honor the system setting. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 
@@ -47,13 +63,32 @@
     @apply text-[11px] font-medium uppercase tracking-[0.16em] text-faint;
   }
 
+  /* The ubiquitous metadata pill: counts, chips, tiny tags. Sites add
+     text-ink/text-faint or hover borders on top of this base. */
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full border border-edge px-2 py-0.5 font-mono text-[10px] text-muted;
+  }
+
+  /* Boxed form field: dialogs, filters, editors. Size (px/py/text)
+     stays at the site; border, background and focus live here so every
+     field focuses the same way. */
+  .input {
+    @apply rounded-md border border-edge bg-transparent text-ink placeholder:text-faint transition-colors focus:border-accent focus:outline-none disabled:opacity-50;
+  }
+
+  /* Underline variant for dense inline editors (inspector, chat,
+   * binder rename): one quiet rule under the text. */
+  .input-underline {
+    @apply border-b border-edge bg-transparent transition-colors focus:border-accent focus:outline-none disabled:opacity-50;
+  }
+
   .btn-text {
-    @apply inline-flex items-center gap-1 text-sm text-muted underline decoration-edge underline-offset-4 transition-colors hover:text-ink hover:decoration-accent disabled:opacity-50;
+    @apply inline-flex items-center gap-1 text-sm text-muted underline decoration-edge underline-offset-4 transition-colors hover:text-ink hover:decoration-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50;
   }
 
   /* Icon-only sibling of .btn-text: same accent hover, square hit area. */
   .btn-icon {
-    @apply inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-layer-2 hover:text-ink disabled:opacity-50;
+    @apply inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-layer-2 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50;
   }
 
   .btn {

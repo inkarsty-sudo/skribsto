@@ -110,7 +110,7 @@ export function InspectorPane() {
                 <select
                   value={node.status}
                   onChange={(e) => void patchMeta(node.id, { status: e.target.value })}
-                  className="mt-1 w-full border-b border-edge bg-transparent py-1 text-sm text-ink focus:border-accent focus:outline-none"
+                  className="mt-1 w-full input-underline py-1 text-sm text-ink"
                 >
                   {STATUSES.map((status) => (
                     <option key={status.value} value={status.value}>
@@ -132,7 +132,7 @@ export function InspectorPane() {
                       void patchMeta(node.id, { synopsis: synopsisDraft });
                     }
                   }}
-                  className="mt-1 w-full resize-none border-b border-edge bg-transparent py-1 text-sm text-muted placeholder:text-faint focus:border-accent focus:outline-none"
+                  className="mt-1 w-full resize-none input-underline py-1 text-sm text-muted placeholder:text-faint"
                 />
               </label>
 
@@ -145,7 +145,7 @@ export function InspectorPane() {
                       pov: e.target.value === "" ? "" : e.target.value,
                     })
                   }
-                  className="mt-1 w-full border-b border-edge bg-transparent py-1 text-sm text-ink focus:border-accent focus:outline-none"
+                  className="mt-1 w-full input-underline py-1 text-sm text-ink"
                 >
                   <option value="">{t("inspector.noPov")}</option>
                   {characters.map((character) => (
@@ -172,7 +172,7 @@ export function InspectorPane() {
                       void patchMeta(node.id, { targetWords: parsed });
                     }
                   }}
-                  className="mt-1 w-full border-b border-edge bg-transparent py-1 text-sm text-muted focus:border-accent focus:outline-none"
+                  className="mt-1 w-full input-underline py-1 text-sm text-muted"
                 />
               </label>
 
@@ -244,7 +244,7 @@ export function InspectorPane() {
                     if (parsed !== null && (!Number.isFinite(parsed) || parsed <= 0)) return;
                     if (parsed !== goal) void setGoal(parsed);
                   }}
-                  className="w-20 border-b border-edge bg-transparent py-0.5 text-right text-sm text-muted focus:border-accent focus:outline-none"
+                  className="w-20 input-underline py-0.5 text-right text-sm text-muted"
                 />
               </label>
             </div>

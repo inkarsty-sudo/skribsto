@@ -1,4 +1,5 @@
 import { useUI } from "../../stores/uiStore";
+import { useI18n } from "../../lib/i18n";
 import type { ThemeName } from "../../types";
 
 const SWATCH: Record<ThemeName, string> = {
@@ -13,11 +14,12 @@ const ORDER: ThemeName[] = ["dark", "light", "sepia", "nord", "eink"];
 
 /** Five ink dots — the theme picker, as quiet as it should be. */
 export function ThemeDots() {
+  const { t } = useI18n();
   const theme = useUI((s) => s.theme);
   const setTheme = useUI((s) => s.setTheme);
 
   return (
-    <div className="flex items-center gap-2" role="radiogroup" aria-label="Theme">
+    <div className="flex items-center gap-2" role="radiogroup" aria-label={t("theme.aria")}>
       {ORDER.map((id) => (
         <button
           key={id}

@@ -128,7 +128,7 @@ export function SyncDialog({
                   placeholder={t("sync.urlPlaceholder")}
                   autoComplete="off"
                   spellCheck={false}
-                  className="mt-1 w-full rounded border border-edge bg-transparent px-2.5 py-1.5 font-mono text-xs text-ink focus:border-accent focus:outline-none"
+                  className="mt-1 w-full input px-2.5 py-1.5 font-mono text-xs text-ink"
                 />
               </label>
               <label className="block">
@@ -139,7 +139,7 @@ export function SyncDialog({
                   onChange={(e) => setKey(e.target.value)}
                   placeholder={t("sync.keyPlaceholder")}
                   autoComplete="off"
-                  className="mt-1 w-full rounded border border-edge bg-transparent px-2.5 py-1.5 font-mono text-xs text-ink focus:border-accent focus:outline-none"
+                  className="mt-1 w-full input px-2.5 py-1.5 font-mono text-xs text-ink"
                 />
               </label>
               {error ? (

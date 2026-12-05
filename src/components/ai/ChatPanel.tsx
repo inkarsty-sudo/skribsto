@@ -173,7 +173,7 @@ export function ChatPanel() {
               }}
               onBlur={commitRename}
               maxLength={80}
-              className="min-w-0 flex-1 border-b border-edge bg-transparent py-0.5 text-xs text-ink focus:border-accent focus:outline-none"
+              className="min-w-0 flex-1 input-underline py-0.5 text-xs text-ink"
               placeholder={t("chat.renamePlaceholder")}
               aria-label={t("chat.renameChat")}
             />
@@ -201,7 +201,7 @@ export function ChatPanel() {
         ) : (
           <>
             <select
-              className="min-w-0 flex-1 border-b border-edge bg-transparent py-0.5 text-xs text-ink focus:border-accent focus:outline-none"
+              className="min-w-0 flex-1 input-underline py-0.5 text-xs text-ink"
               value={activeConversationId ?? ""}
               onChange={(e) =>
                 void selectConversation(current.root, e.target.value)
@@ -277,7 +277,7 @@ export function ChatPanel() {
       {/* Profile row */}
       <div className="flex shrink-0 items-center gap-2 border-b border-edge px-3 py-2">
         <select
-          className="min-w-0 flex-1 border-b border-edge bg-transparent py-0.5 text-xs text-muted focus:border-accent focus:outline-none"
+          className="min-w-0 flex-1 input-underline py-0.5 text-xs text-muted"
           value={activeProfileId ?? ""}
           onChange={(e) => setActiveProfile(e.target.value || null)}
           title={t("chat.profileTip")}
@@ -420,7 +420,7 @@ export function ChatPanel() {
                       }
                     }}
                     aria-label={t("chat.editMessage")}
-                    className="w-full resize-none border-b border-edge bg-transparent text-sm leading-6 text-ink focus:border-accent focus:outline-none"
+                    className="w-full resize-none input-underline text-sm leading-6 text-ink"
                   />
                   <div className="mt-1 flex justify-end gap-1">
                     <button
@@ -556,7 +556,7 @@ export function ChatPanel() {
             <button
               key={spark.promptKey}
               type="button"
-              className="shrink-0 rounded-full border border-edge px-2 py-0.5 text-[10px] text-muted transition-colors hover:border-accent hover:text-ink"
+              className="chip shrink-0 transition-colors hover:border-accent hover:text-ink"
               title={t(spark.promptKey)}
               onClick={() => addSpark(spark.promptKey)}
             >
@@ -646,7 +646,7 @@ function StyleDnaEditor({
         value={draft}
         placeholder={t("chat.dnaPlaceholder")}
         onChange={(e) => setDraft(e.target.value)}
-        className="w-full resize-none border-b border-edge bg-transparent py-1 text-xs leading-5 text-muted placeholder:text-faint focus:border-accent focus:outline-none"
+        className="w-full resize-none input-underline py-1 text-xs leading-5 text-muted placeholder:text-faint"
       />
       <div className="mt-1 flex justify-end">
         <button

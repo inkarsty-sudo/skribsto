@@ -57,7 +57,7 @@ export function ProjectLauncher() {
         <span className="flex items-baseline gap-2">
           <span className="label-caps">Skribsto</span>
           <span
-            className="rounded-full border border-edge px-1.5 py-px font-mono text-[9px] uppercase tracking-widest text-faint"
+            className="chip px-1.5 py-px text-[9px] uppercase tracking-widest text-faint"
             title={t("launcher.beta")}
           >
             beta
