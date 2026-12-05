@@ -180,3 +180,7 @@ within each group.
   targets, gap lists that jump to the scene (POV, synopsis, empty
   pages), codex/knowledge/plot coverage and session AI finding tallies
   (Health tab)
+- ✅ Cross-book universe — link sibling books (paths in project.json,
+  sync-safe, no secrets), see their live counts even when a folder is
+  unreachable, and browse a read-only merge of every linked book's
+  Story Bible with book/type/search filters (Universe tab)

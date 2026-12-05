@@ -658,6 +658,25 @@ export const en: Record<string, string> = {
   "palette.titleScene": "New scene",
   "palette.titleNote": "Research note",
 
+  // ---- cross-book universe -------------------------------------------------------------------
+  "view.universe": "Universe",
+  "universe.books": "Linked books",
+  "universe.pick": "Pick a recent book…",
+  "universe.add": "Link a book",
+  "universe.link": "Link",
+  "universe.unlink": "Unlink this book",
+  "universe.unreachable": "Unreachable",
+  "universe.counts": "{d} docs · {w} words · {c} codex",
+  "universe.empty": "No linked books yet — link a sibling book to browse its bible here.",
+  "universe.bible": "Universe bible",
+  "universe.searchPh": "Search entries…",
+  "universe.allBooks": "All books",
+  "universe.thisBook": "This book",
+  "universe.allTypes": "All types",
+  "universe.noMatches": "No entries match.",
+  "universe.chipBooks": "{n} books",
+  "universe.chipEntries": "{n} entries",
+
   // ---- story health --------------------------------------------------------------------------
   "view.health": "Health",
   "health.ready": "Scene readiness {p}%",

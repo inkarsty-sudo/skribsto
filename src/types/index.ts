@@ -30,6 +30,10 @@ export interface ProjectMeta {
   /** Extracted "Style DNA" guide injected into AI prompts (Phase 6). */
   styleDna?: string | null;
   targets?: WordTargets | null;
+  /** Stable cloud-sync identity (ULID). */
+  syncId?: string | null;
+  /** Sibling books this project links to (cross-book universe). */
+  universeLinks?: string[];
   createdAt: string;
   updatedAt: string;
 }
@@ -338,6 +342,7 @@ export type EditorViewMode =
   | "whatif"
   | "plot"
   | "health"
+  | "universe"
   | "codex";
 
 export type ViewMode = EditorViewMode;
@@ -550,6 +555,27 @@ export interface PlotSuggestion {
   documentId: string;
   beatId: string;
   reason: string;
+}
+
+/** One linked sibling book in the cross-book universe. */
+export interface UniverseBook {
+  root: string;
+  title: string;
+  reachable: boolean;
+  documents: number;
+  words: number;
+  codex: number;
+}
+
+/** A codex entry read from a linked book (read-only browse). */
+export interface UniverseCodexEntry {
+  id: string;
+  entryType: CodexEntryType;
+  name: string;
+  aliasesJson: string;
+  summary: string;
+  bookRoot: string;
+  bookTitle: string;
 }
 
 /** One seat on the AI editorial board. */

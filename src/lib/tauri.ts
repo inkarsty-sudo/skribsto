@@ -21,6 +21,8 @@ import type {
   PlotBeat,
   PlotBeatInput,
   PlotSuggestion,
+  UniverseBook,
+  UniverseCodexEntry,
   ContinuityFinding,
   ChatTurn,
   CloudProject,
@@ -764,6 +766,34 @@ export async function plotSuggestAssignments(
   profileId: string | null,
 ): Promise<PlotSuggestion[]> {
   return invoke<PlotSuggestion[]>("plot_suggest_assignments", { root, profileId });
+}
+
+// ---------------------------------------------------------------------------
+// Cross-book universe
+// ---------------------------------------------------------------------------
+
+export async function listUniverseBooks(root: string): Promise<UniverseBook[]> {
+  return invoke<UniverseBook[]>("list_universe_books", { root });
+}
+
+/** Link a sibling book folder (must contain project.json). */
+export async function addUniverseBook(
+  root: string,
+  bookRoot: string,
+): Promise<UniverseBook[]> {
+  return invoke<UniverseBook[]>("add_universe_book", { root, bookRoot });
+}
+
+export async function removeUniverseBook(
+  root: string,
+  bookRoot: string,
+): Promise<UniverseBook[]> {
+  return invoke<UniverseBook[]>("remove_universe_book", { root, bookRoot });
+}
+
+/** Read-only merge of the linked books' Story Bibles (capped). */
+export async function listUniverseCodex(root: string): Promise<UniverseCodexEntry[]> {
+  return invoke<UniverseCodexEntry[]>("list_universe_codex", { root });
 }
 
 /** The editorial board roster (seats the UI offers, in roster order). */
