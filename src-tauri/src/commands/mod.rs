@@ -17,3 +17,4 @@ pub mod spellcheck;
 pub mod stats;
 pub mod sync;
 pub mod system;
+pub mod universe;

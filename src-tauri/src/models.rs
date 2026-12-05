@@ -40,8 +40,39 @@ pub struct ProjectMeta {
     /// same novel keep its cloud rows across machines and folder renames.
     #[serde(default)]
     pub sync_id: Option<String>,
+    /// Sibling books this project links to (cross-book universe). Paths,
+    /// tilde-friendly; unreachable links degrade gracefully.
+    #[serde(default)]
+    pub universe_links: Vec<String>,
     pub created_at: String,
     pub updated_at: String,
+}
+
+/// One linked book as the universe view sees it: identity plus live
+/// counts when the folder is reachable.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UniverseBook {
+    pub root: String,
+    pub title: String,
+    pub reachable: bool,
+    pub documents: u32,
+    pub words: u32,
+    pub codex: u32,
+}
+
+/// A codex entry read from a linked book (or merged in the view for the
+/// current book): enough to browse the universe bible, never the notes.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UniverseCodexEntry {
+    pub id: String,
+    pub entry_type: CodexEntryType,
+    pub name: String,
+    pub aliases_json: String,
+    pub summary: String,
+    pub book_root: String,
+    pub book_title: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

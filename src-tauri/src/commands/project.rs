@@ -368,6 +368,7 @@ pub fn create_project(
         targets: None,
         // Assigned on first cloud sync (see commands::sync).
         sync_id: None,
+        universe_links: Vec::new(),
         created_at: now_iso(),
         updated_at: now_iso(),
     };

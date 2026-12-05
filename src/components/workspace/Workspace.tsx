@@ -5,6 +5,7 @@ import {
   Download,
   EyeOff,
   GitBranch,
+  Globe,
   HeartPulse,
   Library,
   ListTree,
@@ -45,6 +46,7 @@ import { KnowledgeView } from "../views/KnowledgeView";
 import { WhatIfView } from "../views/WhatIfView";
 import { PlotView } from "../views/PlotView";
 import { HealthView } from "../views/HealthView";
+import { UniverseView } from "../views/UniverseView";
 import { LanguagePicker } from "../ui/LanguagePicker";
 import { ExportDialog } from "./ExportDialog";
 
@@ -63,6 +65,7 @@ const VIEWS: {
   { id: "whatif", icon: GitBranch, labelKey: "view.whatif" },
   { id: "plot", icon: Milestone, labelKey: "view.plot" },
   { id: "health", icon: HeartPulse, labelKey: "view.health" },
+  { id: "universe", icon: Globe, labelKey: "view.universe" },
   { id: "split", icon: Columns2, labelKey: "view.split" },
   { id: "codex", icon: BookMarked, labelKey: "view.codex" },
 ];
@@ -444,6 +447,7 @@ export function Workspace() {
         {viewMode === "whatif" && <WhatIfView />}
         {viewMode === "plot" && <PlotView />}
         {viewMode === "health" && <HealthView />}
+        {viewMode === "universe" && <UniverseView />}
         {viewMode === "split" && <SplitView />}
         {viewMode === "codex" && <CodexEntryEditor />}
 

@@ -723,6 +723,7 @@ mod tests {
             style_dna: None,
             targets: None,
             sync_id: None,
+            universe_links: Vec::new(),
             created_at: String::new(),
             updated_at: String::new(),
         }
