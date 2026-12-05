@@ -10,6 +10,7 @@
 pub mod audit;
 pub mod board;
 pub mod context;
+pub mod plot;
 pub mod continuity;
 pub mod credentials;
 pub mod providers;

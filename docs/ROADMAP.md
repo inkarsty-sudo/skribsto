@@ -172,3 +172,7 @@ within each group.
 - ✅ AI editorial board — up to four specialist editors (structure, line,
   copy, dialogue, pacing, voice) review the open scene with tagged notes,
   suggestions and margin underlines (Prose tab + editor button)
+- ✅ Plot architect — a per-project plot blueprint: ordered beats with
+  intent and plan, scenes placed on the beat they serve, Three-Act and
+  Freytag templates to start from, and one AI call proposing placements
+  from titles and synopses (Plot tab)

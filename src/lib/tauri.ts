@@ -18,6 +18,9 @@ import type {
   BoardMember,
   BranchDetail,
   BranchMeta,
+  PlotBeat,
+  PlotBeatInput,
+  PlotSuggestion,
   ContinuityFinding,
   ChatTurn,
   CloudProject,
@@ -695,6 +698,72 @@ export async function auditProse(args: {
     requestId: args.requestId,
     channel,
   });
+}
+
+// ---------------------------------------------------------------------------
+// Plot architect
+// ---------------------------------------------------------------------------
+
+export async function listPlotBeats(root: string): Promise<PlotBeat[]> {
+  return invoke<PlotBeat[]>("list_plot_beats", { root });
+}
+
+/** Bootstrap or rebuild the whole blueprint (wipes assignments). */
+export async function replacePlotBeats(
+  root: string,
+  beats: PlotBeatInput[],
+): Promise<PlotBeat[]> {
+  return invoke<PlotBeat[]>("replace_plot_beats", { root, beats });
+}
+
+/** Append one beat at the end (assignments untouched). */
+export async function addPlotBeat(
+  root: string,
+  name: string,
+  intent: string,
+  summary: string,
+): Promise<PlotBeat[]> {
+  return invoke<PlotBeat[]>("add_plot_beat", { root, name, intent, summary });
+}
+
+export async function updatePlotBeat(args: {
+  root: string;
+  id: string;
+  name: string;
+  intent: string;
+  summary: string;
+}): Promise<PlotBeat[]> {
+  return invoke<PlotBeat[]>("update_plot_beat", { root: args.root, id: args.id, name: args.name, intent: args.intent, summary: args.summary });
+}
+
+/** Slide a beat one step up (-1) or down (+1). */
+export async function movePlotBeat(
+  root: string,
+  id: string,
+  delta: number,
+): Promise<PlotBeat[]> {
+  return invoke<PlotBeat[]>("move_plot_beat", { root, id, delta });
+}
+
+export async function deletePlotBeat(root: string, id: string): Promise<PlotBeat[]> {
+  return invoke<PlotBeat[]>("delete_plot_beat", { root, id });
+}
+
+/** Put a document on a beat; `null` lifts it back off. */
+export async function assignDocumentToBeat(
+  root: string,
+  documentId: string,
+  beatId: string | null,
+): Promise<PlotBeat[]> {
+  return invoke<PlotBeat[]>("assign_document_to_beat", { root, documentId, beatId });
+}
+
+/** Ask the model to place the binder's scenes on the blueprint. */
+export async function plotSuggestAssignments(
+  root: string,
+  profileId: string | null,
+): Promise<PlotSuggestion[]> {
+  return invoke<PlotSuggestion[]>("plot_suggest_assignments", { root, profileId });
 }
 
 /** The editorial board roster (seats the UI offers, in roster order). */

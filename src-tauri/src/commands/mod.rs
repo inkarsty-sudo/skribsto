@@ -7,6 +7,7 @@ pub mod codex;
 pub mod document;
 pub mod export;
 pub mod knowledge;
+pub mod plot;
 pub mod project;
 pub mod search;
 pub mod settings;

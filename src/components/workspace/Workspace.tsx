@@ -7,6 +7,7 @@ import {
   GitBranch,
   Library,
   ListTree,
+  Milestone,
   PanelRight,
   PenLine,
   RefreshCw,
@@ -41,6 +42,7 @@ import { TimelineView } from "../views/TimelineView";
 import { GraphView } from "../views/GraphView";
 import { KnowledgeView } from "../views/KnowledgeView";
 import { WhatIfView } from "../views/WhatIfView";
+import { PlotView } from "../views/PlotView";
 import { LanguagePicker } from "../ui/LanguagePicker";
 import { ExportDialog } from "./ExportDialog";
 
@@ -57,6 +59,7 @@ const VIEWS: {
   { id: "graph", icon: Waypoints, labelKey: "view.graph" },
   { id: "knowledge", icon: EyeOff, labelKey: "view.knowledge" },
   { id: "whatif", icon: GitBranch, labelKey: "view.whatif" },
+  { id: "plot", icon: Milestone, labelKey: "view.plot" },
   { id: "split", icon: Columns2, labelKey: "view.split" },
   { id: "codex", icon: BookMarked, labelKey: "view.codex" },
 ];
@@ -436,6 +439,7 @@ export function Workspace() {
         {viewMode === "graph" && <GraphView />}
         {viewMode === "knowledge" && <KnowledgeView />}
         {viewMode === "whatif" && <WhatIfView />}
+        {viewMode === "plot" && <PlotView />}
         {viewMode === "split" && <SplitView />}
         {viewMode === "codex" && <CodexEntryEditor />}
 
