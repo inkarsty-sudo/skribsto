@@ -976,8 +976,8 @@ pub async fn plot_suggest_assignments(
             "SELECT id, name, intent FROM plot_beats
              ORDER BY position ASC, id ASC",
         )?;
-        stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
-            .collect::<Result<_, _>>()?
+        let rows = stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?;
+        rows.collect::<Result<_, _>>()?
     };
     if beats.is_empty() {
         return Err(AppError::validation(
@@ -991,8 +991,8 @@ pub async fn plot_suggest_assignments(
               WHERE deleted_at IS NULL AND doc_type IN ('scene', 'chapter')
               ORDER BY sort_order ASC, id ASC",
         )?;
-        stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
-            .collect::<Result<_, _>>()?
+        let rows = stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?;
+        rows.collect::<Result<_, _>>()?
     };
     if scenes.is_empty() {
         return Err(AppError::validation(
