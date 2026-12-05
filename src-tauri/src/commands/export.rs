@@ -440,13 +440,22 @@ fn render_html(meta: &ProjectMeta, docs: &[&Document], bodies: &[String]) -> Str
 pub struct EpubFile {
     pub path: String,
     pub content: String,
+    /// Binary payload (the cover) as base64 — the frontend zip decodes
+    /// it; plain files never carry the field.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub content_base64: Option<String>,
 }
 
 /// Minimal, valid EPUB 3: one XHTML chapter per outline document, a nav
 /// document with the table of contents, and the mandatory container files.
 /// The frontend zips `files` (mimetype stored first, uncompressed) and names
 /// the result `book.epub`.
-pub fn build_epub(meta: &ProjectMeta, docs: &[&Document], bodies: &[String]) -> Vec<EpubFile> {
+pub fn build_epub(
+    meta: &ProjectMeta,
+    docs: &[&Document],
+    bodies: &[String],
+    cover: Option<(&[u8], &str)>,
+) -> Vec<EpubFile> {
     let title = if meta.title.trim().is_empty() {
         "Untitled"
     } else {
@@ -483,6 +492,7 @@ pub fn build_epub(meta: &ProjectMeta, docs: &[&Document], bodies: &[String]) -> 
         chapters.push(EpubFile {
             path: format!("Text/{id}.xhtml"),
             content: html,
+            content_base64: None,
         });
     }
 
@@ -490,6 +500,7 @@ pub fn build_epub(meta: &ProjectMeta, docs: &[&Document], bodies: &[String]) -> 
     files.push(EpubFile {
         path: "mimetype".to_string(),
         content: "application/epub+zip".to_string(),
+        content_base64: None,
     });
     files.push(EpubFile {
         path: "META-INF/container.xml".to_string(),
@@ -501,8 +512,10 @@ pub fn build_epub(meta: &ProjectMeta, docs: &[&Document], bodies: &[String]) -> 
 </container>
 "#
         .to_string(),
+        content_base64: None,
     });
 
+    let imprint = &meta.imprint;
     let mut metadata = format!("<dc:title>{}</dc:title>", escape_html(title));
     if !author.is_empty() {
         metadata.push_str(&format!(
@@ -510,25 +523,81 @@ pub fn build_epub(meta: &ProjectMeta, docs: &[&Document], bodies: &[String]) -> 
             escape_html(author)
         ));
     }
+    if !imprint.publisher.trim().is_empty() {
+        metadata.push_str(&format!(
+            "\n  <dc:publisher>{}</dc:publisher>",
+            escape_html(imprint.publisher.trim())
+        ));
+    }
+    if !imprint.copyright.trim().is_empty() {
+        metadata.push_str(&format!(
+            "\n  <dc:rights>{}</dc:rights>",
+            escape_html(imprint.copyright.trim())
+        ));
+    }
+    if !imprint.description.trim().is_empty() {
+        metadata.push_str(&format!(
+            "\n  <dc:description>{}</dc:description>",
+            escape_html(imprint.description.trim())
+        ));
+    }
+    let identifier = if imprint.isbn.trim().is_empty() {
+        format!("urn:uuid:{}", slug(&meta.title).replace('-', ""))
+    } else {
+        format!("urn:isbn:{}", imprint.isbn.trim().replace('-', ""))
+    };
+
+    // Cover: binary image + a dedicated page, wired into manifest/spine.
+    let mut cover_manifest = String::new();
+    let mut cover_spine = String::new();
+    let mut cover_meta = String::new();
+    let mut cover_files: Vec<EpubFile> = Vec::new();
+    if let Some((bytes, ext)) = cover {
+        let mime = crate::commands::codex::mime_for(ext);
+        cover_manifest = format!(
+            "    <item id=\"cover-image\" href=\"Images/cover.{ext}\" media-type=\"{mime}\" properties=\"cover-image\"/>\n    <item id=\"cover-page\" href=\"cover.xhtml\" media-type=\"application/xhtml+xml\"/>\n"
+        );
+        cover_spine = "    <itemref idref=\"cover-page\" />\n".to_string();
+        cover_meta = "    <meta name=\"cover\" content=\"cover-image\"/>".to_string();
+        cover_files.push(EpubFile {
+            path: format!("OEBPS/Images/cover.{ext}"),
+            content: String::new(),
+            content_base64: Some(crate::commands::sync::encode_base64(bytes)),
+        });
+        cover_files.push(EpubFile {
+            path: "OEBPS/cover.xhtml".to_string(),
+            content: format!(
+                "<!DOCTYPE html>\n<html xmlns=\"http://www.w3.org/1999/xhtml\" lang=\"en\" xml:lang=\"en\">\n<head>\n<meta charset=\"utf-8\" />\n<title>{title} — cover</title>\n<style>html,body{{margin:0;padding:0;height:100%;}}img{{display:block;width:100%;height:100%;object-fit:contain;}}</style>\n</head>\n<body><img src=\"Images/cover.{ext}\" alt=\"{title}\" /></body>\n</html>\n",
+                title = escape_html(title),
+                ext = ext,
+            ),
+            content_base64: None,
+        });
+    }
+
     let opf = format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0" xml:lang="en" unique-identifier="book-id">
   <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
   {metadata}
-    <dc:identifier id="book-id">urn:uuid:{book_id}</dc:identifier>
+    <dc:identifier id="book-id">{identifier}</dc:identifier>
     <dc:language>en</dc:language>
     <meta property="dcterms:modified">{modified}</meta>
+{cover_meta}
   </metadata>
   <manifest>
     <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
-{spine_manifest}  </manifest>
+{cover_manifest}{spine_manifest}  </manifest>
   <spine>
-{spine_items}  </spine>
+{cover_spine}{spine_items}  </spine>
 </package>
 "#,
         metadata = metadata,
-        book_id = slug(&meta.title).replace('-', ""),
+        identifier = identifier,
         modified = modified,
+        cover_meta = cover_meta,
+        cover_manifest = cover_manifest,
+        cover_spine = cover_spine,
         spine_manifest = chapter_ids
             .iter()
             .map(|id| {
@@ -542,6 +611,7 @@ pub fn build_epub(meta: &ProjectMeta, docs: &[&Document], bodies: &[String]) -> 
     files.push(EpubFile {
         path: "OEBPS/content.opf".to_string(),
         content: opf,
+        content_base64: None,
     });
 
     let nav = format!(
@@ -566,9 +636,29 @@ pub fn build_epub(meta: &ProjectMeta, docs: &[&Document], bodies: &[String]) -> 
     files.push(EpubFile {
         path: "OEBPS/nav.xhtml".to_string(),
         content: nav,
+        content_base64: None,
     });
     files.extend(chapters);
+    files.extend(cover_files);
     files
+}
+
+/// The cover bytes + extension from the imprint's stored path — only
+/// `assets/cover.<allowed ext>` is ever read, and only if readable.
+fn load_cover(root_path: &std::path::Path, cover: Option<&str>) -> Option<(Vec<u8>, String)> {
+    let rel = cover?;
+    if !rel.starts_with("assets/cover.") || rel.contains("..") {
+        return None;
+    }
+    let ext = rel["assets/cover.".len()..].to_string();
+    if !crate::commands::codex::IMAGE_EXTS.contains(&ext.as_str()) {
+        return None;
+    }
+    let bytes = std::fs::read(root_path.join(rel)).ok()?;
+    if bytes.len() as u64 > 8 * 1024 * 1024 {
+        return None;
+    }
+    Some((bytes, ext))
 }
 
 /// Render the outline (or one scene) into the requested format. Nothing is
@@ -617,11 +707,19 @@ pub fn export_manuscript(
         "html" => ("html", render_html(&meta, &picked, &bodies)),
         // The epub content is the contents manifest (JSON); the frontend
         // zips it into a real .epub because ExportedFile is text-only.
-        "epub" => (
-            "json",
-            serde_json::to_string(&build_epub(&meta, &picked, &bodies))
+        "epub" => {
+            let cover = load_cover(&root_path, meta.imprint.cover.as_deref());
+            (
+                "json",
+                serde_json::to_string(&build_epub(
+                    &meta,
+                    &picked,
+                    &bodies,
+                    cover.as_ref().map(|(bytes, ext)| (bytes.as_slice(), ext.as_str())),
+                ))
                 .map_err(|err| AppError::validation(format!("epub: {err}")))?,
-        ),
+            )
+        }
         other => {
             return Err(AppError::validation(format!(
                 "unknown export format \"{other}\""
@@ -712,6 +810,7 @@ fn decode_base64(input: &str) -> AppResult<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::models::Imprint;
 
     fn meta() -> ProjectMeta {
         ProjectMeta {
@@ -724,6 +823,7 @@ mod tests {
             targets: None,
             sync_id: None,
             universe_links: Vec::new(),
+            imprint: Imprint::default(),
             created_at: String::new(),
             updated_at: String::new(),
         }
@@ -775,7 +875,7 @@ mod tests {
             "It was a dark and stormy night.".to_string(),
             "The second chapter begins.".to_string(),
         ];
-        let files = build_epub(&m, &docs, &bodies);
+        let files = build_epub(&m, &docs, &bodies, None);
 
         let paths: Vec<&str> = files.iter().map(|f| f.path.as_str()).collect();
         assert!(paths.contains(&"mimetype"));

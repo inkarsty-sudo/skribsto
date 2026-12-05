@@ -21,6 +21,7 @@ import type {
   PlotBeat,
   PlotBeatInput,
   PlotSuggestion,
+  PublishingInfo,
   UniverseBook,
   UniverseCodexEntry,
   ContinuityFinding,
@@ -788,6 +789,35 @@ export async function clearCodexImage(root: string, id: string): Promise<CodexEn
 /** The entry's image as a data URL, or null when it has none. */
 export async function getCodexImage(root: string, id: string): Promise<string | null> {
   return invoke<string | null>("get_codex_image", { root, id });
+}
+
+// ---------------------------------------------------------------------------
+// Publishing studio
+// ---------------------------------------------------------------------------
+
+export async function getPublishing(root: string): Promise<PublishingInfo> {
+  return invoke<PublishingInfo>("get_publishing", { root });
+}
+
+export async function savePublishing(args: {
+  root: string;
+  publisher: string;
+  copyright: string;
+  description: string;
+  isbn: string;
+}): Promise<PublishingInfo> {
+  return invoke<PublishingInfo>("save_publishing", { root: args.root, publisher: args.publisher, copyright: args.copyright, description: args.description, isbn: args.isbn });
+}
+
+export async function setPublishingCover(
+  root: string,
+  sourcePath: string,
+): Promise<PublishingInfo> {
+  return invoke<PublishingInfo>("set_publishing_cover", { root, sourcePath });
+}
+
+export async function clearPublishingCover(root: string): Promise<PublishingInfo> {
+  return invoke<PublishingInfo>("clear_publishing_cover", { root });
 }
 
 // ---------------------------------------------------------------------------

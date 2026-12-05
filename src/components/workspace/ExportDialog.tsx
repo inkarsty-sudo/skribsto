@@ -3,16 +3,22 @@
  * styled HTML page. The backend renders; the author picks the destination
  * with the native save dialog; nothing is written until then.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
-import { Download, Loader, X } from "lucide-react";
+import { Download, Image as ImageIcon, Loader, Plus, X } from "lucide-react";
+import { open as openImageDialog } from "@tauri-apps/plugin-dialog";
 import {
+  clearPublishingCover,
   exportManuscript,
   formatTauriError,
+  getPublishing,
   saveExport,
   saveExportBinary,
+  savePublishing,
+  setPublishingCover,
 } from "../../lib/tauri";
+import type { PublishingInfo } from "../../types";
 import { blobToBase64, buildEpubBlob, type EpubFile } from "../../lib/epub";
 import { useI18n } from "../../lib/i18n";
 import { useProject } from "../../stores/projectStore";
@@ -47,6 +53,71 @@ export function ExportDialog({ open, onOpenChange }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Publishing: imprint fields + cover, loaded when the dialog opens.
+  const [publishing, setPublishing] = useState<PublishingInfo | null>(null);
+  const [draft, setDraft] = useState({
+    publisher: "",
+    copyright: "",
+    description: "",
+    isbn: "",
+  });
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    void getPublishing(current.root).then(
+      (info) => {
+        if (cancelled) return;
+        setPublishing(info);
+        setDraft({
+          publisher: info.publisher,
+          copyright: info.copyright,
+          description: info.description,
+          isbn: info.isbn,
+        });
+      },
+      () => {
+        /* unreachable project: the section stays blank, export still works */
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [open, current.root]);
+
+  const persistImprint = async () => {
+    try {
+      const next = await savePublishing({ root: current.root, ...draft });
+      setPublishing(next);
+      setError(null);
+    } catch (err) {
+      setError(formatTauriError(err));
+    }
+  };
+
+  const pickCover = async () => {
+    const picked = await openImageDialog({
+      multiple: false,
+      filters: [{ name: "Images", extensions: ["png", "jpg", "jpeg", "webp"] }],
+    });
+    if (!picked || Array.isArray(picked)) return;
+    try {
+      setPublishing(await setPublishingCover(current.root, picked));
+      setError(null);
+    } catch (err) {
+      setError(formatTauriError(err));
+    }
+  };
+
+  const dropCover = async () => {
+    try {
+      setPublishing(await clearPublishingCover(current.root));
+      setError(null);
+    } catch (err) {
+      setError(formatTauriError(err));
+    }
+  };
+
   const run = async () => {
     if (busy) return;
     setBusy(true);
@@ -63,7 +134,7 @@ export function ExportDialog({ open, onOpenChange }: Props) {
       const fileName = isEpub ? bundle.fileName.replace(/\.json$/, ".epub") : bundle.fileName;
       const path = await saveDialog({
         defaultPath: fileName,
-        title: "Export the manuscript",
+        title: t("export.dialogTitle"),
       });
       if (typeof path !== "string" || path === "") {
         setBusy(false);
@@ -169,6 +240,95 @@ export function ExportDialog({ open, onOpenChange }: Props) {
                   {selectedNode.title}
                 </p>
               ) : null}
+            </div>
+
+            <div>
+              <p className="label-caps">{t("publish.heading")}</p>
+              <div className="mt-1.5 flex items-start gap-2.5">
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded border border-edge bg-layer-2">
+                  {publishing?.coverUrl ? (
+                    <img
+                      src={publishing.coverUrl}
+                      alt=""
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <ImageIcon className="h-4 w-4 text-faint" aria-hidden />
+                  )}
+                </div>
+                <div className="flex min-w-0 flex-col items-start gap-1">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      className="btn-ghost !px-2 !py-1 !text-xs"
+                      onClick={() => void pickCover()}
+                    >
+                      <Plus className="h-3 w-3" aria-hidden />
+                      {t("publish.chooseCover")}
+                    </button>
+                    {publishing?.hasCover ? (
+                      <button
+                        type="button"
+                        className="btn-text !text-xs"
+                        onClick={() => void dropCover()}
+                      >
+                        {t("publish.removeCover")}
+                      </button>
+                    ) : null}
+                  </div>
+                  <p className="text-[10px] leading-4 text-faint">
+                    {t("publish.coverHint")}
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <label className="block">
+                  <span className="text-[10px] uppercase tracking-wide text-faint">
+                    {t("publish.publisher")}
+                  </span>
+                  <input
+                    className="input mt-0.5 w-full px-2 py-1 text-xs"
+                    value={draft.publisher}
+                    onChange={(e) => setDraft({ ...draft, publisher: e.target.value })}
+                    onBlur={() => void persistImprint()}
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-[10px] uppercase tracking-wide text-faint">
+                    {t("publish.isbn")}
+                  </span>
+                  <input
+                    className="input mt-0.5 w-full px-2 py-1 text-xs"
+                    value={draft.isbn}
+                    onChange={(e) => setDraft({ ...draft, isbn: e.target.value })}
+                    onBlur={() => void persistImprint()}
+                  />
+                </label>
+              </div>
+              <label className="mt-2 block">
+                <span className="text-[10px] uppercase tracking-wide text-faint">
+                  {t("publish.copyright")}
+                </span>
+                <input
+                  className="input mt-0.5 w-full px-2 py-1 text-xs"
+                  value={draft.copyright}
+                  onChange={(e) => setDraft({ ...draft, copyright: e.target.value })}
+                  onBlur={() => void persistImprint()}
+                />
+              </label>
+              <label className="mt-2 block">
+                <span className="text-[10px] uppercase tracking-wide text-faint">
+                  {t("publish.description")}
+                </span>
+                <textarea
+                  rows={2}
+                  className="input mt-0.5 w-full resize-none px-2 py-1 text-xs"
+                  value={draft.description}
+                  onChange={(e) => setDraft({ ...draft, description: e.target.value })}
+                  onBlur={() => void persistImprint()}
+                />
+              </label>
             </div>
 
             {error ? <p className="text-xs text-danger">{error}</p> : null}

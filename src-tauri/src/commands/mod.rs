@@ -9,6 +9,7 @@ pub mod export;
 pub mod knowledge;
 pub mod plot;
 pub mod project;
+pub mod publishing;
 pub mod search;
 pub mod settings;
 pub mod snapshots;

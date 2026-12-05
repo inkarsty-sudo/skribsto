@@ -34,8 +34,31 @@ export interface ProjectMeta {
   syncId?: string | null;
   /** Sibling books this project links to (cross-book universe). */
   universeLinks?: string[];
+  /** Publishing imprint: EPUB metadata + cover path. */
+  imprint?: Imprint;
   createdAt: string;
   updatedAt: string;
+}
+
+/** Release metadata carried into the EPUB export. */
+export interface Imprint {
+  publisher: string;
+  copyright: string;
+  description: string;
+  isbn: string;
+  /** Project-relative cover path (`assets/cover.<ext>`), when set. */
+  cover?: string | null;
+}
+
+/** What the export dialog's Publishing section shows. */
+export interface PublishingInfo {
+  publisher: string;
+  copyright: string;
+  description: string;
+  isbn: string;
+  hasCover: boolean;
+  /** Cover as a data URL, when present. */
+  coverUrl?: string | null;
 }
 
 // ---------------------------------------------------------------------------

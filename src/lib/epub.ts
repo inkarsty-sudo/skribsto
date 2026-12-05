@@ -12,6 +12,16 @@
 export interface EpubFile {
   path: string;
   content: string;
+  /** Binary payload (the cover) as base64; absent for plain text files. */
+  contentBase64?: string;
+}
+
+/** base64 → bytes for binary entries (the cover image). */
+function b64ToBytes(b64: string): Uint8Array {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i += 1) out[i] = bin.charCodeAt(i);
+  return out;
 }
 
 /** CRC-32 (IEEE 802.3, the ZIP polynomial) — table generated once. */
@@ -62,7 +72,9 @@ export function buildEpubBlob(files: EpubFile[]): Blob {
 
   for (const file of ordered) {
     const name = encoder.encode(file.path);
-    const data = encoder.encode(file.content);
+    const data = file.contentBase64
+      ? b64ToBytes(file.contentBase64)
+      : encoder.encode(file.content);
     const sum = crc32(data);
 
     const local = new Uint8Array(30 + name.length + data.length);
