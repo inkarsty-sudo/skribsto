@@ -1,0 +1,42 @@
+name: Feature request
+description: Suggest something Skribsto should do
+title: "[feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+      description: The writing workflow this gets in the way of, or the one it would unlock.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like?
+      description: Sketch the feature as you'd use it — a view, a shortcut, an export, an AI check…
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Writing / editor
+        - Planning (corkboard, timeline, plot)
+        - Story Bible / codex
+        - AI features
+        - Export / publishing
+        - Sync / storage
+        - Packaging / install
+        - Other
+    validations:
+      required: true
+  - type: checkboxes
+    id: values
+    attributes:
+      label: Project values
+      options:
+        - label: This keeps data local-first / plain Markdown
+        - label: This works without an AI provider (or is clearly optional)
+        - label: I'd be willing to test a pre-release build

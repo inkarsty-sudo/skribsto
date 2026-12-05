@@ -140,6 +140,31 @@ pick() {
     | head -n1 || true
 }
 
+# Verify a download against the release's SHA256SUMS before it touches the
+# system. Releases without the file (anything older than the checksums era)
+# warn and continue — the asset still arrives over TLS from GitHub — but a
+# MISMATCH always aborts: that is the entire point of the check.
+verify_bundle() {
+  local file="$1" base sums expected actual
+  base="$(basename "$file")"
+  sums="${tmp}/SHA256SUMS"
+  if ! curl -fsSL --retry 1 "${auth[@]}" -o "$sums" \
+      "https://github.com/${REPO}/releases/download/${tag}/SHA256SUMS" 2>/dev/null; then
+    info "warning: no SHA256SUMS published for ${tag} — skipping verification"
+    return 0
+  fi
+  expected="$(awk -v f="$base" '$2 == f { print $1; exit }' "$sums")"
+  if [ -z "$expected" ]; then
+    info "warning: $base is not listed in SHA256SUMS — skipping verification"
+    return 0
+  fi
+  actual="$(sha256sum "$file" | awk '{ print $1 }')"
+  if [ "$actual" != "$expected" ]; then
+    die "checksum MISMATCH for $base (expected $expected, got $actual) — refusing to install. Please report this at https://github.com/${REPO}/issues"
+  fi
+  info "checksum verified: $base"
+}
+
 # --- which install path -----------------------------------------------------
 family="appimage"
 if [ "$FORCE_APPIMAGE" -ne 1 ]; then
@@ -165,6 +190,7 @@ case "$family" in
     file="${tmp}/$(basename "$asset")"
     info "downloading ${tag} (${family})…"
     curl -fsSL --retry 2 -o "$file" "$asset"
+    verify_bundle "$file"
     if [ "$family" = "deb" ]; then
       wait_for_package_lock
       if ! $sudo apt-get -o "DPkg::Lock::Timeout=${DPKG_LOCK_TIMEOUT}" install -y "$file"; then
@@ -189,6 +215,7 @@ case "$family" in
     file="${tmp}/$(basename "$asset")"
     info "downloading ${tag} (AppImage)…"
     curl -fsSL --retry 2 -o "$file" "$asset"
+    verify_bundle "$file"
 
     # Tauri AppImages still lean on the system webkit runtime.
     if ! ldconfig -p 2>/dev/null | grep -q "libwebkit2gtk-4.1"; then

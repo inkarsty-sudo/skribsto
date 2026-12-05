@@ -35,6 +35,7 @@ const FORMATS: {
   { value: "txt", labelKey: "export.text", hintKey: "export.hintTxt" },
   { value: "html", labelKey: "export.html", hintKey: "export.hintHtml" },
   { value: "epub", labelKey: "export.epub", hintKey: "export.hintEpub" },
+  { value: "docx", labelKey: "export.docx", hintKey: "export.hintDocx" },
 ];
 
 interface Props {
@@ -136,9 +137,12 @@ export function ExportDialog({ open, onOpenChange }: Props) {
         docId: selectedId,
         format,
       });
-      // EPUB: the backend returned a JSON contents manifest; zip it here.
-      const isEpub = format === "epub";
-      const fileName = isEpub ? bundle.fileName.replace(/\.json$/, ".epub") : bundle.fileName;
+      // EPUB & DOCX: the backend returned a JSON contents manifest; zip
+      // it here with the same STORE-only writer.
+      const isBinary = format === "epub" || format === "docx";
+      const fileName = isBinary
+        ? bundle.fileName.replace(/\.json$/, `.${format}`)
+        : bundle.fileName;
       const path = await saveDialog({
         defaultPath: fileName,
         title: t("export.dialogTitle"),
@@ -147,7 +151,7 @@ export function ExportDialog({ open, onOpenChange }: Props) {
         setBusy(false);
         return; // The author closed the save dialog: nothing was written.
       }
-      if (isEpub) {
+      if (isBinary) {
         const blob = buildEpubBlob(JSON.parse(bundle.content) as EpubFile[]);
         await saveExportBinary(path, await blobToBase64(blob));
       } else {

@@ -844,6 +844,8 @@ export const fr: Record<string, string> = {
   "export.hintHtml": "une page, en serif",
   "export.epub": "Livre numérique EPUB",
   "export.hintEpub": "pour liseuses et téléphones",
+  "export.docx": "Document Word",
+  "export.hintDocx": "un fichier .docx ouvert par Word et LibreOffice",
   "export.rendering": "Génération…",
   "export.saved": "Enregistré {path}",
 
