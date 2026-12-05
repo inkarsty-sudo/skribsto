@@ -656,6 +656,19 @@ export const fr: Record<string, string> = {
   "palette.titleScene": "Nouvelle scène",
   "palette.titleNote": "Note de recherche",
 
+  // ---- codex images + gallery ----------------------------------------------------------------
+  "view.gallery": "Galerie",
+  "codex.image": "Image",
+  "codex.chooseImage": "Choisir une image…",
+  "codex.removeImage": "Retirer l’image",
+  "codex.imageHint": "Portraits, cartes et diagrammes — PNG, JPEG ou WebP, jusqu’à 8 Mo.",
+  "codex.imageToast": "Image attachée.",
+  "codex.imageRemovedToast": "Image retirée.",
+  "gallery.searchPh": "Rechercher une fiche…",
+  "gallery.empty": "Pas encore de fiches — ajoutez-en depuis le panneau Bible.",
+  "gallery.noMatches": "Aucune fiche ne correspond.",
+  "gallery.withImages": "{n} avec images",
+
   // ---- cross-book universe -------------------------------------------------------------------
   "view.universe": "Univers",
   "universe.books": "Livres liés",

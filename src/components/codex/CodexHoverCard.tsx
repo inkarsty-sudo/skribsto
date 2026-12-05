@@ -1,4 +1,7 @@
+import { useEffect, useState } from "react";
 import { useI18n } from "../../lib/i18n";
+import { fetchEntryImage } from "../../lib/entryImages";
+import { useProject } from "../../stores/projectStore";
 import type { CodexEntry } from "../../types";
 
 interface Props {
@@ -11,6 +14,28 @@ interface Props {
 /** The quick-look card that appears when a mention is hovered. */
 export function CodexHoverCard({ entry, x, y, onOpen }: Props) {
   const { t } = useI18n();
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    const root = useProject.getState().current?.root;
+    if (!entry.imagePath || !root) {
+      setImageUrl(null);
+      return;
+    }
+    let cancelled = false;
+    void fetchEntryImage(root, entry.id).then(
+      (url) => {
+        if (!cancelled) setImageUrl(url);
+      },
+      () => {
+        if (!cancelled) setImageUrl(null);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [entry.id, entry.imagePath]);
+
   let aliases: string[] = [];
   try {
     const parsed: unknown = JSON.parse(entry.aliasesJson);
@@ -24,6 +49,13 @@ export function CodexHoverCard({ entry, x, y, onOpen }: Props) {
       className="panel pointer-events-auto fixed z-40 w-72 p-3"
       style={{ left: Math.min(x, window.innerWidth - 300), top: Math.min(y, window.innerHeight - 200) }}
     >
+      {imageUrl ? (
+        <img
+          src={imageUrl}
+          alt=""
+          className="mb-2 h-28 w-full rounded object-cover"
+        />
+      ) : null}
       <button
         type="button"
         className="group block w-full text-left"

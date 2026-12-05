@@ -63,7 +63,7 @@ within each group.
 45. "Mentions" panel: which scenes reference this entry
 46. Codex search with type filters
 47. Auto-suggest new entries from AI audit ("you mention 'The Bridge' 12×, add it?")
-48. Portrait gallery mode for the corkboard
+48. ✅ Portrait gallery mode for the corkboard
 49. Entry versioning (reuse the snapshot engine)
 50. Export the Story Bible as a standalone series bible (MD/HTML/EPUB)
 
@@ -184,3 +184,9 @@ within each group.
   sync-safe, no secrets), see their live counts even when a folder is
   unreachable, and browse a read-only merge of every linked book's
   Story Bible with book/type/search filters (Universe tab)
+- ✅ Visual worldbuilding — attach portraits, location maps and
+  diagrams to any Story Bible entry (copied into codex/assets, carried
+  in the entry's Markdown so reindex and sync roundtrip it; data-URL
+  serving inside the existing CSP), view them in the entry editor and
+  hover cards, and browse everything on a new Gallery tab with type
+  filters and search
