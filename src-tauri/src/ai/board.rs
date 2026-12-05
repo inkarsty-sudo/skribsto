@@ -65,7 +65,7 @@ pub fn resolve_seats(requested: &[String]) -> AppResult<Vec<String>> {
     }
     Ok(KNOWN_SEATS
         .iter()
-        .filter(|id| picked.iter().any(|p| p == id))
+        .filter(|id| picked.iter().any(|p| p.as_str() == *id))
         .map(|id| id.to_string())
         .collect())
 }
