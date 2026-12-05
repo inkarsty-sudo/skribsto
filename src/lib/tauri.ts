@@ -769,6 +769,28 @@ export async function plotSuggestAssignments(
 }
 
 // ---------------------------------------------------------------------------
+// Codex images (portraits, maps, diagrams)
+// ---------------------------------------------------------------------------
+
+/** Attach an image file to an entry; copied into codex/assets/. */
+export async function setCodexImage(
+  root: string,
+  id: string,
+  sourcePath: string,
+): Promise<CodexEntry> {
+  return invoke<CodexEntry>("set_codex_image", { root, id, sourcePath });
+}
+
+export async function clearCodexImage(root: string, id: string): Promise<CodexEntry> {
+  return invoke<CodexEntry>("clear_codex_image", { root, id });
+}
+
+/** The entry's image as a data URL, or null when it has none. */
+export async function getCodexImage(root: string, id: string): Promise<string | null> {
+  return invoke<string | null>("get_codex_image", { root, id });
+}
+
+// ---------------------------------------------------------------------------
 // Cross-book universe
 // ---------------------------------------------------------------------------
 

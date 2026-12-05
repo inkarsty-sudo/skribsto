@@ -253,6 +253,10 @@ pub fn reindex_internal(root: &Path) -> AppResult<ReindexReport> {
         };
         let name = fm.scalar("name").unwrap_or("Untitled").to_string();
         let summary = fm.scalar("summary").unwrap_or("").to_string();
+        let image: Option<String> = fm
+            .scalar("image")
+            .map(str::to_string)
+            .filter(|value| !value.is_empty());
         let aliases = fm.list("aliases");
         let aliases_json = serde_json::to_string(&aliases)?;
         let mut traits_map = serde_json::Map::new();
@@ -268,8 +272,8 @@ pub fn reindex_internal(root: &Path) -> AppResult<ReindexReport> {
         conn.execute(
             "INSERT INTO codex_entries
                (id, entry_type, name, aliases_json, summary, traits_json, notes,
-                inject_mode, file_path, created_at, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?9, ?6, ?7, ?8,
+                inject_mode, image_path, file_path, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?9, ?6, ?7, ?10, ?8,
                      strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
                      strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
              ON CONFLICT(id) DO UPDATE SET
@@ -280,9 +284,10 @@ pub fn reindex_internal(root: &Path) -> AppResult<ReindexReport> {
                traits_json  = excluded.traits_json,
                notes        = excluded.notes,
                inject_mode  = excluded.inject_mode,
+               image_path   = excluded.image_path,
                file_path    = excluded.file_path,
                updated_at   = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')",
-            params![stem, entry_type, name, aliases_json, summary, body, inject, rel_path, traits_json],
+            params![stem, entry_type, name, aliases_json, summary, body, inject, rel_path, traits_json, image],
         )?;
         seen_codex.push(stem.to_string());
         codex_count += 1;

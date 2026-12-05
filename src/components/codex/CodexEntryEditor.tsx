@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, Link2, Plus, Trash2, X } from "lucide-react";
+import { Check, Image as ImageIcon, Link2, Plus, Trash2, X } from "lucide-react";
 import { useCodex } from "../../stores/codexStore";
+import { open as openImageDialog } from "@tauri-apps/plugin-dialog";
+import { clearCodexImage, setCodexImage } from "../../lib/tauri";
+import {
+  fetchEntryImage,
+  invalidateEntryImage,
+} from "../../lib/entryImages";
 import { useProject } from "../../stores/projectStore";
 import { useUI } from "../../stores/uiStore";
 import { useI18n } from "../../lib/i18n";
@@ -152,6 +158,29 @@ export function CodexEntryEditor() {
     };
   }, [entry?.id]);
 
+  // The attached image (portrait/map) as a data URL, refetched when the
+  // entry or its image changes.
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  useEffect(() => {
+    const root = useProject.getState().current?.root;
+    if (!entry?.imagePath || !root) {
+      setImageUrl(null);
+      return;
+    }
+    let cancelled = false;
+    void fetchEntryImage(root, entry.id).then(
+      (url) => {
+        if (!cancelled) setImageUrl(url);
+      },
+      () => {
+        if (!cancelled) setImageUrl(null);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [entry?.id, entry?.imagePath]);
+
   if (!entry || !draft) {
     return (
       <section className="flex min-w-0 flex-1 items-center justify-center bg-[var(--editor-bg)]">
@@ -192,6 +221,44 @@ export function CodexEntryEditor() {
     const ok = await save(entry.id, current);
     if (ok)
       toast("success", t("codex.savedToast").replace("{name}", current.name));
+  };
+
+  const onPickImage = async () => {
+    const root = useProject.getState().current?.root;
+    if (!root) return;
+    const picked = await openImageDialog({
+      multiple: false,
+      filters: [
+        { name: "Images", extensions: ["png", "jpg", "jpeg", "webp"] },
+      ],
+    });
+    if (!picked || Array.isArray(picked)) return;
+    try {
+      const updated = await setCodexImage(root, entry.id, picked);
+      invalidateEntryImage(root, entry.id);
+      setImageUrl(await fetchEntryImage(root, entry.id));
+      await useCodex.getState().load();
+      // The list refresh replaces `entry`; keep the draft's other fields.
+      if (updated.imagePath) {
+        toast("success", t("codex.imageToast"));
+      }
+    } catch (err) {
+      toast("error", formatTauriError(err));
+    }
+  };
+
+  const onClearImage = async () => {
+    const root = useProject.getState().current?.root;
+    if (!root) return;
+    try {
+      await clearCodexImage(root, entry.id);
+      invalidateEntryImage(root, entry.id);
+      setImageUrl(null);
+      await useCodex.getState().load();
+      toast("success", t("codex.imageRemovedToast"));
+    } catch (err) {
+      toast("error", formatTauriError(err));
+    }
   };
 
   return (
@@ -242,6 +309,50 @@ export function CodexEntryEditor() {
                 ))}
               </select>
             </label>
+          </div>
+
+          <div className="mt-6">
+            <span className="label-caps">{t("codex.image")}</span>
+            <div className="mt-2 flex items-start gap-3">
+              <div
+                className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded border border-edge bg-layer-2"
+                aria-hidden={!imageUrl}
+              >
+                {imageUrl ? (
+                  <img
+                    src={imageUrl}
+                    alt=""
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <ImageIcon className="h-5 w-5 text-faint" aria-hidden />
+                )}
+              </div>
+              <div className="flex min-w-0 flex-col items-start gap-1.5">
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    className="btn-ghost !px-2.5 !py-1.5 !text-xs"
+                    onClick={() => void onPickImage()}
+                  >
+                    <Plus className="h-3.5 w-3.5" aria-hidden />
+                    {t("codex.chooseImage")}
+                  </button>
+                  {entry.imagePath ? (
+                    <button
+                      type="button"
+                      className="btn-text !text-xs"
+                      onClick={() => void onClearImage()}
+                    >
+                      {t("codex.removeImage")}
+                    </button>
+                  ) : null}
+                </div>
+                <p className="text-[10px] leading-4 text-faint">
+                  {t("codex.imageHint")}
+                </p>
+              </div>
+            </div>
           </div>
 
           <label className="mt-6 block">

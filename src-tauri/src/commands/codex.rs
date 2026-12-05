@@ -76,6 +76,10 @@ fn entry_frontmatter(entry: &CodexEntry) -> AppResult<Frontmatter> {
     fm.set("type", entry_type_str(&entry.entry_type));
     fm.set("inject", inject_mode_str(&entry.inject_mode));
     fm.set("summary", entry.summary.clone());
+    if let Some(image) = entry.image_path.as_deref().filter(|path| !path.is_empty()) {
+        // The file is the single rendered artifact — reindex reads this back.
+        fm.set("image", image.to_string());
+    }
     fm.set_list("aliases", serde_json::from_str(&entry.aliases_json)?);
     let traits: serde_json::Map<String, serde_json::Value> =
         serde_json::from_str(&entry.traits_json)?;
@@ -142,6 +146,140 @@ pub fn get_codex(root: String, id: String) -> AppResult<CodexEntry> {
     let root_path = expand_tilde(&root);
     let conn = open_project_conn(&root_path)?;
     fetch_entry(&conn, &id)
+}
+
+/// Allowed portrait/map extensions (lowercased on check).
+const IMAGE_EXTS: [&str; 4] = ["png", "jpg", "jpeg", "webp"];
+const MAX_IMAGE_BYTES: u64 = 8 * 1024 * 1024;
+
+fn mime_for(ext: &str) -> &'static str {
+    match ext {
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "webp" => "image/webp",
+        _ => "application/octet-stream",
+    }
+}
+
+/// Resolve a stored `image_path` to an absolute file inside
+/// `codex/assets/` — nothing outside that folder is ever read.
+fn image_file(root: &std::path::Path, image_path: &str) -> Option<std::path::PathBuf> {
+    if !image_path.starts_with("codex/assets/") || image_path.contains("..") {
+        return None;
+    }
+    let path = root.join(image_path);
+    path.is_file().then_some(path)
+}
+
+/// Attach an image (portrait, map, diagram) to an entry: copied into
+/// `codex/assets/<id>.<ext>` and recorded in both the row and the
+/// entry's Markdown, so reindexing and sync roundtrip it.
+#[tauri::command]
+pub fn set_codex_image(root: String, id: String, source_path: String) -> AppResult<CodexEntry> {
+    let root_path = expand_tilde(&root);
+    let conn = open_project_conn(&root_path)?;
+    let entry = fetch_entry(&conn, &id)?;
+    if !id.chars().all(|c| c.is_ascii_alphanumeric()) {
+        return Err(AppError::validation("invalid entry id"));
+    }
+    let source = expand_tilde(&source_path);
+    let ext = source
+        .extension()
+        .and_then(|value| value.to_str())
+        .map(str::to_lowercase)
+        .filter(|value| IMAGE_EXTS.contains(&value.as_str()))
+        .ok_or_else(|| AppError::validation("use a PNG, JPEG or WebP image"))?;
+    let meta = std::fs::metadata(&source)
+        .map_err(|_| AppError::validation("that image file cannot be read"))?;
+    if !meta.is_file() {
+        return Err(AppError::validation("that image path is not a file"));
+    }
+    if meta.len() > MAX_IMAGE_BYTES {
+        return Err(AppError::validation("images are capped at 8 MB"));
+    }
+
+    let assets = root_path.join("codex").join("assets");
+    std::fs::create_dir_all(&assets)?;
+    let filename = format!("{id}.{ext}");
+    let target = assets.join(&filename);
+    let same_file = matches!(
+        (std::fs::canonicalize(&source), std::fs::canonicalize(&target)),
+        (Ok(a), Ok(b)) if a == b
+    );
+    if !same_file {
+        std::fs::copy(&source, &target)
+            .map_err(|_| AppError::validation("the image could not be copied into the book"))?;
+    }
+    // Drop the previous asset if we own it.
+    if let Some(old) = entry.image_path.as_deref() {
+        if old.starts_with("codex/assets/") && !old.contains("..") {
+            let _ = std::fs::remove_file(root_path.join(old));
+        }
+    }
+
+    let image_path = format!("codex/assets/{filename}");
+    conn.execute(
+        "UPDATE codex_entries
+         SET image_path = ?2,
+             updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+         WHERE id = ?1",
+        params![id, image_path],
+    )?;
+    let entry = fetch_entry(&conn, &id)?;
+    write_entry_file(&root_path, &entry)?;
+    Ok(entry)
+}
+
+/// Lift the image off an entry (file removed, row and Markdown updated).
+#[tauri::command]
+pub fn clear_codex_image(root: String, id: String) -> AppResult<CodexEntry> {
+    let root_path = expand_tilde(&root);
+    let conn = open_project_conn(&root_path)?;
+    let entry = fetch_entry(&conn, &id)?;
+    if let Some(old) = entry.image_path.as_deref() {
+        if old.starts_with("codex/assets/") && !old.contains("..") {
+            let _ = std::fs::remove_file(root_path.join(old));
+        }
+    }
+    conn.execute(
+        "UPDATE codex_entries
+         SET image_path = NULL,
+             updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+         WHERE id = ?1",
+        params![id],
+    )?;
+    let entry = fetch_entry(&conn, &id)?;
+    write_entry_file(&root_path, &entry)?;
+    Ok(entry)
+}
+
+/// The entry's image as a data URL (CSP already allows `data:`). A
+/// missing or unreadable file reads as no image, never an error.
+#[tauri::command]
+pub fn get_codex_image(root: String, id: String) -> AppResult<Option<String>> {
+    let root_path = expand_tilde(&root);
+    let conn = open_project_conn(&root_path)?;
+    let entry = fetch_entry(&conn, &id)?;
+    let Some(image_path) = entry.image_path else {
+        return Ok(None);
+    };
+    let Some(file) = image_file(&root_path, &image_path) else {
+        return Ok(None);
+    };
+    let bytes = std::fs::read(&file)?;
+    if bytes.len() as u64 > MAX_IMAGE_BYTES {
+        return Ok(None);
+    }
+    let ext = file
+        .extension()
+        .and_then(|value| value.to_str())
+        .map(str::to_lowercase)
+        .unwrap_or_default();
+    Ok(Some(format!(
+        "data:{};base64,{}",
+        mime_for(&ext),
+        crate::commands::sync::encode_base64(&bytes)
+    )))
 }
 
 #[tauri::command]
@@ -1036,6 +1174,59 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("project.json"), "{}\n").unwrap();
         dir
+    }
+
+    /// A novel folder with a full project.json (reindex reads the meta).
+    fn temp_novel() -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("skribsto-codex-{}", ulid::Ulid::new()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("project.json"),
+            "{\"title\":\"T\",\"author\":\"A\",\"createdAt\":\"2026-01-01T00:00:00.000Z\",\"updatedAt\":\"2026-01-01T00:00:00.000Z\"}\n",
+        )
+        .unwrap();
+        dir
+    }
+
+    #[test]
+    fn images_roundtrip_and_clear() {
+        let dir = temp_novel();
+        let root = dir.to_string_lossy().to_string();
+        let entry =
+            create_codex(root.clone(), "location".into(), "The Bridge".into()).unwrap();
+
+        let source =
+            std::env::temp_dir().join(format!("portrait-{}.png", ulid::Ulid::new()));
+        std::fs::write(&source, b"png-ish bytes for the roundtrip").unwrap();
+
+        let updated =
+            set_codex_image(root.clone(), entry.id.clone(), source.to_string_lossy().into())
+                .expect("set");
+        let image_path = updated.image_path.expect("image_path set");
+        assert!(image_path.starts_with("codex/assets/"));
+        assert!(dir.join(&image_path).is_file());
+
+        // The Markdown carries the key, so reindex roundtrips it.
+        let md = std::fs::read_to_string(dir.join(&updated.file_path)).unwrap();
+        assert!(md.contains("image:"));
+        crate::commands::project::reindex_internal(&dir).expect("reindex");
+        let after = get_codex(root.clone(), entry.id.clone()).expect("refetch");
+        assert_eq!(after.image_path.as_deref(), Some(image_path.as_str()));
+
+        // Data URL out; clear removes file and field.
+        let url = get_codex_image(root.clone(), entry.id.clone())
+            .expect("get")
+            .expect("data url");
+        assert!(url.starts_with("data:image/png;base64,"));
+
+        let cleared = clear_codex_image(root.clone(), entry.id.clone()).expect("clear");
+        assert!(cleared.image_path.is_none());
+        assert!(!dir.join(&image_path).exists());
+        assert!(get_codex_image(root, entry.id).expect("get after clear").is_none());
+
+        std::fs::remove_file(&source).ok();
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

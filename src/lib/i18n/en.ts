@@ -658,6 +658,19 @@ export const en: Record<string, string> = {
   "palette.titleScene": "New scene",
   "palette.titleNote": "Research note",
 
+  // ---- codex images + gallery ----------------------------------------------------------------
+  "view.gallery": "Gallery",
+  "codex.image": "Image",
+  "codex.chooseImage": "Choose image…",
+  "codex.removeImage": "Remove image",
+  "codex.imageHint": "Portraits, maps and diagrams — PNG, JPEG or WebP, up to 8 MB.",
+  "codex.imageToast": "Image attached.",
+  "codex.imageRemovedToast": "Image removed.",
+  "gallery.searchPh": "Search entries…",
+  "gallery.empty": "No entries yet — add one from the Story Bible panel.",
+  "gallery.noMatches": "No entries match.",
+  "gallery.withImages": "{n} with images",
+
   // ---- cross-book universe -------------------------------------------------------------------
   "view.universe": "Universe",
   "universe.books": "Linked books",

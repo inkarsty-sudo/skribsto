@@ -7,6 +7,7 @@ import {
   GitBranch,
   Globe,
   HeartPulse,
+  Image as ImageIcon,
   Library,
   ListTree,
   Milestone,
@@ -47,6 +48,7 @@ import { WhatIfView } from "../views/WhatIfView";
 import { PlotView } from "../views/PlotView";
 import { HealthView } from "../views/HealthView";
 import { UniverseView } from "../views/UniverseView";
+import { GalleryView } from "../views/GalleryView";
 import { LanguagePicker } from "../ui/LanguagePicker";
 import { ExportDialog } from "./ExportDialog";
 
@@ -66,6 +68,7 @@ const VIEWS: {
   { id: "plot", icon: Milestone, labelKey: "view.plot" },
   { id: "health", icon: HeartPulse, labelKey: "view.health" },
   { id: "universe", icon: Globe, labelKey: "view.universe" },
+  { id: "gallery", icon: ImageIcon, labelKey: "view.gallery" },
   { id: "split", icon: Columns2, labelKey: "view.split" },
   { id: "codex", icon: BookMarked, labelKey: "view.codex" },
 ];
@@ -448,6 +451,7 @@ export function Workspace() {
         {viewMode === "plot" && <PlotView />}
         {viewMode === "health" && <HealthView />}
         {viewMode === "universe" && <UniverseView />}
+        {viewMode === "gallery" && <GalleryView />}
         {viewMode === "split" && <SplitView />}
         {viewMode === "codex" && <CodexEntryEditor />}
 

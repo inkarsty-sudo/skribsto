@@ -343,6 +343,7 @@ export type EditorViewMode =
   | "plot"
   | "health"
   | "universe"
+  | "gallery"
   | "codex";
 
 export type ViewMode = EditorViewMode;
