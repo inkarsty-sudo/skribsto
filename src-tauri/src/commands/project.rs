@@ -374,6 +374,7 @@ pub fn create_project(
         // Assigned on first cloud sync (see commands::sync).
         sync_id: None,
         universe_links: Vec::new(),
+        imprint: crate::models::Imprint::default(),
         created_at: now_iso(),
         updated_at: now_iso(),
     };

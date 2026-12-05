@@ -94,7 +94,7 @@ within each group.
 
 71. ✅ Markdown, plain text, styled HTML export (book or single scene)
 72. 🚧 **EPUB export** (valid EPUB 3, TOC nav, one chapter per document)
-73. 🚧 EPUB cover image (first codex portrait, or a chosen image)
+73. ✅ EPUB cover image (chosen in the Publishing section)
 74. Import: markdown/fountain/txt files into scenes (with frontmatter mapping)
 75. Import: Scrivener .docx bundle (best-effort, scenes by folder)
 76. Backup export: whole project as .zip (files + index + codex)
@@ -184,6 +184,10 @@ within each group.
   sync-safe, no secrets), see their live counts even when a folder is
   unreachable, and browse a read-only merge of every linked book's
   Story Bible with book/type/search filters (Universe tab)
+- ✅ Publishing studio — imprint metadata (publisher, copyright,
+  description, ISBN) and a cover image saved with the book, embedded
+  into the EPUB (cover page + manifest + metadata); fields live in the
+  Export dialog's Publishing section
 - ✅ Visual worldbuilding — attach portraits, location maps and
   diagrams to any Story Bible entry (copied into codex/assets, carried
   in the entry's Markdown so reindex and sync roundtrip it; data-URL

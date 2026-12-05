@@ -44,8 +44,24 @@ pub struct ProjectMeta {
     /// tilde-friendly; unreachable links degrade gracefully.
     #[serde(default)]
     pub universe_links: Vec<String>,
+    /// Publishing imprint: EPUB metadata and the cover image path.
+    #[serde(default)]
+    pub imprint: Imprint,
     pub created_at: String,
     pub updated_at: String,
+}
+
+/// Release metadata carried into the EPUB (and shown in the export
+/// dialog's Publishing section). `cover` is a project-relative path
+/// under `assets/cover.*`; nothing here is a secret.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Imprint {
+    pub publisher: String,
+    pub copyright: String,
+    pub description: String,
+    pub isbn: String,
+    pub cover: Option<String>,
 }
 
 /// One linked book as the universe view sees it: identity plus live

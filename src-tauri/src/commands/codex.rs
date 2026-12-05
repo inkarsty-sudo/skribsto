@@ -149,10 +149,10 @@ pub fn get_codex(root: String, id: String) -> AppResult<CodexEntry> {
 }
 
 /// Allowed portrait/map extensions (lowercased on check).
-const IMAGE_EXTS: [&str; 4] = ["png", "jpg", "jpeg", "webp"];
+pub(crate) const IMAGE_EXTS: [&str; 4] = ["png", "jpg", "jpeg", "webp"];
 const MAX_IMAGE_BYTES: u64 = 8 * 1024 * 1024;
 
-fn mime_for(ext: &str) -> &'static str {
+pub(crate) fn mime_for(ext: &str) -> &'static str {
     match ext {
         "png" => "image/png",
         "jpg" | "jpeg" => "image/jpeg",

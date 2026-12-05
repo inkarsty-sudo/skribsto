@@ -658,6 +658,16 @@ export const en: Record<string, string> = {
   "palette.titleScene": "New scene",
   "palette.titleNote": "Research note",
 
+  // ---- publishing studio ----------------------------------------------------------------------
+  "publish.heading": "Publishing",
+  "publish.chooseCover": "Choose cover…",
+  "publish.removeCover": "Remove cover",
+  "publish.coverHint": "PNG, JPEG or WebP, up to 8 MB — embedded in the EPUB.",
+  "publish.publisher": "Publisher",
+  "publish.isbn": "ISBN",
+  "publish.copyright": "Copyright",
+  "publish.description": "Description",
+
   // ---- codex images + gallery ----------------------------------------------------------------
   "view.gallery": "Gallery",
   "codex.image": "Image",

@@ -656,6 +656,16 @@ export const fr: Record<string, string> = {
   "palette.titleScene": "Nouvelle scène",
   "palette.titleNote": "Note de recherche",
 
+  // ---- publishing studio ----------------------------------------------------------------------
+  "publish.heading": "Édition",
+  "publish.chooseCover": "Choisir une couverture…",
+  "publish.removeCover": "Retirer la couverture",
+  "publish.coverHint": "PNG, JPEG ou WebP, jusqu’à 8 Mo — intégrée à l’EPUB.",
+  "publish.publisher": "Maison d’édition",
+  "publish.isbn": "ISBN",
+  "publish.copyright": "Droits d’auteur",
+  "publish.description": "Description",
+
   // ---- codex images + gallery ----------------------------------------------------------------
   "view.gallery": "Galerie",
   "codex.image": "Image",
