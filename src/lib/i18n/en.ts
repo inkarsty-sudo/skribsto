@@ -847,6 +847,8 @@ export const en: Record<string, string> = {
   "export.hintHtml": "one page, set in serif",
   "export.epub": "EPUB e-book",
   "export.hintEpub": "for e-readers and phones",
+  "export.docx": "Word document",
+  "export.hintDocx": "a .docx file Word and LibreOffice open",
   "export.rendering": "Rendering…",
   "export.saved": "Saved {path}",
 

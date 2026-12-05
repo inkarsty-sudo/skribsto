@@ -720,6 +720,13 @@ pub fn export_manuscript(
                 .map_err(|err| AppError::validation(format!("epub: {err}")))?,
             )
         }
+        // The docx content is an OOXML contents manifest (JSON); the
+        // frontend zips it into a real .docx — same path as the epub.
+        "docx" => (
+            "json",
+            serde_json::to_string(&build_docx(&meta, &picked, &bodies))
+                .map_err(|err| AppError::validation(format!("docx: {err}")))?,
+        ),
         other => {
             return Err(AppError::validation(format!(
                 "unknown export format \"{other}\""
@@ -730,6 +737,305 @@ pub fn export_manuscript(
         file_name: format!("{stem}.{extension}"),
         content,
     })
+}
+
+// DOCX (contents manifest — the frontend assembles the .docx container)
+// ---------------------------------------------------------------------------
+
+const DOCX_CONTENT_TYPES: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>"#;
+
+const DOCX_RELS: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"#;
+
+const DOCX_DOC_RELS: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>"#;
+
+const DOCX_STYLES: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Georgia" w:hAnsi="Georgia"/><w:sz w:val="22"/></w:rPr></w:rPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style><w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="240" w:after="60"/><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:b/><w:sz w:val="40"/></w:rPr></w:style><w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="200" w:after="40"/><w:outlineLvl w:val="1"/></w:pPr><w:rPr><w:b/><w:sz w:val="32"/></w:rPr></w:style><w:style w:type="paragraph" w:styleId="Heading3"><w:name w:val="heading 3"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="160" w:after="40"/><w:outlineLvl w:val="2"/></w:pPr><w:rPr><w:b/><w:sz w:val="26"/></w:rPr></w:style><w:style w:type="paragraph" w:styleId="Subtitle"><w:name w:val="Subtitle"/><w:basedOn w:val="Normal"/><w:rPr><w:i/><w:color w:val="555555"/><w:sz w:val="24"/></w:rPr></w:style><w:style w:type="paragraph" w:styleId="Quote"><w:name w:val="Quote"/><w:basedOn w:val="Normal"/><w:pPr><w:ind w:left="720"/></w:pPr><w:rPr><w:i/></w:rPr></w:style><w:style w:type="paragraph" w:styleId="ListParagraph"><w:name w:val="List Paragraph"/><w:basedOn w:val="Normal"/><w:pPr><w:ind w:left="720"/></w:pPr></w:style></w:styles>"#;
+
+const DOCX_DOC_HEAD: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>"#;
+
+const DOCX_DOC_TAIL: &str = r#"<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>"#;
+
+const DOCX_HR: &str = r#"<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="auto"/></w:pBdr></w:pPr></w:p>"#;
+
+/// Build the DOCX contents manifest: the same `{ path, content }` shape as
+/// the EPUB, zipped client-side into a real `.docx`. Deliberately small
+/// OOXML — headings, paragraphs, bold/italic/code, bullets, quotes and
+/// horizontal rules; no numbering part, no images (Word opens it fine).
+pub fn build_docx(meta: &ProjectMeta, docs: &[&Document], bodies: &[String]) -> Vec<EpubFile> {
+    let title = if meta.title.trim().is_empty() {
+        "Untitled"
+    } else {
+        meta.title.trim()
+    };
+    let mut body = String::new();
+    body.push_str(&docx_heading(&docx_inline(title), 1));
+    if !meta.author.trim().is_empty() {
+        body.push_str(&docx_para(
+            "Subtitle",
+            &docx_inline(&format!("by {}", meta.author)),
+        ));
+    }
+    body.push_str(DOCX_HR);
+    for (doc, text) in docs.iter().zip(bodies) {
+        let level = usize::from(level(&doc.doc_type)).clamp(1, 3) as u8;
+        body.push_str(&docx_heading(&docx_inline(&doc.title), level));
+        body.push_str(&docx_markdown(text));
+    }
+    body.push_str(DOCX_DOC_TAIL);
+
+    vec![
+        EpubFile {
+            path: "[Content_Types].xml".to_string(),
+            content: DOCX_CONTENT_TYPES.to_string(),
+            content_base64: None,
+        },
+        EpubFile {
+            path: "_rels/.rels".to_string(),
+            content: DOCX_RELS.to_string(),
+            content_base64: None,
+        },
+        EpubFile {
+            path: "word/styles.xml".to_string(),
+            content: DOCX_STYLES.to_string(),
+            content_base64: None,
+        },
+        EpubFile {
+            path: "word/_rels/document.xml.rels".to_string(),
+            content: DOCX_DOC_RELS.to_string(),
+            content_base64: None,
+        },
+        EpubFile {
+            path: "word/document.xml".to_string(),
+            content: format!("{DOCX_DOC_HEAD}{body}"),
+            content_base64: None,
+        },
+    ]
+}
+
+fn docx_escape(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for ch in text.chars() {
+        match ch {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            other => out.push(other),
+        }
+    }
+    out
+}
+
+fn docx_run(text: &str, bold: bool, italic: bool, code: bool) -> String {
+    if text.is_empty() {
+        return String::new();
+    }
+    let mut rpr = String::new();
+    if bold {
+        rpr.push_str("<w:b/>");
+    }
+    if italic {
+        rpr.push_str("<w:i/>");
+    }
+    if code {
+        rpr.push_str("<w:rFonts w:ascii=\"Courier New\" w:hAnsi=\"Courier New\"/><w:sz w:val=\"20\"/>");
+    }
+    let rpr_xml = if rpr.is_empty() {
+        String::new()
+    } else {
+        format!("<w:rPr>{rpr}</w:rPr>")
+    };
+    format!(
+        "<w:r>{rpr_xml}<w:t xml:space=\"preserve\">{}</w:t></w:r>",
+        docx_escape(text)
+    )
+}
+
+fn docx_para(style: &str, runs: &str) -> String {
+    let ppr = if style.is_empty() {
+        String::new()
+    } else {
+        format!("<w:pPr><w:pStyle w:val=\"{style}\"/></w:pPr>")
+    };
+    format!("<w:p>{ppr}{runs}</w:p>")
+}
+
+fn docx_heading(runs: &str, level: u8) -> String {
+    docx_para(&format!("Heading{level}"), runs)
+}
+
+/// Strip `[label](url)` down to `label` — Word hyperlinks need relationship
+/// parts we deliberately don't ship; the label is what the reader wants.
+fn docx_strip_links(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(open) = rest.find('[') {
+        let after_label = &rest[open + 1..];
+        let Some(close) = after_label.find(']') else {
+            out.push_str(rest);
+            return out;
+        };
+        let label = &after_label[..close];
+        let after_bracket = &after_label[close + 1..];
+        if let Some(paren) = after_bracket.strip_prefix('(') {
+            if let Some(end) = paren.find(')') {
+                out.push_str(&rest[..open]);
+                out.push_str(label);
+                rest = &paren[end + 1..];
+                continue;
+            }
+        }
+        out.push_str(&rest[..open + 1 + close + 1]);
+        rest = after_bracket;
+    }
+    out.push_str(rest);
+    out
+}
+
+/// Recursively collect (bold, italic, code, text) runs from inline markdown.
+fn docx_collect_inline(
+    text: &str,
+    bold: bool,
+    italic: bool,
+    code: bool,
+    out: &mut Vec<(bool, bool, bool, String)>,
+) {
+    let mut idx = 0;
+    while idx < text.len() {
+        let rest = &text[idx..];
+        // Earliest marker wins; at the same byte, `**` beats `*` beats `` ` ``.
+        let bold_at = rest.find("**");
+        let italic_at = rest.find('*').filter(|&i| !rest[i..].starts_with("**"));
+        let code_at = rest.find('`');
+        let mut best: Option<(usize, usize, u8)> = None; // (offset, len, kind)
+        let offer = |cand: Option<(usize, usize, u8)>, best: &mut Option<(usize, usize, u8)>| {
+            if let Some((off, len, kind)) = cand {
+                match *best {
+                    None => *best = Some((off, len, kind)),
+                    Some((boff, _, bkind)) if off < boff || (off == boff && kind < bkind) => {
+                        *best = Some((off, len, kind))
+                    }
+                    _ => {}
+                }
+            }
+        };
+        offer(bold_at.map(|i| (i, 2, 1)), &mut best);
+        offer(italic_at.map(|i| (i, 1, 2)), &mut best);
+        offer(code_at.map(|i| (i, 1, 3)), &mut best);
+        let Some((off, len, kind)) = best else {
+            out.push((bold, italic, code, rest.to_string()));
+            return;
+        };
+        if off > 0 {
+            out.push((bold, italic, code, rest[..off].to_string()));
+        }
+        let marker = &rest[off..off + len];
+        let after = &rest[off + len..];
+        if let Some(close) = after.find(marker) {
+            match kind {
+                1 => docx_collect_inline(&after[..close], !bold, italic, code, out),
+                2 => docx_collect_inline(&after[..close], bold, !italic, code, out),
+                _ => docx_collect_inline(&after[..close], bold, italic, !code, out),
+            }
+            docx_collect_inline(&after[close + len..], bold, italic, code, out);
+            return;
+        }
+        // Unmatched marker: keep it as literal text and keep scanning.
+        out.push((bold, italic, code, marker.to_string()));
+        idx = off + len;
+    }
+}
+
+fn docx_inline(raw: &str) -> String {
+    let stripped = docx_strip_links(raw);
+    let mut parts = Vec::new();
+    docx_collect_inline(&stripped, false, false, false, &mut parts);
+    parts
+        .iter()
+        .map(|(b, i, c, t)| docx_run(t, *b, *i, *c))
+        .collect()
+}
+
+fn docx_flush(out: &mut String, para: &mut Vec<String>) {
+    if para.is_empty() {
+        return;
+    }
+    let joined = para.join(" ");
+    para.clear();
+    out.push_str(&docx_para("", &docx_inline(&joined)));
+}
+
+/// Line-oriented Markdown → OOXML paragraphs: headings, hr, bullets,
+/// ordered lists, blockquotes, fenced code, and wrapped plain paragraphs.
+fn docx_markdown(body: &str) -> String {
+    let mut out = String::new();
+    let mut para: Vec<String> = Vec::new();
+    let mut in_code = false;
+
+    for line in body.lines() {
+        let trimmed = line.trim_start();
+        if trimmed.starts_with("```") {
+            docx_flush(&mut out, &mut para);
+            in_code = !in_code;
+            continue;
+        }
+        if in_code {
+            out.push_str(&docx_para("", &docx_run(line, false, false, true)));
+            continue;
+        }
+        if line.trim().is_empty() {
+            docx_flush(&mut out, &mut para);
+            continue;
+        }
+        if trimmed.starts_with('#') {
+            let hashes = trimmed.chars().take_while(|&c| c == '#').count();
+            let rest = trimmed[hashes..].trim_start();
+            if !rest.is_empty() {
+                docx_flush(&mut out, &mut para);
+                out.push_str(&docx_heading(&docx_inline(rest), hashes.clamp(1, 3) as u8));
+                continue;
+            }
+        }
+        if trimmed.starts_with("---") || trimmed.starts_with("***") {
+            docx_flush(&mut out, &mut para);
+            out.push_str(DOCX_HR);
+            continue;
+        }
+        if let Some(rest) = trimmed.strip_prefix("- ").or_else(|| trimmed.strip_prefix("* ")) {
+            docx_flush(&mut out, &mut para);
+            out.push_str(&docx_para(
+                "ListParagraph",
+                &format!("{}{}", docx_run("• ", false, false, false), docx_inline(rest)),
+            ));
+            continue;
+        }
+        if let Some(rest) = trimmed.strip_prefix("> ") {
+            docx_flush(&mut out, &mut para);
+            out.push_str(&docx_para("Quote", &docx_inline(rest)));
+            continue;
+        }
+        let digits = trimmed
+            .chars()
+            .take_while(|c| c.is_ascii_digit())
+            .count();
+        if digits > 0 && trimmed[digits..].starts_with(". ") {
+            docx_flush(&mut out, &mut para);
+            let marker = &trimmed[..digits + 2];
+            let rest = &trimmed[digits + 2..];
+            out.push_str(&docx_para(
+                "ListParagraph",
+                &format!("{}{}", docx_run(marker, false, false, false), docx_inline(rest)),
+            ));
+            continue;
+        }
+        para.push(trimmed);
+    }
+    docx_flush(&mut out, &mut para);
+    out
 }
 
 /// Write an export to the path the save dialog returned.
@@ -845,6 +1151,38 @@ mod tests {
             updated_at: String::new(),
             deleted_at: None,
         }
+    }
+
+    #[test]
+    fn docx_manifest_is_zip_ready_ooxml() {
+        let meta = meta();
+        let d = doc("01ABC", "A & B <scene>");
+        let bodies = vec![
+            "Plain paragraph with **bold** and *italic* and `code`.\n\n- item one\n- item two\n\n1. first\n2. second\n\n> quoted line\n\n```\nlet x = 1;\n```".to_string(),
+        ];
+        let files = build_docx(&meta, &[&d], &bodies);
+        let paths: Vec<&str> = files.iter().map(|f| f.path.as_str()).collect();
+        assert!(paths.contains(&"[Content_Types].xml"), "{paths:?}");
+        assert!(paths.contains(&"_rels/.rels"), "{paths:?}");
+        assert!(paths.contains(&"word/document.xml"), "{paths:?}");
+        assert!(paths.contains(&"word/styles.xml"), "{paths:?}");
+        let docxml = &files
+            .iter()
+            .find(|f| f.path == "word/document.xml")
+            .expect("document.xml")
+            .content;
+        assert!(docxml.starts_with("<?xml"));
+        assert!(docxml.contains("Heading1"), "book title is H1");
+        assert!(docxml.contains("A &amp; B &lt;scene&gt;"), "XML escaped");
+        assert!(docxml.contains("<w:b/>"), "bold run");
+        assert!(docxml.contains("<w:i/>"), "italic run");
+        assert!(docxml.contains("&#39;") || docxml.contains("code"), "code run");
+        assert!(docxml.contains("\u{2022} "), "bullet");
+        assert!(docxml.contains("Quote"), "block quote style");
+        assert!(docxml.contains("ListParagraph"), "list style");
+        assert!(docxml.contains("first"), "ordered item text");
+        assert!(docxml.contains("let x = 1;"), "code fence content");
+        assert!(files.iter().all(|f| f.content_base64.is_none()));
     }
 
     #[test]

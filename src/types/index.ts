@@ -661,7 +661,7 @@ export interface ExportedFile {
 }
 
 export type ExportScope = "book" | "scene";
-export type ExportFormat = "md" | "txt" | "html" | "epub";
+export type ExportFormat = "md" | "txt" | "html" | "epub" | "docx";
 
 // ---- cloud sync (Supabase) -------------------------------------------------
 

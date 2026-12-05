@@ -69,3 +69,17 @@ jobs:
           releaseBody: "**Beta.** Linux bundles: .deb, .rpm, .AppImage. Install whichever your distro prefers — or run install.sh from the repo root."
           releaseDraft: false
           prerelease: false
+
+      # Checksums: install.sh downloads this file and verifies every
+      # bundle before it touches the system (see verify_bundle()).
+      - name: Generate and publish SHA256SUMS
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd src-tauri/target/release/bundle
+          find . -maxdepth 2 -type f \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' \) -printf '%P\n' \
+            | sort \
+            | while read -r f; do sha256sum "$f"; done > /tmp/SHA256SUMS
+          cat /tmp/SHA256SUMS
+          test -s /tmp/SHA256SUMS
+          gh release upload "${{ github.ref_name }}" /tmp/SHA256SUMS --clobber
