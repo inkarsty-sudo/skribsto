@@ -49,6 +49,8 @@ import { PlotView } from "../views/PlotView";
 import { HealthView } from "../views/HealthView";
 import { UniverseView } from "../views/UniverseView";
 import { GalleryView } from "../views/GalleryView";
+import { PluginsDialog } from "../ui/PluginsDialog";
+import { usePluginStore } from "../../stores/pluginStore";
 import { LanguagePicker } from "../ui/LanguagePicker";
 import { ExportDialog } from "./ExportDialog";
 
@@ -138,6 +140,7 @@ export function Workspace() {
   const toggleRight = useUI((s) => s.toggleRight);
   const viewMode = useUI((s) => s.viewMode);
   const setViewMode = useUI((s) => s.setViewMode);
+  const pluginsOpen = useUI((s) => s.pluginsOpen);
   const leftTab = useUI((s) => s.leftTab);
   const setLeftTab = useUI((s) => s.setLeftTab);
   const setInspectorTab = useUI((s) => s.setInspectorTab);
@@ -181,6 +184,17 @@ export function Workspace() {
   const [openResults, setOpenResults] = useState(false);
   const [zenCountVisible, setZenCountVisible] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+
+  // Plugins belong to the open book: load them with the project and
+  // drop every registration when the shelf closes.
+  const projectRoot = useProject((s) => s.current?.root);
+  useEffect(() => {
+    if (!projectRoot) {
+      usePluginStore.getState().unloadAll();
+      return;
+    }
+    void usePluginStore.getState().load(projectRoot);
+  }, [projectRoot]);
   const [reindexing, setReindexing] = useState(false);
   const zenCountTimer = useRef<number | null>(null);
   const searchBoxRef = useRef<HTMLDivElement>(null);
@@ -474,6 +488,10 @@ export function Workspace() {
       <StatusBar />
       <CommandPalette />
       <ExportDialog open={exportOpen} onOpenChange={setExportOpen} />
+      <PluginsDialog
+        open={pluginsOpen}
+        onOpenChange={(next) => useUI.getState().setPluginsOpen(next)}
+      />
       <SyncDialog open={syncOpen} onOpenChange={setSyncOpen} />
     </div>
   );

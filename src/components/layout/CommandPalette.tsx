@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useProject } from "../../stores/projectStore";
 import { useUI } from "../../stores/uiStore";
 import { useI18n } from "../../lib/i18n";
+import { getPluginCommands } from "../../lib/pluginHost";
+import { usePluginStore } from "../../stores/pluginStore";
 
 interface Command {
   id: string;
@@ -15,6 +17,7 @@ interface Command {
 export function CommandPalette() {
   const { t } = useI18n();
   const open = useUI((s) => s.paletteOpen);
+  const pluginsVersion = usePluginStore((s) => s.commandsVersion);
   const setOpen = useUI((s) => s.setPaletteOpen);
   const zen = useUI((s) => s.zen);
   const setZen = useUI((s) => s.setZen);
@@ -125,7 +128,25 @@ export function CommandPalette() {
         run: () => void reindex(),
       },
       { id: "shelf", label: t("palette.shelf"), group: "do", run: close },
+      {
+        id: "plugins",
+        label: t("plugins.manage"),
+        group: "do",
+        run: () => useUI.getState().setPluginsOpen(true),
+      },
     );
+
+    // Commands registered by enabled plugins (id'd by plugin so one
+    // reload can't duplicate itself).
+    for (const command of getPluginCommands()) {
+      list.push({
+        id: `plugin:${command.pluginId}:${command.id}`,
+        label: command.label,
+        hint: command.pluginId,
+        group: "do",
+        run: command.run,
+      });
+    }
     return list;
   }, [
     current,
@@ -143,6 +164,7 @@ export function CommandPalette() {
     reindex,
     close,
     t,
+    pluginsVersion,
   ]);
 
   const filtered = useMemo(() => {

@@ -658,6 +658,18 @@ export const en: Record<string, string> = {
   "palette.titleScene": "New scene",
   "palette.titleNote": "Research note",
 
+  // ---- plugins --------------------------------------------------------------------------------
+  "plugins.manage": "Manage plugins",
+  "plugins.heading": "Plugins",
+  "plugins.trust": "Local scripts you install under this book’s plugins folder. They run with the app’s own trust — the API hands out no secrets.",
+  "plugins.empty": "No plugins yet — install the example to see how it works.",
+  "plugins.enable": "Enable plugin",
+  "plugins.disable": "Disable plugin",
+  "plugins.api": "API {n}",
+  "plugins.error": "Load failed: {msg}",
+  "plugins.installExample": "Install example",
+  "plugins.apiVersion": "host API v{n}",
+
   // ---- publishing studio ----------------------------------------------------------------------
   "publish.heading": "Publishing",
   "publish.chooseCover": "Choose cover…",

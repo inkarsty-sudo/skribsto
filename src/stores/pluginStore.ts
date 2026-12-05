@@ -1,0 +1,118 @@
+/**
+ * Installed plugins: the manifest list, per-plugin load errors, and
+ * the load/toggle/install flows. Loading is sequential and idempotent
+ * — every load starts by unloading that plugin's previous state.
+ */
+import { create } from "zustand";
+import {
+  formatTauriError,
+  installExamplePlugin,
+  listPlugins,
+  readPluginSource,
+  setPluginEnabled,
+} from "../lib/tauri";
+import {
+  loadPlugin,
+  unloadAllPlugins,
+  unloadPlugin,
+} from "../lib/pluginHost";
+import { useUI } from "./uiStore";
+import type { PluginManifest } from "../types";
+
+interface PluginState {
+  manifests: PluginManifest[];
+  /** pluginId → load error (nulls are dropped from the record). */
+  errors: Record<string, string>;
+  loading: boolean;
+  /** Bumped whenever registrations change; the palette re-reads. */
+  commandsVersion: number;
+
+  load: (root: string) => Promise<void>;
+  toggle: (root: string, id: string, enabled: boolean) => Promise<void>;
+  installExample: (root: string) => Promise<void>;
+  unloadAll: () => void;
+}
+
+async function runEnabled(root: string, manifests: PluginManifest[]) {
+  const errors: Record<string, string> = {};
+  for (const manifest of manifests.filter((entry) => entry.enabled)) {
+    try {
+      const source = await readPluginSource(root, manifest.id);
+      const error = loadPlugin(manifest.id, source);
+      if (error) errors[manifest.id] = error;
+    } catch (err) {
+      errors[manifest.id] = formatTauriError(err);
+    }
+  }
+  return errors;
+}
+
+export const usePluginStore = create<PluginState>((set, get) => ({
+  manifests: [],
+  errors: {},
+  loading: false,
+  commandsVersion: 0,
+
+  load: async (root) => {
+    if (get().loading) return;
+    set({ loading: true });
+    try {
+      unloadAllPlugins();
+      const manifests = await listPlugins(root);
+      const errors = await runEnabled(root, manifests);
+      set({
+        manifests,
+        errors,
+        loading: false,
+        commandsVersion: get().commandsVersion + 1,
+      });
+    } catch (err) {
+      set({ loading: false, errors: { "": formatTauriError(err) } });
+    }
+  },
+
+  toggle: async (root, id, enabled) => {
+    try {
+      const manifests = await setPluginEnabled(root, id, enabled);
+      if (!enabled) {
+        unloadPlugin(id);
+        const errors = { ...get().errors };
+        delete errors[id];
+        set({ manifests, errors, commandsVersion: get().commandsVersion + 1 });
+        return;
+      }
+      const errors = await runEnabled(root, manifests);
+      set({
+        manifests,
+        errors,
+        commandsVersion: get().commandsVersion + 1,
+      });
+    } catch (err) {
+      useUI.getState().toast("error", formatTauriError(err));
+    }
+  },
+
+  installExample: async (root) => {
+    try {
+      const manifests = await installExamplePlugin(root);
+      const errors = await runEnabled(root, manifests);
+      set({
+        manifests,
+        errors,
+        commandsVersion: get().commandsVersion + 1,
+      });
+      useUI.getState().toast("success", "Example plugin installed.");
+    } catch (err) {
+      useUI.getState().toast("error", formatTauriError(err));
+    }
+  },
+
+  unloadAll: () => {
+    unloadAllPlugins();
+    set({
+      manifests: [],
+      errors: {},
+      commandsVersion: get().commandsVersion + 1,
+    });
+  },
+}));

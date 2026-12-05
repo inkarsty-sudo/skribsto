@@ -50,6 +50,17 @@ export interface Imprint {
   cover?: string | null;
 }
 
+/** An installed plugin as the manager shows it. */
+export interface PluginManifest {
+  id: string;
+  name: string;
+  version: string;
+  api: number;
+  description: string;
+  entry: string;
+  enabled: boolean;
+}
+
 /** What the export dialog's Publishing section shows. */
 export interface PublishingInfo {
   publisher: string;
