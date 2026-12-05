@@ -8,8 +8,12 @@ All notable changes to Skribsto are documented here. The format follows
 
 ### Added
 
-- **All ten spellcheck dictionaries ship inside the app** (en-US, fr, de,
-  es-MX, it, pt, nl, ru, cs, pl) — no system hunspell packages, no
+- **All 33 spellcheck languages ship inside the app** — US/UK English,
+  French, German, Spanish (MX + Spain), Italian, Portuguese, Dutch,
+  Russian, Czech, Polish, Slovak, Slovenian, Serbian, Croatian,
+  Macedonian, Bulgarian, Ukrainian, Romanian, Hungarian, Greek, Turkish,
+  Danish, Norwegian, Swedish, Icelandic, Estonian, Latvian, Lithuanian,
+  Catalan, Vietnamese and Korean — no system hunspell packages, no
   first-run download; a jsDelivr → raw-GitHub mirror remains only for
   future languages.
 - **DOCX export** — a fifth export format alongside Markdown, plain text,

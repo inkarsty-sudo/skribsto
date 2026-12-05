@@ -14,16 +14,46 @@ import { DEFAULT_SPELL_LANG, SPELL_LANGS } from "./spellcheck";
 /** One word that must be in each dictionary. */
 const SAMPLE: Record<string, string> = {
   "en-US": "the",
-  fr: "bonjour",
-  de: "und",
+  "en-GB": "the",
+  "fr": "bonjour",
+  "de": "und",
   "es-MX": "el",
-  it: "di",
-  pt: "de",
-  nl: "het",
-  ru: "и",
-  cs: "a",
-  pl: "i",
+  "es": "el",
+  "it": "di",
+  "pt": "de",
+  "nl": "het",
+  "ru": "и",
+  "cs": "a",
+  "pl": "i",
+  "sk": "a",
+  "sl": "in",
+  "sr": "и",
+  "hr": "i",
+  "mk": "и",
+  "bg": "на",
+  "uk": "і",
+  "ro": "și",
+  "hu": "és",
+  "el": "και",
+  "tr": "ve",
+  "da": "og",
+  "nb": "og",
+  "sv": "och",
+  "is": "og",
+  "et": "ja",
+  "lv": "un",
+  "lt": "ir",
+  "ca": "i",
+  "vi": "và",
+  "ko": "그리고",
 };
+
+/**
+ * Nonsense that must be rejected. Korean is the exception in Latin: the
+ * dictionary lists a–z as acronym stems and accepts letter chains as
+ * compounds, so its nonsense has to be Hangul.
+ */
+const NONSENSE: Record<string, string> = { ko: "ㅄㅄㅄ" };
 
 function pairFor(id: string): [string, string] {
   if (id === "en-US") {
@@ -55,7 +85,7 @@ describe("bundled dictionaries", () => {
       const typo = new Typo(lang.id, aff, dic);
       expect(typo.loaded, `${lang.id} failed to parse`).toBe(true);
       expect(typo.check(SAMPLE[lang.id]), `${lang.id} sample word`).toBe(true);
-      expect(typo.check("qxzjvbnmw")).toBe(false);
+      expect(typo.check(NONSENSE[lang.id] ?? "qxzjvbnmw")).toBe(false);
     });
   }
 });
