@@ -479,7 +479,9 @@ export function ChatPanel() {
         ) : null}
 
         {streamError ? (
-          <p className="text-xs leading-5 text-danger">{streamError}</p>
+          <p className="break-words text-xs leading-5 text-danger">
+            {streamError}
+          </p>
         ) : null}
       </div>
 

@@ -50,6 +50,16 @@ export const en: Record<string, string> = {
   "view.group": "Views",
 
   // ---- timeline view -------------------------------------------------------
+  "timeline.chipScene": "{n} scene",
+  "timeline.chapterMetaOne": "{scenes} scene · {words} words",
+  "graph.chipLink": "{n} link",
+  "health.scene": "{n} scene",
+  "health.wordsOnly": "{n} words",
+  "health.plotNone": "no blueprint yet",
+  "plot.chipPlacedOne": "{n} scene placed",
+  "corkboard.empty": "No cards under this heading yet.",
+  "corkboard.add": "Add a scene",
+  "outliner.empty": "No scenes yet. The table is patient.",
   "timeline.chipScenes": "{n} scenes",
   "timeline.chipDrafted": "{p}% drafted",
   "timeline.chipNoPov": "{n} without POV",

@@ -150,11 +150,7 @@ export function TimelineView() {
 
   const chip = "chip";
   const toggle = (active: boolean) =>
-    `rounded-full border px-2 py-0.5 text-[10px] transition-colors ${
-      active
-        ? "border-accent text-ink"
-        : "border-edge text-muted hover:text-ink"
-    }`;
+    `chip-btn ${active ? "border-accent text-ink" : ""}`;
 
   return (
     <section className="flex min-w-0 flex-1 flex-col bg-[var(--editor-bg)]">
@@ -162,7 +158,10 @@ export function TimelineView() {
       <div className="shrink-0 border-b border-edge px-4 py-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className={chip}>
-            {t("timeline.chipScenes").replace("{n}", String(summary.total))}
+            {t(summary.total === 1 ? "timeline.chipScene" : "timeline.chipScenes").replace(
+              "{n}",
+              String(summary.total),
+            )}
           </span>
           <span className={chip}>
             {t("timeline.chipDrafted").replace(
@@ -251,7 +250,11 @@ export function TimelineView() {
                         {row.node.title}
                       </span>
                       <span className="shrink-0 font-mono text-[10px] text-faint">
-                        {t("timeline.chapterMeta")
+                        {t(
+                          row.sceneCount === 1
+                            ? "timeline.chapterMetaOne"
+                            : "timeline.chapterMeta",
+                        )
                           .replace("{scenes}", String(row.sceneCount))
                           .replace("{words}", row.words.toLocaleString("en-US"))}
                       </span>

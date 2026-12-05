@@ -97,7 +97,7 @@ export function OutlinerView() {
             {rows.length === 0 && (
               <tr>
                 <td colSpan={6} className="px-4 py-8 font-serif italic text-faint">
-                  No scenes yet. The table is patient.
+                  {t("outliner.empty")}
                 </td>
               </tr>
             )}
@@ -113,7 +113,9 @@ export function OutlinerView() {
                 <td className="max-w-0 truncate px-4 py-2 font-serif">
                   {node.title}
                 </td>
-                <td className="px-4 py-2 text-xs text-muted">{node.status}</td>
+                <td className="px-4 py-2 text-xs text-muted">
+                  {t(`status.${node.status}`)}
+                </td>
                 <td className="px-4 py-2 text-right font-mono text-xs text-muted">
                   {node.wordCount.toLocaleString("en-US")}
                 </td>

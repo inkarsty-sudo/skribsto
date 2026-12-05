@@ -147,15 +147,24 @@ export function CorkboardView() {
     setViewMode("editor");
   };
 
+  const addScene = () => {
+    void createDoc(container, "scene", t("binder.addScene"));
+  };
+
   return (
     <section className="flex min-w-0 flex-1 flex-col bg-[var(--editor-bg)]">
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="p-6">
           {cards.length === 0 ? (
-            <p className="font-serif italic text-faint">
-              No cards under this heading. Drag scenes in from the binder, or
-              add one.
-            </p>
+            <div className="flex flex-col items-start gap-3">
+              <p className="font-serif italic text-faint">
+                {t("corkboard.empty")}
+              </p>
+              <button type="button" className="btn-ghost" onClick={addScene}>
+                <Plus className="h-3.5 w-3.5" aria-hidden />
+                {t("corkboard.add")}
+              </button>
+            </div>
           ) : (
             <DndContext
               sensors={sensors}
@@ -182,7 +191,7 @@ export function CorkboardView() {
           {container !== null && (
             <button
               type="button"
-              onClick={() => void createDoc(container, "scene", "New scene")}
+              onClick={() => void createDoc(container, "scene", t("binder.addScene"))}
               title={t("binder.addScene")}
               aria-label={t("binder.addScene")}
               className="mt-3 flex h-48 w-full max-w-[220px] items-center justify-center rounded-panel border border-dashed border-edge text-faint transition-colors hover:border-accent hover:text-muted"
