@@ -337,6 +337,7 @@ export type EditorViewMode =
   | "knowledge"
   | "whatif"
   | "plot"
+  | "health"
   | "codex";
 
 export type ViewMode = EditorViewMode;

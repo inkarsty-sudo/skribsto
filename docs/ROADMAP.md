@@ -176,3 +176,7 @@ within each group.
   intent and plan, scenes placed on the beat they serve, Three-Act and
   Freytag templates to start from, and one AI call proposing placements
   from titles and synopses (Plot tab)
+- ✅ Story health dashboard — readiness score, draft progress against
+  targets, gap lists that jump to the scene (POV, synopsis, empty
+  pages), codex/knowledge/plot coverage and session AI finding tallies
+  (Health tab)
