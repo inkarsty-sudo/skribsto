@@ -5,9 +5,16 @@
  * packages, no "install dictionaries" step, no network on first use:
  *
  * - English comes from typo-js's own en_US pair (bundled by Vite);
- * - the other nine are hunspell pairs vendored from the wooorm
+ * - the other 32 are hunspell pairs vendored from the wooorm
  *   dictionaries npm packages under src/assets/dictionaries/<lang>/,
  *   each with its license file alongside (see that folder's README).
+ *
+ * 33 languages total: US/UK English, French, German, Spanish (MX and
+ * Spain), Italian, Portuguese, Dutch, Russian, Czech, Polish, Slovak,
+ * Slovenian, Serbian, Croatian, Macedonian, Bulgarian, Ukrainian,
+ * Romanian, Hungarian, Greek, Turkish, Danish, Norwegian, Swedish,
+ * Icelandic, Estonian, Latvian, Lithuanian, Catalan, Vietnamese,
+ * Korean.
  *
  * A mirrored network path (jsDelivr → raw GitHub → OS cache) remains only
  * as a safety net for future languages added to SPELL_LANGS without a
@@ -17,24 +24,70 @@
 import { Typo } from "typo-js";
 import enAffUrl from "typo-js/dictionaries/en_US/en_US.aff?url";
 import enDicUrl from "typo-js/dictionaries/en_US/en_US.dic?url";
-import csAffUrl from "../assets/dictionaries/cs/index.aff?url";
-import csDicUrl from "../assets/dictionaries/cs/index.dic?url";
+import enGbAffUrl from "../assets/dictionaries/en-GB/index.aff?url";
+import enGbDicUrl from "../assets/dictionaries/en-GB/index.dic?url";
+import frAffUrl from "../assets/dictionaries/fr/index.aff?url";
+import frDicUrl from "../assets/dictionaries/fr/index.dic?url";
 import deAffUrl from "../assets/dictionaries/de/index.aff?url";
 import deDicUrl from "../assets/dictionaries/de/index.dic?url";
 import esMxAffUrl from "../assets/dictionaries/es-MX/index.aff?url";
 import esMxDicUrl from "../assets/dictionaries/es-MX/index.dic?url";
-import frAffUrl from "../assets/dictionaries/fr/index.aff?url";
-import frDicUrl from "../assets/dictionaries/fr/index.dic?url";
+import esAffUrl from "../assets/dictionaries/es/index.aff?url";
+import esDicUrl from "../assets/dictionaries/es/index.dic?url";
 import itAffUrl from "../assets/dictionaries/it/index.aff?url";
 import itDicUrl from "../assets/dictionaries/it/index.dic?url";
-import nlAffUrl from "../assets/dictionaries/nl/index.aff?url";
-import nlDicUrl from "../assets/dictionaries/nl/index.dic?url";
-import plAffUrl from "../assets/dictionaries/pl/index.aff?url";
-import plDicUrl from "../assets/dictionaries/pl/index.dic?url";
 import ptAffUrl from "../assets/dictionaries/pt/index.aff?url";
 import ptDicUrl from "../assets/dictionaries/pt/index.dic?url";
+import nlAffUrl from "../assets/dictionaries/nl/index.aff?url";
+import nlDicUrl from "../assets/dictionaries/nl/index.dic?url";
 import ruAffUrl from "../assets/dictionaries/ru/index.aff?url";
 import ruDicUrl from "../assets/dictionaries/ru/index.dic?url";
+import csAffUrl from "../assets/dictionaries/cs/index.aff?url";
+import csDicUrl from "../assets/dictionaries/cs/index.dic?url";
+import plAffUrl from "../assets/dictionaries/pl/index.aff?url";
+import plDicUrl from "../assets/dictionaries/pl/index.dic?url";
+import skAffUrl from "../assets/dictionaries/sk/index.aff?url";
+import skDicUrl from "../assets/dictionaries/sk/index.dic?url";
+import slAffUrl from "../assets/dictionaries/sl/index.aff?url";
+import slDicUrl from "../assets/dictionaries/sl/index.dic?url";
+import srAffUrl from "../assets/dictionaries/sr/index.aff?url";
+import srDicUrl from "../assets/dictionaries/sr/index.dic?url";
+import hrAffUrl from "../assets/dictionaries/hr/index.aff?url";
+import hrDicUrl from "../assets/dictionaries/hr/index.dic?url";
+import mkAffUrl from "../assets/dictionaries/mk/index.aff?url";
+import mkDicUrl from "../assets/dictionaries/mk/index.dic?url";
+import bgAffUrl from "../assets/dictionaries/bg/index.aff?url";
+import bgDicUrl from "../assets/dictionaries/bg/index.dic?url";
+import ukAffUrl from "../assets/dictionaries/uk/index.aff?url";
+import ukDicUrl from "../assets/dictionaries/uk/index.dic?url";
+import roAffUrl from "../assets/dictionaries/ro/index.aff?url";
+import roDicUrl from "../assets/dictionaries/ro/index.dic?url";
+import huAffUrl from "../assets/dictionaries/hu/index.aff?url";
+import huDicUrl from "../assets/dictionaries/hu/index.dic?url";
+import elAffUrl from "../assets/dictionaries/el/index.aff?url";
+import elDicUrl from "../assets/dictionaries/el/index.dic?url";
+import trAffUrl from "../assets/dictionaries/tr/index.aff?url";
+import trDicUrl from "../assets/dictionaries/tr/index.dic?url";
+import daAffUrl from "../assets/dictionaries/da/index.aff?url";
+import daDicUrl from "../assets/dictionaries/da/index.dic?url";
+import nbAffUrl from "../assets/dictionaries/nb/index.aff?url";
+import nbDicUrl from "../assets/dictionaries/nb/index.dic?url";
+import svAffUrl from "../assets/dictionaries/sv/index.aff?url";
+import svDicUrl from "../assets/dictionaries/sv/index.dic?url";
+import isAffUrl from "../assets/dictionaries/is/index.aff?url";
+import isDicUrl from "../assets/dictionaries/is/index.dic?url";
+import etAffUrl from "../assets/dictionaries/et/index.aff?url";
+import etDicUrl from "../assets/dictionaries/et/index.dic?url";
+import lvAffUrl from "../assets/dictionaries/lv/index.aff?url";
+import lvDicUrl from "../assets/dictionaries/lv/index.dic?url";
+import ltAffUrl from "../assets/dictionaries/lt/index.aff?url";
+import ltDicUrl from "../assets/dictionaries/lt/index.dic?url";
+import caAffUrl from "../assets/dictionaries/ca/index.aff?url";
+import caDicUrl from "../assets/dictionaries/ca/index.dic?url";
+import viAffUrl from "../assets/dictionaries/vi/index.aff?url";
+import viDicUrl from "../assets/dictionaries/vi/index.dic?url";
+import koAffUrl from "../assets/dictionaries/ko/index.aff?url";
+import koDicUrl from "../assets/dictionaries/ko/index.dic?url";
 import { readCachedDictionary, saveCachedDictionary } from "./tauri";
 
 export interface SpellLang {
@@ -47,16 +100,39 @@ export interface SpellLang {
 }
 
 export const SPELL_LANGS: SpellLang[] = [
-  { id: "en-US", dir: "en", label: "English (US)" },
+  { id: "en-US", dir: "en-Us", label: "English (US)" },
+  { id: "en-GB", dir: "en-Gb", label: "English (UK)" },
   { id: "fr", dir: "fr", label: "Français" },
   { id: "de", dir: "de", label: "Deutsch" },
-  { id: "es-MX", dir: "es-MX", label: "Español" },
+  { id: "es-MX", dir: "es-Mx", label: "Español (México)" },
+  { id: "es", dir: "es", label: "Español (España)" },
   { id: "it", dir: "it", label: "Italiano" },
   { id: "pt", dir: "pt", label: "Português" },
   { id: "nl", dir: "nl", label: "Nederlands" },
   { id: "ru", dir: "ru", label: "Русский" },
   { id: "cs", dir: "cs", label: "Čeština" },
   { id: "pl", dir: "pl", label: "Polski" },
+  { id: "sk", dir: "sk", label: "Slovenčina" },
+  { id: "sl", dir: "sl", label: "Slovenščina" },
+  { id: "sr", dir: "sr", label: "Српски" },
+  { id: "hr", dir: "hr", label: "Hrvatski" },
+  { id: "mk", dir: "mk", label: "Македонски" },
+  { id: "bg", dir: "bg", label: "Български" },
+  { id: "uk", dir: "uk", label: "Українська" },
+  { id: "ro", dir: "ro", label: "Română" },
+  { id: "hu", dir: "hu", label: "Magyar" },
+  { id: "el", dir: "el", label: "Ελληνικά" },
+  { id: "tr", dir: "tr", label: "Türkçe" },
+  { id: "da", dir: "da", label: "Dansk" },
+  { id: "nb", dir: "nb", label: "Norsk (bokmål)" },
+  { id: "sv", dir: "sv", label: "Svenska" },
+  { id: "is", dir: "is", label: "Íslenska" },
+  { id: "et", dir: "et", label: "Eesti" },
+  { id: "lv", dir: "lv", label: "Latviešu" },
+  { id: "lt", dir: "lt", label: "Lietuvių" },
+  { id: "ca", dir: "ca", label: "Català" },
+  { id: "vi", dir: "vi", label: "Tiếng Việt" },
+  { id: "ko", dir: "ko", label: "한국어" },
 ];
 
 export const DEFAULT_SPELL_LANG = "en-US";
@@ -64,15 +140,38 @@ export const DEFAULT_SPELL_LANG = "en-US";
 /** Pairs shipped with the app: language id → bundled asset URLs. */
 const BUNDLED: Record<string, { aff: string; dic: string }> = {
   "en-US": { aff: enAffUrl, dic: enDicUrl },
-  fr: { aff: frAffUrl, dic: frDicUrl },
-  de: { aff: deAffUrl, dic: deDicUrl },
+  "en-GB": { aff: enGbAffUrl, dic: enGbDicUrl },
+  "fr": { aff: frAffUrl, dic: frDicUrl },
+  "de": { aff: deAffUrl, dic: deDicUrl },
   "es-MX": { aff: esMxAffUrl, dic: esMxDicUrl },
-  it: { aff: itAffUrl, dic: itDicUrl },
-  pt: { aff: ptAffUrl, dic: ptDicUrl },
-  nl: { aff: nlAffUrl, dic: nlDicUrl },
-  ru: { aff: ruAffUrl, dic: ruDicUrl },
-  cs: { aff: csAffUrl, dic: csDicUrl },
-  pl: { aff: plAffUrl, dic: plDicUrl },
+  "es": { aff: esAffUrl, dic: esDicUrl },
+  "it": { aff: itAffUrl, dic: itDicUrl },
+  "pt": { aff: ptAffUrl, dic: ptDicUrl },
+  "nl": { aff: nlAffUrl, dic: nlDicUrl },
+  "ru": { aff: ruAffUrl, dic: ruDicUrl },
+  "cs": { aff: csAffUrl, dic: csDicUrl },
+  "pl": { aff: plAffUrl, dic: plDicUrl },
+  "sk": { aff: skAffUrl, dic: skDicUrl },
+  "sl": { aff: slAffUrl, dic: slDicUrl },
+  "sr": { aff: srAffUrl, dic: srDicUrl },
+  "hr": { aff: hrAffUrl, dic: hrDicUrl },
+  "mk": { aff: mkAffUrl, dic: mkDicUrl },
+  "bg": { aff: bgAffUrl, dic: bgDicUrl },
+  "uk": { aff: ukAffUrl, dic: ukDicUrl },
+  "ro": { aff: roAffUrl, dic: roDicUrl },
+  "hu": { aff: huAffUrl, dic: huDicUrl },
+  "el": { aff: elAffUrl, dic: elDicUrl },
+  "tr": { aff: trAffUrl, dic: trDicUrl },
+  "da": { aff: daAffUrl, dic: daDicUrl },
+  "nb": { aff: nbAffUrl, dic: nbDicUrl },
+  "sv": { aff: svAffUrl, dic: svDicUrl },
+  "is": { aff: isAffUrl, dic: isDicUrl },
+  "et": { aff: etAffUrl, dic: etDicUrl },
+  "lv": { aff: lvAffUrl, dic: lvDicUrl },
+  "lt": { aff: ltAffUrl, dic: ltDicUrl },
+  "ca": { aff: caAffUrl, dic: caDicUrl },
+  "vi": { aff: viAffUrl, dic: viDicUrl },
+  "ko": { aff: koAffUrl, dic: koDicUrl },
 };
 
 /**
