@@ -969,27 +969,31 @@ pub async fn plot_suggest_assignments(
     let root_path = expand_tilde(&root);
     let conn = open_project_conn(&root_path)?;
 
-    let mut beat_stmt = conn.prepare(
-        "SELECT id, name, intent FROM plot_beats
-         ORDER BY position ASC, id ASC",
-    )?;
-    let beats: Vec<(String, String, String)> = beat_stmt
-        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
-        .collect::<Result<_, _>>()?;
+    // Scoped so the statements drop before the await — `Statement` is not
+    // `Send` and the command future must be.
+    let beats: Vec<(String, String, String)> = {
+        let mut stmt = conn.prepare(
+            "SELECT id, name, intent FROM plot_beats
+             ORDER BY position ASC, id ASC",
+        )?;
+        stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
+            .collect::<Result<_, _>>()?
+    };
     if beats.is_empty() {
         return Err(AppError::validation(
             "build a plot blueprint before asking for placements",
         ));
     }
 
-    let mut scene_stmt = conn.prepare(
-        "SELECT id, title, synopsis FROM documents
-          WHERE deleted_at IS NULL AND doc_type IN ('scene', 'chapter')
-          ORDER BY sort_order ASC, id ASC",
-    )?;
-    let scenes: Vec<(String, String, String)> = scene_stmt
-        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
-        .collect::<Result<_, _>>()?;
+    let scenes: Vec<(String, String, String)> = {
+        let mut stmt = conn.prepare(
+            "SELECT id, title, synopsis FROM documents
+              WHERE deleted_at IS NULL AND doc_type IN ('scene', 'chapter')
+              ORDER BY sort_order ASC, id ASC",
+        )?;
+        stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
+            .collect::<Result<_, _>>()?
+    };
     if scenes.is_empty() {
         return Err(AppError::validation(
             "the book has no scenes to place yet",
