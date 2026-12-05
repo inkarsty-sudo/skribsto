@@ -111,7 +111,7 @@ Or run it from a clone, with options:
 ```bash
 bash install.sh                 # newest release, native package when possible
 bash install.sh --appimage      # portable, no sudo, lands in ~/.local/bin
-bash install.sh --version v0.4.0
+bash install.sh --version v0.5.0
 ```
 
 What the script does per distro:
