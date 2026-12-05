@@ -1032,7 +1032,7 @@ fn docx_markdown(body: &str) -> String {
             ));
             continue;
         }
-        para.push(trimmed);
+        para.push(trimmed.to_string());
     }
     docx_flush(&mut out, &mut para);
     out
