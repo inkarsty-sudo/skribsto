@@ -135,8 +135,7 @@ export function GalleryView() {
     setViewMode("codex");
   };
 
-  const chip =
-    "rounded-full border border-edge px-2 py-0.5 font-mono text-[10px] text-muted";
+  const chip = "chip";
 
   return (
     <section className="flex min-w-0 flex-1 flex-col bg-[var(--editor-bg)]">
@@ -165,7 +164,7 @@ export function GalleryView() {
         <div className="mt-2 flex flex-wrap gap-1">
           <button
             type="button"
-            className={`rounded-full border px-2 py-0.5 font-mono text-[10px] transition-colors ${
+            className={`chip-btn ${
               typeFilter === "all"
                 ? "border-accent text-accent"
                 : "border-edge text-muted hover:text-ink"
@@ -178,7 +177,7 @@ export function GalleryView() {
             <button
               key={type}
               type="button"
-              className={`rounded-full border px-2 py-0.5 font-mono text-[10px] transition-colors ${
+              className={`chip-btn ${
                 typeFilter === type
                   ? "border-accent text-accent"
                   : "border-edge text-muted hover:text-ink"

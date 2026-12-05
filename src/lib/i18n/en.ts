@@ -583,6 +583,8 @@ export const en: Record<string, string> = {
   "plot.chipBeats": "{n} beats",
   "plot.chipCovered": "{covered}/{total} covered",
   "plot.chipPlaced": "{n} scenes placed",
+  "plot.startOver": "Start over",
+  "plot.startOverConfirm": "Replace every beat?",
   "plot.suggest": "Suggest placements",
   "plot.suggesting": "Reading the binder…",
   "plot.empty": "No blueprint yet — start from a structure, or add beats by hand.",

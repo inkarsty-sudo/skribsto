@@ -276,7 +276,7 @@ export function Workspace() {
 
         <nav
           aria-label={t("view.group")}
-          className="ml-4 hidden items-center gap-0.5 rounded-lg border border-edge p-0.5 lg:flex"
+          className="ml-4 flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-lg border border-edge p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {VIEWS.map((view) => (
             <button
@@ -286,7 +286,7 @@ export function Workspace() {
               aria-label={t(view.labelKey)}
               title={t(view.labelKey)}
               onClick={() => setViewMode(view.id)}
-              className={`flex h-6 w-7 items-center justify-center rounded-md transition-colors ${
+              className={`flex h-6 w-7 shrink-0 items-center justify-center rounded-md transition-colors ${
                 viewMode === view.id
                   ? "bg-layer-2 text-ink"
                   : "text-faint hover:text-muted"

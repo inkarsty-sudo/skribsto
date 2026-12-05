@@ -47,6 +47,10 @@ async function runEnabled(root: string, manifests: PluginManifest[]) {
   return errors;
 }
 
+// Newest-load-wins: switching books mid-load must not leave the old
+// book's plugins registered under the new one.
+let loadSeq = 0;
+
 export const usePluginStore = create<PluginState>((set, get) => ({
   manifests: [],
   errors: {},
@@ -54,12 +58,13 @@ export const usePluginStore = create<PluginState>((set, get) => ({
   commandsVersion: 0,
 
   load: async (root) => {
-    if (get().loading) return;
+    const mine = ++loadSeq;
     set({ loading: true });
     try {
       unloadAllPlugins();
       const manifests = await listPlugins(root);
       const errors = await runEnabled(root, manifests);
+      if (mine !== loadSeq) return; // superseded — the newer load owns the state
       set({
         manifests,
         errors,
@@ -67,6 +72,7 @@ export const usePluginStore = create<PluginState>((set, get) => ({
         commandsVersion: get().commandsVersion + 1,
       });
     } catch (err) {
+      if (mine !== loadSeq) return;
       set({ loading: false, errors: { "": formatTauriError(err) } });
     }
   },

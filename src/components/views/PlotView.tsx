@@ -72,7 +72,9 @@ export function PlotView() {
   const suggesting = usePlotStore((s) => s.suggesting);
   const load = usePlotStore((s) => s.load);
   const bootstrap = usePlotStore((s) => s.bootstrap);
+  const clear = usePlotStore((s) => s.clear);
   const suggest = usePlotStore((s) => s.suggest);
+  const [confirmClear, setConfirmClear] = useState(false);
   const applySuggestion = usePlotStore((s) => s.applySuggestion);
   const applyAll = usePlotStore((s) => s.applyAll);
   const clearSuggestions = usePlotStore((s) => s.clearSuggestions);
@@ -81,6 +83,12 @@ export function PlotView() {
   useEffect(() => {
     void load(root);
   }, [root, load]);
+
+  // The template picker only lives on the empty board — "start over"
+  // is the way back (two-step, since it replaces every beat).
+  useEffect(() => {
+    if (beats.length === 0) setConfirmClear(false);
+  }, [beats.length]);
 
   /** Candidates for placement: scenes and chapters, in binder order. */
   const placeable = useMemo(
@@ -130,6 +138,27 @@ export function PlotView() {
             {t("plot.chipPlaced").replace("{n}", String(placed))}
           </span>
           <span className="ml-auto flex items-center gap-1.5">
+            {beats.length > 0 ? (
+              <button
+                type="button"
+                className={`flex items-center gap-1 rounded border px-2 py-1 text-[11px] transition-colors ${
+                  confirmClear
+                    ? "border-danger text-danger"
+                    : "border-edge text-muted hover:border-accent hover:text-ink"
+                }`}
+                onClick={() => {
+                  if (!confirmClear) {
+                    setConfirmClear(true);
+                    return;
+                  }
+                  setConfirmClear(false);
+                  void clear(root);
+                }}
+                onBlur={() => setConfirmClear(false)}
+              >
+                {t(confirmClear ? "plot.startOverConfirm" : "plot.startOver")}
+              </button>
+            ) : null}
             {suggesting ? (
               <span className="flex items-center gap-1.5 font-serif text-[11px] italic text-faint">
                 <Sparkles size={12} strokeWidth={1.75} className="animate-pulse" aria-hidden />

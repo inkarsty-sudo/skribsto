@@ -32,6 +32,8 @@ interface PlotState {
 
   load: (root: string) => Promise<void>;
   bootstrap: (root: string, beats: PlotBeatInput[]) => Promise<void>;
+  /** Wipe the blueprint back to the empty (template) state. */
+  clear: (root: string) => Promise<void>;
   add: (root: string, name: string) => Promise<void>;
   update: (
     root: string,
@@ -49,6 +51,10 @@ interface PlotState {
   clearSuggestions: () => void;
 }
 
+// Newest-load-wins: a project switch mid-flight must not let the old
+// project's response land on the new project's board.
+let loadSeq = 0;
+
 export const usePlotStore = create<PlotState>((set, get) => ({
   beats: [],
   loading: false,
@@ -57,11 +63,30 @@ export const usePlotStore = create<PlotState>((set, get) => ({
   suggesting: false,
 
   load: async (root) => {
+    const mine = ++loadSeq;
     set({ loading: true, error: null });
     try {
-      set({ beats: await listPlotBeats(root), loading: false });
+      const beats = await listPlotBeats(root);
+      if (mine !== loadSeq) return; // superseded by a newer load
+      set({ beats, loading: false });
     } catch (err) {
+      if (mine !== loadSeq) return;
       set({ loading: false, error: formatTauriError(err) });
+    }
+  },
+
+  clear: async (root) => {
+    try {
+      set({
+        beats: await replacePlotBeats(root, []),
+        suggestions: [],
+        error: null,
+      });
+      useUI.getState().toast("success", "Blueprint cleared.");
+    } catch (err) {
+      const message = formatTauriError(err);
+      set({ error: message });
+      useUI.getState().toast("error", message);
     }
   },
 

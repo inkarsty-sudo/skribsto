@@ -30,6 +30,10 @@ interface UniverseState {
   remove: (root: string, bookRoot: string) => Promise<void>;
 }
 
+// Newest-load-wins (see plotStore): never let a stale project's
+// response overwrite the current one.
+let loadSeq = 0;
+
 export const useUniverseStore = create<UniverseState>((set, get) => ({
   books: [],
   entries: [],
@@ -38,15 +42,17 @@ export const useUniverseStore = create<UniverseState>((set, get) => ({
   error: null,
 
   load: async (root) => {
-    if (get().loading) return;
+    const mine = ++loadSeq;
     set({ loading: true, error: null });
     try {
       const [books, entries] = await Promise.all([
         listUniverseBooks(root),
         listUniverseCodex(root),
       ]);
+      if (mine !== loadSeq) return; // superseded by a newer load
       set({ books, entries, loading: false });
     } catch (err) {
+      if (mine !== loadSeq) return;
       set({ loading: false, error: formatTauriError(err) });
     }
   },

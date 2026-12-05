@@ -91,8 +91,7 @@ export function UniverseView() {
     });
   };
 
-  const chip =
-    "rounded-full border border-edge px-2 py-0.5 font-mono text-[10px] text-muted";
+  const chip = "chip";
 
   return (
     <section className="flex min-w-0 flex-1 flex-col bg-[var(--editor-bg)]">
@@ -108,7 +107,7 @@ export function UniverseView() {
           <span className="ml-auto flex items-center gap-1.5">
             {linkableRecents.length > 0 ? (
               <select
-                className="max-w-52 cursor-pointer truncate rounded border border-edge bg-transparent px-2 py-1 text-[11px] text-muted transition-colors hover:border-accent hover:text-ink focus:border-accent focus:outline-none"
+                className="input max-w-52 cursor-pointer truncate px-2 py-1 text-[11px] text-muted hover:border-accent"
                 value=""
                 aria-label={t("universe.pick")}
                 disabled={busy}
@@ -215,7 +214,7 @@ export function UniverseView() {
         <div className="mt-2 flex flex-wrap gap-1">
           <button
             type="button"
-            className={`rounded-full border px-2 py-0.5 font-mono text-[10px] transition-colors ${
+            className={`chip-btn ${
               bookFilter === "all"
                 ? "border-accent text-accent"
                 : "border-edge text-muted hover:text-ink"
@@ -226,7 +225,7 @@ export function UniverseView() {
           </button>
           <button
             type="button"
-            className={`rounded-full border px-2 py-0.5 font-mono text-[10px] transition-colors ${
+            className={`chip-btn ${
               bookFilter === root
                 ? "border-accent text-accent"
                 : "border-edge text-muted hover:text-ink"
@@ -241,7 +240,7 @@ export function UniverseView() {
               <button
                 key={book.root}
                 type="button"
-                className={`max-w-40 truncate rounded-full border px-2 py-0.5 font-mono text-[10px] transition-colors ${
+                className={`chip-btn max-w-40 truncate ${
                   bookFilter === book.root
                     ? "border-accent text-accent"
                     : "border-edge text-muted hover:text-ink"
@@ -256,7 +255,7 @@ export function UniverseView() {
         <div className="mt-2 flex flex-wrap gap-1">
           <button
             type="button"
-            className={`rounded-full border px-2 py-0.5 font-mono text-[10px] transition-colors ${
+            className={`chip-btn ${
               typeFilter === "all"
                 ? "border-accent text-accent"
                 : "border-edge text-muted hover:text-ink"
@@ -269,7 +268,7 @@ export function UniverseView() {
             <button
               key={type}
               type="button"
-              className={`rounded-full border px-2 py-0.5 font-mono text-[10px] transition-colors ${
+              className={`chip-btn ${
                 typeFilter === type
                   ? "border-accent text-accent"
                   : "border-edge text-muted hover:text-ink"

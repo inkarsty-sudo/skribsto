@@ -581,6 +581,8 @@ export const fr: Record<string, string> = {
   "plot.chipBeats": "{n} passages",
   "plot.chipCovered": "{covered}/{total} couverts",
   "plot.chipPlaced": "{n} scènes placées",
+  "plot.startOver": "Recommencer",
+  "plot.startOverConfirm": "Remplacer tous les passages ?",
   "plot.suggest": "Suggérer des placements",
   "plot.suggesting": "Lit le dossier…",
   "plot.empty": "Aucun plan pour l’instant — partez d’une structure, ou ajoutez des passages à la main.",
