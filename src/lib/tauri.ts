@@ -14,6 +14,8 @@ import type {
   AppErrorPayload,
   AppInfo,
   AuditFinding,
+  BoardFinding,
+  BoardMember,
   BranchDetail,
   BranchMeta,
   ContinuityFinding,
@@ -690,6 +692,31 @@ export async function auditProse(args: {
     root: args.root,
     profileId: args.profileId,
     text: args.text,
+    requestId: args.requestId,
+    channel,
+  });
+}
+
+/** The editorial board roster (seats the UI offers, in roster order). */
+export async function listBoardMembers(): Promise<BoardMember[]> {
+  return invoke<BoardMember[]>("list_board_members");
+}
+
+/** Convene the board: each seat reviews the passage, notes stream back. */
+export async function editorialBoard(args: {
+  root: string;
+  profileId: string | null;
+  text: string;
+  personas: string[];
+  requestId: string;
+  onNote: (note: BoardFinding) => void;
+}): Promise<BoardFinding[]> {
+  const channel = new Channel<BoardFinding>(args.onNote);
+  return invoke<BoardFinding[]>("editorial_board", {
+    root: args.root,
+    profileId: args.profileId,
+    text: args.text,
+    personas: args.personas,
     requestId: args.requestId,
     channel,
   });

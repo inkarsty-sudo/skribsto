@@ -3,7 +3,7 @@ import type { Editor } from "@tiptap/core";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
-import { ScanText, ShieldCheck, Sparkles } from "lucide-react";
+import { ScanText, ShieldCheck, Sparkles, Users } from "lucide-react";
 import type { EditorView } from "@tiptap/pm/view";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { htmlToMd, mdToHtml } from "../../lib/markdownIO";
@@ -15,6 +15,8 @@ import { useCodex } from "../../stores/codexStore";
 import { useUI } from "../../stores/uiStore";
 import { useAiStore } from "../../stores/aiStore";
 import { useAuditStore, type AuditHit } from "../../stores/auditStore";
+import { useBoardStore } from "../../stores/boardStore";
+import type { BoardHit } from "../../types";
 import { useContinuityStore } from "../../stores/continuityStore";
 import { snapshotBeforeAiEdit } from "../../stores/snapshotStore";
 import { focusModePlugin } from "./focusPlugin";
@@ -44,6 +46,7 @@ import type { AiChunk, TransformAction } from "../../types";
 
 const NO_FINDINGS: never[] = [];
 const NO_HITS: AuditHit[] = [];
+const NO_BOARD_HITS: BoardHit[] = [];
 
 /** Rewrites are bounded so the diff table and the API stay sane. */
 const MAX_TRANSFORM_CHARS = 4000;
@@ -84,6 +87,16 @@ function safeTail(text: string, max: number): string {
 function auditTitle(hit: AuditHit): string {
   const { finding } = hit;
   const head = `${finding.category} — ${finding.explanation}`;
+  return finding.suggestions.length > 0
+    ? `${head}\nTry: ${finding.suggestions.join(" · ")}`
+    : head;
+}
+
+/** Hover title for a board mark: which editor spoke, and why. */
+function boardTitle(hit: BoardHit, members: { id: string; name: string }[]): string {
+  const { editor, finding } = hit.finding;
+  const seat = members.find((member) => member.id === editor)?.name ?? editor;
+  const head = `${seat} · ${finding.category} — ${finding.explanation}`;
   return finding.suggestions.length > 0
     ? `${head}\nTry: ${finding.suggestions.join(" · ")}`
     : head;
@@ -183,6 +196,11 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
   const [ghostStreaming, setGhostStreaming] = useState(false);
   const auditHits = useAuditStore((s) => (s.docId === documentId ? s.hits : NO_HITS));
   const auditRunning = useAuditStore((s) => s.running);
+  const boardHits = useBoardStore((s) =>
+    s.docId === documentId ? s.hits : NO_BOARD_HITS,
+  );
+  const boardRunning = useBoardStore((s) => s.running);
+  const boardMembers = useBoardStore((s) => s.members);
   const continuityCount = useContinuityStore((s) =>
     s.docId === documentId ? s.hits.length : 0,
   );
@@ -204,6 +222,26 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
         })),
       ),
     [auditHits],
+  );
+
+  /** Board notes underline like audit marks, tagged with the editor. */
+  const boardMarks = useMemo<AuditMark[]>(
+    () =>
+      boardHits.flatMap((hit) =>
+        hit.spans.map((span) => ({
+          start: span.start,
+          end: span.end,
+          text: span.text,
+          severity:
+            hit.finding.finding.severity === "high" ||
+            hit.finding.finding.severity === "medium"
+              ? hit.finding.finding.severity
+              : ("low" as const),
+          category: hit.finding.finding.category,
+          title: boardTitle(hit, boardMembers),
+        })),
+      ),
+    [boardHits, boardMembers],
   );
 
   /** Bubble-menu action: stream a rewrite of the selection into the card. */
@@ -502,6 +540,16 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
     void useAuditStore.getState().run(root, documentId, text);
   }, [documentId]);
 
+  /** Convene the editorial board over the whole open page. */
+  const runBoard = useCallback(() => {
+    const live = editorRef.current;
+    if (!live) return;
+    const root = useProject.getState().current?.root;
+    if (!root) return;
+    const { text } = extractPlain(live.view.state.doc);
+    void useBoardStore.getState().run(root, documentId, text);
+  }, [documentId]);
+
   /** Continuity guardian: the open page against the Story Bible. */
   const runContinuity = useCallback(() => {
     const live = editorRef.current;
@@ -598,6 +646,7 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
       useDetectorStore.getState().clearFor(documentId);
       useAuditStore.getState().clearFor(documentId);
       useContinuityStore.getState().clearFor(documentId);
+      useBoardStore.getState().clearFor(documentId);
     };
   }, [editor, documentId]);
 
@@ -611,15 +660,15 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
     };
   }, []);
 
-  // Push detector findings and audit marks into this editor's decorations.
+  // Push detector findings and audit/board marks into this editor's decorations.
   useEffect(() => {
     if (!editor) return;
     prose.refresh(
       decorationsOn ? detectorFindings : NO_FINDINGS,
-      decorationsOn ? auditMarks : [],
+      decorationsOn ? [...auditMarks, ...boardMarks] : [],
     );
     editor.view.dispatch(editor.state.tr);
-  }, [editor, prose, decorationsOn, detectorFindings, auditMarks]);
+  }, [editor, prose, decorationsOn, detectorFindings, auditMarks, boardMarks]);
 
   // Keep the mention index in sync with the Story Bible, then nudge the
   // editor so decorations rebuild even without a document change.
@@ -779,6 +828,26 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
             {!auditRunning && auditHits.length > 0 && (
               <span className="absolute -right-0.5 -top-0.5 flex h-2.5 w-2.5 items-center justify-center rounded-full bg-accent text-[7px] font-bold text-accent-fg">
                 {auditHits.length > 9 ? "9+" : auditHits.length}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            className="btn-icon relative !h-6 !w-6 text-faint hover:text-accent disabled:opacity-50"
+            onClick={runBoard}
+            disabled={boardRunning}
+            title={boardRunning ? t("editor.boarding") : t("editor.boardTip")}
+            aria-label={t("editor.board")}
+          >
+            <Users
+              size={13}
+              strokeWidth={1.75}
+              className={boardRunning ? "animate-pulse" : ""}
+              aria-hidden
+            />
+            {!boardRunning && boardHits.length > 0 && (
+              <span className="absolute -right-0.5 -top-0.5 flex h-2.5 w-2.5 items-center justify-center rounded-full bg-accent text-[7px] font-bold text-accent-fg">
+                {boardHits.length > 9 ? "9+" : boardHits.length}
               </span>
             )}
           </button>

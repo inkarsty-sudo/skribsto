@@ -516,6 +516,28 @@ export interface SnapshotDetail extends SnapshotMeta {
   content: string;
 }
 
+/** One seat on the AI editorial board. */
+export interface BoardMember {
+  /** Stable id shared with the Rust prompt map ("developmental", …). */
+  id: string;
+  /** English display name (the UI prefers its translated label). */
+  name: string;
+}
+
+/** One note raised by a board seat: an audit finding tagged with its editor. */
+export interface BoardFinding {
+  /** Seat id that raised the note. */
+  editor: string;
+  finding: AuditFinding;
+}
+
+/** A board note with its quote resolved against the reviewed text. */
+export interface BoardHit {
+  finding: BoardFinding;
+  /** Occurrences of the quote inside the reviewed text (usually one). */
+  spans: { start: number; end: number; text: string }[];
+}
+
 /** A draft branch line of the open scene (no payload — see BranchDetail). */
 export interface BranchMeta {
   id: string;

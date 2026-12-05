@@ -14,15 +14,19 @@ use crate::models::AuditFinding;
 /// Cap so one audit can never flood the margin.
 const MAX_FINDINGS: usize = 30;
 
-pub fn audit_system_prompt(style_dna: Option<&str>) -> String {
-    let mut prompt = String::from(
-        "You are an exacting line editor reviewing a passage of literary \
+/// The line-editor brief: the first half of the audit prompt, also the
+/// `line` seat at the editorial board.
+const LINE_BRIEF: &str = "You are an exacting line editor reviewing a passage of literary \
          fiction. Flag only what a working editor marks in the margin: \
          clichés and AI-isms, telling instead of showing, mixed or broken \
          metaphors, filter words, repeated imagery, flat rhythm, \
          contradictions, purple prose. Ignore grammar unless it obscures \
-         meaning.\n\n\
-         Respond with ONLY a JSON array. Each element:\n\
+         meaning.\n\n";
+
+/// The JSON contract every audit-family prompt ends with: the board's
+/// personas share it so `parse_findings` can read all of them.
+pub(crate) const FINDINGS_CONTRACT: &str =
+    "Respond with ONLY a JSON array. Each element:\n\
          {\"quote\": \"exact substring of the passage\", \"category\": \"short \
          label\", \"severity\": \"low|medium|high\", \"score\": 0-100, \
          \"explanation\": \"one or two sentences\", \"suggestions\": [\"drop-in \
@@ -30,14 +34,20 @@ pub fn audit_system_prompt(style_dna: Option<&str>) -> String {
          Rules: every quote must appear verbatim in the passage; suggestions \
          replace the quote as-is, in the author's voice; at most 30 items; \
          if the passage is clean, return []. No prose before or after the \
-         JSON, no code fences.",
-    );
+         JSON, no code fences.";
+
+/// Append the book's Style DNA block when the project has one.
+pub(crate) fn with_style_dna(mut prompt: String, style_dna: Option<&str>) -> String {
     if let Some(dna) = style_dna.map(str::trim).filter(|s| !s.is_empty()) {
         prompt.push_str(&format!(
             "\n\nThe book's Style DNA — judge against it:\n{dna}"
         ));
     }
     prompt
+}
+
+pub fn audit_system_prompt(style_dna: Option<&str>) -> String {
+    with_style_dna(format!("{LINE_BRIEF}{FINDINGS_CONTRACT}"), style_dna)
 }
 
 /// The first balanced `{...}` or `[...]` in `raw`, skipping anything before

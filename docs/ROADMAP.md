@@ -169,3 +169,6 @@ within each group.
 - ✅ Layout: panes own the viewport — no element can push the page
 - ✅ Draft branching — named draft lines per scene: branch off, switch, diff
   against the live page, overwrite, delete (History tab)
+- ✅ AI editorial board — up to four specialist editors (structure, line,
+  copy, dialogue, pacing, voice) review the open scene with tagged notes,
+  suggestions and margin underlines (Prose tab + editor button)

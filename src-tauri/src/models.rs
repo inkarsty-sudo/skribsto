@@ -620,6 +620,26 @@ pub struct AuditFinding {
     pub suggestions: Vec<String>,
 }
 
+/// One seat on the editorial board (id + display name).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BoardMember {
+    /// Stable id shared with the frontend roster and the prompt map.
+    pub id: String,
+    /// English display name (the UI prefers its translated label).
+    pub name: String,
+}
+
+/// One note raised by a board seat: a normal audit finding tagged with the
+/// editor who raised it.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BoardFinding {
+    /// Seat id ("developmental", "line", …).
+    pub editor: String,
+    pub finding: AuditFinding,
+}
+
 /// One contradiction the continuity guardian found between a passage and
 /// the Story Bible (or the passage's own internals).
 #[derive(Debug, Clone, Serialize, Deserialize)]
