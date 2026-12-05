@@ -13,7 +13,7 @@ interface Props {
 }
 
 const FIELD =
-  "w-full border-b border-edge bg-transparent py-1.5 text-sm text-ink placeholder:text-faint focus:border-accent focus:outline-none";
+  "w-full input-underline py-1.5 text-sm text-ink placeholder:text-faint";
 
 function slugify(title: string): string {
   return (

@@ -389,7 +389,7 @@ export function ProsePanel() {
           value={slopDraft}
           placeholder={t("prose.tiredPlaceholder")}
           onChange={(e) => setSlopDraft(e.target.value)}
-          className="mt-1.5 w-full resize-none border-b border-edge bg-transparent py-1 text-xs text-muted placeholder:text-faint focus:border-accent focus:outline-none"
+          className="mt-1.5 w-full resize-none input-underline py-1 text-xs text-muted placeholder:text-faint"
         />
         <div className="mt-1.5 flex items-center justify-between">
           <p className="font-mono text-[10px] text-faint">

@@ -148,7 +148,7 @@ export function TimelineView() {
     void select(id);
   };
 
-  const chip = "rounded-full border border-edge px-2 py-0.5 font-mono text-[10px] text-muted";
+  const chip = "chip";
   const toggle = (active: boolean) =>
     `rounded-full border px-2 py-0.5 text-[10px] transition-colors ${
       active
@@ -189,7 +189,7 @@ export function TimelineView() {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as DocStatus | "all")}
-            className="rounded border border-edge bg-transparent px-1.5 py-0.5 text-[10px] text-muted focus:border-accent focus:outline-none"
+            className="input px-1.5 py-0.5 text-[10px] text-muted"
             aria-label={t("timeline.filterStatus")}
           >
             <option value="all">{t("timeline.filterAll")}</option>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getDocument } from "../../lib/tauri";
 import { useProject } from "../../stores/projectStore";
+import { useI18n } from "../../lib/i18n";
 import { ManuscriptEditor } from "./ManuscriptEditor";
 
 interface Props {
@@ -15,6 +16,7 @@ interface Props {
  * split views. Each instance autosaves its own document independently.
  */
 export function SceneSection({ id, showHeader = true, scrollRef }: Props) {
+  const { t } = useI18n();
   const root = useProject((s) => s.current?.root ?? "");
   const node = useProject((s) =>
     (s.current?.nodes ?? []).find((n) => n.id === id) ?? null,
@@ -44,12 +46,12 @@ export function SceneSection({ id, showHeader = true, scrollRef }: Props) {
         <p className="mb-4 flex items-baseline gap-2 text-xs text-faint">
           <span className="font-mono">{node.filePath}</span>
           <span className="ml-auto font-mono">
-            {node.wordCount.toLocaleString("en-US")} words
+            {t("scene.words").replace("{n}", node.wordCount.toLocaleString("en-US"))}
           </span>
         </p>
       )}
       {body === null ? (
-        <p className="text-sm text-faint">Reading the page…</p>
+        <p className="text-sm text-faint">{t("scene.reading")}</p>
       ) : (
         <ManuscriptEditor key={node.id} documentId={node.id} body={body} scrollParent={scrollRef} />
       )}

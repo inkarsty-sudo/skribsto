@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useProject } from "../../stores/projectStore";
 import { useUI } from "../../stores/uiStore";
+import { useI18n } from "../../lib/i18n";
 
 interface Command {
   id: string;
@@ -12,6 +13,7 @@ interface Command {
 
 /** Ctrl+K palette: acts, jumps to pages, and the quiet toggles. */
 export function CommandPalette() {
+  const { t } = useI18n();
   const open = useUI((s) => s.paletteOpen);
   const setOpen = useUI((s) => s.setPaletteOpen);
   const zen = useUI((s) => s.zen);
@@ -55,27 +57,27 @@ export function CommandPalette() {
     list.push(
       {
         id: "new-act",
-        label: "New act / part",
+        label: t("palette.newAct"),
         group: "do",
-        run: () => void createDoc(containerParent, "part", "Act I"),
+        run: () => void createDoc(containerParent, "part", t("palette.titleAct")),
       },
       {
         id: "new-chapter",
-        label: "New chapter",
+        label: t("palette.newChapter"),
         group: "do",
-        run: () => void createDoc(containerParent, "chapter", "Chapter"),
+        run: () => void createDoc(containerParent, "chapter", t("palette.titleChapter")),
       },
       {
         id: "new-scene",
-        label: "New scene",
+        label: t("palette.newScene"),
         group: "do",
-        run: () => void createDoc(containerParent, "scene", "New scene"),
+        run: () => void createDoc(containerParent, "scene", t("palette.titleScene")),
       },
       {
         id: "new-note",
-        label: "New research note",
+        label: t("palette.newNote"),
         group: "do",
-        run: () => void createDoc(null, "research", "Research note"),
+        run: () => void createDoc(null, "research", t("palette.titleNote")),
       },
     );
 
@@ -92,37 +94,37 @@ export function CommandPalette() {
     list.push(
       {
         id: "toggle-zen",
-        label: zen ? "Leave zen mode" : "Enter zen mode",
+        label: zen ? t("palette.zenOff") : t("palette.zenOn"),
         hint: "F11",
         group: "do",
         run: () => setZen(!zen),
       },
       {
         id: "toggle-typewriter",
-        label: typewriter ? "Stop typewriter scrolling" : "Typewriter scrolling",
+        label: typewriter ? t("palette.typewriterOff") : t("palette.typewriterOn"),
         group: "do",
         run: () => setTypewriter(!typewriter),
       },
       {
         id: "toggle-focus",
-        label: focusMode ? "Leave focus mode" : "Focus mode",
+        label: focusMode ? t("palette.focusOff") : t("palette.focusOn"),
         group: "do",
         run: () => setFocus(!focusMode),
       },
-      { id: "theme", label: "Next theme", group: "do", run: cycleTheme },
+      { id: "theme", label: t("palette.nextTheme"), group: "do", run: cycleTheme },
       {
         id: "inspector",
-        label: "Toggle inspector",
+        label: t("palette.toggleInspector"),
         group: "do",
         run: toggleRight,
       },
       {
         id: "reindex",
-        label: "Re-index from disk",
+        label: t("palette.reindex"),
         group: "do",
         run: () => void reindex(),
       },
-      { id: "shelf", label: "Back to the shelf", group: "do", run: close },
+      { id: "shelf", label: t("palette.shelf"), group: "do", run: close },
     );
     return list;
   }, [
@@ -140,6 +142,7 @@ export function CommandPalette() {
     toggleRight,
     reindex,
     close,
+    t,
   ]);
 
   const filtered = useMemo(() => {
@@ -198,14 +201,14 @@ export function CommandPalette() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={onKeyDown}
-          placeholder="Do something, or jump to a page…"
-          aria-label="Command palette"
-          className="w-full border-b border-edge bg-transparent px-4 py-3 text-sm placeholder:text-faint focus:outline-none"
+          placeholder={t("palette.placeholder")}
+          aria-label={t("palette.aria")}
+          className="w-full input-underline px-4 py-3 text-sm placeholder:text-faint focus:outline-none"
         />
         <ul className="max-h-80 overflow-y-auto p-1">
           {filtered.length === 0 && (
             <li className="px-3 py-4 font-serif text-sm italic text-faint">
-              Nothing by that name.
+              {t("palette.none")}
             </li>
           )}
           {filtered.map((command, index) => {
@@ -216,7 +219,7 @@ export function CommandPalette() {
               <li key={command.id}>
                 {header && (
                   <p className="label-caps px-3 pb-1 pt-2">
-                    {header === "do" ? "Do" : "Pages"}
+                    {header === "do" ? t("palette.groupDo") : t("palette.groupPages")}
                   </p>
                 )}
                 <button

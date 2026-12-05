@@ -28,13 +28,6 @@ const STATUS_DOT: Record<DocStatus, string> = {
   final: "var(--ink)",
 };
 
-const TYPE_LABEL: Record<DocumentNode["docType"], string> = {
-  part: "Act",
-  chapter: "Chapter",
-  scene: "Scene",
-  research: "Note",
-};
-
 function povName(
   id: string | null,
   entries: { id: string; name: string }[] | null,
@@ -52,6 +45,7 @@ function Card({
   pov: string | null;
   onOpen: () => void;
 }) {
+  const { t } = useI18n();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: node.id });
 
@@ -73,7 +67,7 @@ function Card({
       >
         <p className="flex items-baseline gap-2">
           <span className="text-[10px] uppercase tracking-wider text-faint">
-            {TYPE_LABEL[node.docType]}
+            {t(`binder.type.${node.docType}`)}
           </span>
           <span
             aria-hidden
@@ -83,12 +77,12 @@ function Card({
         </p>
         <p className="mt-1 truncate font-serif text-base">{node.title}</p>
         <p className="mt-1 line-clamp-3 flex-1 text-xs italic leading-5 text-muted">
-          {node.synopsis || "No synopsis yet."}
+          {node.synopsis || t("corkboard.noSynopsis")}
         </p>
         <p className="mt-2 flex items-baseline gap-2 font-mono text-[10px] text-faint">
-          <span>{node.wordCount.toLocaleString("en-US")} words</span>
+          <span>{t("scene.words").replace("{n}", node.wordCount.toLocaleString("en-US"))}</span>
           {pov && <span className="truncate">· {pov}</span>}
-          <span className="ml-auto uppercase">{node.status}</span>
+          <span className="ml-auto uppercase">{t(`status.${node.status}`)}</span>
         </p>
       </button>
     </div>

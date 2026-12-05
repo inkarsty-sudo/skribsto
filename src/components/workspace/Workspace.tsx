@@ -326,7 +326,7 @@ export function Workspace() {
               }}
               placeholder={t("workspace.searchPlaceholder")}
               aria-label={t("workspace.search")}
-              className="w-56 border-b border-edge bg-transparent py-1 pl-5 pr-5 text-sm placeholder:text-faint focus:border-accent focus:outline-none xl:w-72"
+              className="w-56 input-underline py-1 pl-5 pr-5 text-sm placeholder:text-faint xl:w-72"
             />
             {query && (
               <button

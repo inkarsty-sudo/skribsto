@@ -2,17 +2,18 @@ import { useMemo, useState } from "react";
 import { useCodex } from "../../stores/codexStore";
 import { useProject } from "../../stores/projectStore";
 import { useUI } from "../../stores/uiStore";
+import { useI18n } from "../../lib/i18n";
 import type { DocumentNode } from "../../types";
 
 type SortKey = "title" | "status" | "wordCount" | "targetWords" | "updatedAt";
 type SortDir = 1 | -1;
 
-const COLUMNS: { key: SortKey; label: string; align?: "right" }[] = [
-  { key: "title", label: "Title" },
-  { key: "status", label: "Status" },
-  { key: "wordCount", label: "Words", align: "right" },
-  { key: "targetWords", label: "Target", align: "right" },
-  { key: "updatedAt", label: "Updated" },
+const COLUMNS: { key: SortKey; labelKey: string; align?: "right" }[] = [
+  { key: "title", labelKey: "outliner.colTitle" },
+  { key: "status", labelKey: "outliner.colStatus" },
+  { key: "wordCount", labelKey: "outliner.colWords", align: "right" },
+  { key: "targetWords", labelKey: "outliner.colTarget", align: "right" },
+  { key: "updatedAt", labelKey: "outliner.colUpdated" },
 ];
 
 function valueOf(node: DocumentNode, key: SortKey): string | number {
@@ -32,6 +33,7 @@ function valueOf(node: DocumentNode, key: SortKey): string | number {
 
 /** Spreadsheet view of every scene, sortable by column. */
 export function OutlinerView() {
+  const { t } = useI18n();
   const current = useProject((s) => s.current)!;
   const select = useProject((s) => s.select);
   const setViewMode = useUI((s) => s.setViewMode);
@@ -81,7 +83,7 @@ export function OutlinerView() {
                     className="label-caps transition-colors hover:text-muted"
                     onClick={() => toggleSort(column.key)}
                   >
-                    {column.label}
+                    {t(column.labelKey)}
                     {sortKey === column.key ? (sortDir === 1 ? " ↑" : " ↓") : ""}
                   </button>
                 </th>

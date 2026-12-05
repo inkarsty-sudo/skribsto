@@ -19,7 +19,7 @@ import { useKnowledge } from "../../stores/knowledgeStore";
 import type { KnowledgeCell, KnowledgeItem, KnowledgeKind } from "../../types";
 
 const FIELD =
-  "w-full border-b border-edge bg-transparent py-1.5 text-sm text-ink placeholder:text-faint focus:border-accent focus:outline-none";
+  "w-full input-underline py-1.5 text-sm text-ink placeholder:text-faint";
 
 const KIND_ORDER: KnowledgeKind[] = ["secret", "fact", "foreshadow"];
 
@@ -91,8 +91,7 @@ export function KnowledgeView() {
     return n;
   }, [states]);
 
-  const chip =
-    "rounded-full border border-edge px-2 py-0.5 font-mono text-[10px] text-muted";
+  const chip = "chip";
 
   const openCreate = () => {
     setEditingId(null);
@@ -396,7 +395,7 @@ export function KnowledgeView() {
                 return (
                   <span
                     key={ch.id}
-                    className="flex items-center gap-1.5 rounded-full border border-edge px-2 py-1"
+                    className="chip py-1"
                   >
                     <span className="max-w-28 truncate text-[11px] text-muted">
                       {ch.name}
@@ -411,7 +410,7 @@ export function KnowledgeView() {
                       {t(`knowledge.status.${cell.status}`)}
                     </span>
                     <input
-                      className="w-28 border-b border-edge bg-transparent text-[11px] text-ink placeholder:text-faint focus:border-accent focus:outline-none"
+                      className="w-28 input-underline text-[11px] text-ink placeholder:text-faint"
                       defaultValue={cell.revealedIn}
                       placeholder={t("knowledge.revealedIn")}
                       aria-label={`${t("knowledge.revealedIn")} — ${ch.name}`}

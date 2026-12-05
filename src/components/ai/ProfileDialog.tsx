@@ -20,18 +20,20 @@ import { useI18n } from "../../lib/i18n";
 import type { AiProfile, ProfileKind } from "../../types";
 
 const FIELD =
-  "w-full border-b border-edge bg-transparent py-1.5 text-sm text-ink placeholder:text-faint focus:border-accent focus:outline-none";
+  "w-full input-underline py-1.5 text-sm text-ink placeholder:text-faint";
 
-const KINDS: { value: ProfileKind; label: string; hint: string }[] = [
-  { value: "ollama", label: "Ollama (local)", hint: "http://localhost:11434 — no key needed" },
+const KINDS: { value: ProfileKind; label?: string; labelKey?: string; hint?: string; hintKey?: string; baseUrl?: string }[] = [
+  { value: "ollama", label: "Ollama (local)", hintKey: "profile.hintOllama", baseUrl: "http://localhost:11434" },
   { value: "openai", label: "OpenAI", hint: "https://api.openai.com/v1" },
   { value: "anthropic", label: "Anthropic", hint: "https://api.anthropic.com" },
   { value: "gemini", label: "Google Gemini", hint: "https://generativelanguage.googleapis.com/v1beta" },
-  { value: "custom", label: "OpenAI-compatible", hint: "any base URL — LM Studio, llama.cpp, Groq, Together…" },
+  { value: "custom", labelKey: "profile.kindCustom", hintKey: "profile.hintCustom" },
 ];
 
 function defaultBaseFor(kind: ProfileKind): string {
-  return KINDS.find((entry) => entry.value === kind)?.hint ?? "";
+  const entry = KINDS.find((candidate) => candidate.value === kind);
+  // Prose hints (via hintKey) never double as a URL; pure-URL hints do.
+  return entry?.baseUrl ?? entry?.hint ?? "";
 }
 
 interface Props {
@@ -278,7 +280,7 @@ export function ProfileDialog({ open, onOpenChange }: Props) {
                   >
                     {KINDS.map((kind) => (
                       <option key={kind.value} value={kind.value}>
-                        {kind.label}
+                        {kind.labelKey ? t(kind.labelKey) : kind.label}
                       </option>
                     ))}
                   </select>
@@ -315,7 +317,10 @@ export function ProfileDialog({ open, onOpenChange }: Props) {
                   onChange={(e) => patch({ baseUrl: e.target.value })}
                 />
                 <span className="mt-0.5 block text-[10px] text-faint">
-                  {KINDS.find((kind) => kind.value === draft.kind)?.hint}
+                  {(() => {
+                    const entry = KINDS.find((kind) => kind.value === draft.kind);
+                    return entry?.hintKey ? t(entry.hintKey) : entry?.hint;
+                  })()}
                 </span>
               </label>
 

@@ -408,7 +408,7 @@ export function BinderTree() {
               {t("binder.rename")}
             </Dialog.Title>
             <input
-              className="mt-3 w-full border-b border-edge bg-transparent py-1.5 text-sm focus:border-accent focus:outline-none"
+              className="mt-3 w-full input-underline py-1.5 text-sm"
               value={renameValue}
               autoFocus
               aria-label={t("binder.rename")}

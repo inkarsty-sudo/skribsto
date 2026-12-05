@@ -40,7 +40,7 @@ const EXAMPLES: { fullKey: string; shortKey: string }[] = [
 ];
 
 const TEXTAREA =
-  "w-full resize-y rounded-md border border-edge bg-transparent p-2 text-sm leading-6 text-ink placeholder:text-faint focus:border-accent focus:outline-none";
+  "w-full resize-y input p-2 text-sm leading-6";
 
 export function WhatIfView() {
   const { t } = useI18n();
@@ -90,7 +90,7 @@ export function WhatIfView() {
                 <button
                   key={shortKey}
                   type="button"
-                  className="max-w-52 truncate rounded-full border border-edge px-2.5 py-1 text-[11px] text-faint transition-colors hover:border-accent hover:text-muted disabled:opacity-40"
+                  className="chip max-w-52 truncate px-2.5 py-1 text-[11px] text-faint transition-colors hover:border-accent hover:text-muted disabled:opacity-40"
                   disabled={running}
                   title={t(fullKey)}
                   onClick={() => setHypothesis(t(fullKey))}
