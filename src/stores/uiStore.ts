@@ -47,6 +47,8 @@ interface UIState {
   /** Dims everything but the current paragraph. */
   focus: boolean;
   paletteOpen: boolean;
+  /** Plugin manager dialog (command palette → Manage plugins). */
+  pluginsOpen: boolean;
   /** Cloud sync dialog (status bar / launcher header). */
   syncOpen: boolean;
   rightOpen: boolean;
@@ -69,6 +71,7 @@ interface UIState {
   setTypewriter: (typewriter: boolean) => void;
   setFocus: (focus: boolean) => void;
   setPaletteOpen: (open: boolean) => void;
+  setPluginsOpen: (open: boolean) => void;
   setSyncOpen: (open: boolean) => void;
   toggleRight: () => void;
   setPaneWidth: (side: "left" | "right", width: number) => void;
@@ -85,6 +88,7 @@ export const useUI = create<UIState>((set, get) => ({
   typewriter: false,
   focus: false,
   paletteOpen: false,
+  pluginsOpen: false,
   syncOpen: false,
   rightOpen: true,
   panes: loadPaneSizes(),
@@ -127,6 +131,7 @@ export const useUI = create<UIState>((set, get) => ({
   setTypewriter: (typewriter) => set({ typewriter }),
   setFocus: (focus) => set({ focus }),
   setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
+  setPluginsOpen: (pluginsOpen) => set({ pluginsOpen }),
   setSyncOpen: (syncOpen) => set({ syncOpen }),
   toggleRight: () => set((state) => ({ rightOpen: !state.rightOpen })),
 

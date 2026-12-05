@@ -20,6 +20,7 @@ import type {
   BranchMeta,
   PlotBeat,
   PlotBeatInput,
+  PluginManifest,
   PlotSuggestion,
   PublishingInfo,
   UniverseBook,
@@ -789,6 +790,30 @@ export async function clearCodexImage(root: string, id: string): Promise<CodexEn
 /** The entry's image as a data URL, or null when it has none. */
 export async function getCodexImage(root: string, id: string): Promise<string | null> {
   return invoke<string | null>("get_codex_image", { root, id });
+}
+
+// ---------------------------------------------------------------------------
+// Plugins
+// ---------------------------------------------------------------------------
+
+export async function listPlugins(root: string): Promise<PluginManifest[]> {
+  return invoke<PluginManifest[]>("list_plugins", { root });
+}
+
+export async function readPluginSource(root: string, id: string): Promise<string> {
+  return invoke<string>("read_plugin_source", { root, id });
+}
+
+export async function setPluginEnabled(
+  root: string,
+  id: string,
+  enabled: boolean,
+): Promise<PluginManifest[]> {
+  return invoke<PluginManifest[]>("set_plugin_enabled", { root, id, enabled });
+}
+
+export async function installExamplePlugin(root: string): Promise<PluginManifest[]> {
+  return invoke<PluginManifest[]>("install_example_plugin", { root });
 }
 
 // ---------------------------------------------------------------------------

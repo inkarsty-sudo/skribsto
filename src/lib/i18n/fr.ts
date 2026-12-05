@@ -656,6 +656,18 @@ export const fr: Record<string, string> = {
   "palette.titleScene": "Nouvelle scène",
   "palette.titleNote": "Note de recherche",
 
+  // ---- plugins --------------------------------------------------------------------------------
+  "plugins.manage": "Gérer les extensions",
+  "plugins.heading": "Extensions",
+  "plugins.trust": "Scripts locaux installés dans le dossier extensions de ce livre. Ils tournent avec la confiance de l’app — l’API ne donne aucun secret.",
+  "plugins.empty": "Pas encore d’extensions — installez l’exemple pour voir comment cela fonctionne.",
+  "plugins.enable": "Activer l’extension",
+  "plugins.disable": "Désactiver l’extension",
+  "plugins.api": "API {n}",
+  "plugins.error": "Échec du chargement : {msg}",
+  "plugins.installExample": "Installer l’exemple",
+  "plugins.apiVersion": "API hôte v{n}",
+
   // ---- publishing studio ----------------------------------------------------------------------
   "publish.heading": "Édition",
   "publish.chooseCover": "Choisir une couverture…",

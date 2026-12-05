@@ -18,6 +18,7 @@ import {
   savePublishing,
   setPublishingCover,
 } from "../../lib/tauri";
+import { runExportHooks } from "../../lib/pluginHost";
 import type { PublishingInfo } from "../../types";
 import { blobToBase64, buildEpubBlob, type EpubFile } from "../../lib/epub";
 import { useI18n } from "../../lib/i18n";
@@ -144,7 +145,13 @@ export function ExportDialog({ open, onOpenChange }: Props) {
         const blob = buildEpubBlob(JSON.parse(bundle.content) as EpubFile[]);
         await saveExportBinary(path, await blobToBase64(blob));
       } else {
-        await saveExport(path, bundle.content);
+        // Plugin export hooks (item 112): text formats only, chained.
+        const processed = runExportHooks({
+          format,
+          fileName,
+          content: bundle.content,
+        });
+        await saveExport(path, processed);
       }
       useUI
         .getState()

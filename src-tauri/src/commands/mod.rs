@@ -8,6 +8,7 @@ pub mod document;
 pub mod export;
 pub mod knowledge;
 pub mod plot;
+pub mod plugins;
 pub mod project;
 pub mod publishing;
 pub mod search;

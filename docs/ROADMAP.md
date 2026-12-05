@@ -142,7 +142,7 @@ within each group.
 109. Project file corruption self-heal (✅ frontmatter repair shipped)
 110. Per-project "health check" command: orphaned files, FTS drift, index rebuild
 111. Optional end-to-end encrypted cloud sync (user's own S3/WebDAV)
-112. Plugin surface: user scripts that post-process exports
+112. ✅ Plugin surface: user scripts that post-process exports
 113. Accessibility pass: full keyboard audit, screen-reader labels, contrast
 114. Crash-safe autosave journal (WAL for the markdown files)
 115. Multi-window: open a second scene in its own window
@@ -184,6 +184,12 @@ within each group.
   sync-safe, no secrets), see their live counts even when a folder is
   unreachable, and browse a read-only merge of every linked book's
   Story Bible with book/type/search filters (Universe tab)
+- ✅ Plugin ecosystem — `plugins/<id>/` folders with manifests (API
+  version gate), an enable list, a manager dialog (palette → Manage
+  plugins) with the bundled example; plugins get a frozen JS API
+  (palette commands, export hooks for text formats, toasts, scoped
+  storage) and no secrets — registrations are dropped the moment a
+  plugin is disabled
 - ✅ Publishing studio — imprint metadata (publisher, copyright,
   description, ISBN) and a cover image saved with the book, embedded
   into the EPUB (cover page + manifest + metadata); fields live in the
