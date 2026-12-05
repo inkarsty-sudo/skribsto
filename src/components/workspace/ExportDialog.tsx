@@ -87,6 +87,9 @@ export function ExportDialog({ open, onOpenChange }: Props) {
   }, [open, current.root]);
 
   const persistImprint = async () => {
+    // Never write blanks over a real imprint: if the load failed, the
+    // draft is empty and there is nothing to save.
+    if (!publishing) return;
     try {
       const next = await savePublishing({ root: current.root, ...draft });
       setPublishing(next);
@@ -124,6 +127,9 @@ export function ExportDialog({ open, onOpenChange }: Props) {
     setBusy(true);
     setError(null);
     try {
+      // A field the author just left may still be saving; wait for it
+      // so the export reads the imprint the screen shows.
+      await persistImprint();
       const bundle = await exportManuscript({
         root: current.root,
         scope,

@@ -69,6 +69,12 @@
     @apply inline-flex items-center gap-1 rounded-full border border-edge px-2 py-0.5 font-mono text-[10px] text-muted;
   }
 
+  /* Toggle chip: the same pill as .chip, but clickable — active state
+     (border-accent text-accent) stays at the site. */
+  .chip-btn {
+    @apply inline-flex cursor-pointer items-center rounded-full border border-edge px-2 py-0.5 font-mono text-[10px] text-muted transition-colors hover:border-accent hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent;
+  }
+
   /* Boxed form field: dialogs, filters, editors. Size (px/py/text)
      stays at the site; border, background and focus live here so every
      field focuses the same way. */
