@@ -17,6 +17,7 @@ import {
   renameSnapshot,
   restoreSnapshot,
 } from "../lib/tauri";
+import { flushEditor } from "../lib/editorFlush";
 import { useEditorStore } from "./editorStore";
 import { useProject } from "./projectStore";
 import { useUI } from "./uiStore";
@@ -123,8 +124,15 @@ export const useSnapshotStore = create<SnapshotState>((set, get) => ({
     if (get().restoring) return;
     set({ restoring: true, error: null });
     try {
+      // Land any debounced typing first — after the restore, the unmount
+      // flush would otherwise write the pre-restore text over the file.
+      const docId = get().docId;
+      if (docId) await flushEditor(docId);
       await restoreSnapshot(root, id);
+      // Re-read the body: the store's copy is the pre-restore text, and the
+      // remounted editor only applies `content` at mount.
       useEditorStore.getState().bumpEpoch();
+      if (docId) await useProject.getState().select(docId);
       // Refresh the tree so word counts and "last saved" agree with disk.
       await useProject.getState().refreshTree();
       useUI.getState().toast("success", "The page was restored.");

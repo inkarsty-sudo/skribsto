@@ -161,3 +161,11 @@ within each group.
 - 🚧 Snapshot renaming (pencil button in the History tab, Enter/Esc)
 - 🚧 POV selector in the inspector (from Story Bible characters)
 - 🚧 Live character count + correct counts on document open
+---
+
+### Shipped since v0.2.0
+
+- ✅ Spellcheck with per-language dictionaries downloaded from GitHub (item 11)
+- ✅ Layout: panes own the viewport — no element can push the page
+- ✅ Draft branching — named draft lines per scene: branch off, switch, diff
+  against the live page, overwrite, delete (History tab)

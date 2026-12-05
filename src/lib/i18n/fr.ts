@@ -296,6 +296,23 @@ export const fr: Record<string, string> = {
   "history.identical": "La page se lit exactement comme cet instantané.",
   "history.legend": "barré = dans l’instantané mais disparu · souligné = écrit depuis",
   "history.pick": "Choisissez une version pour voir ce qui a changé.",
+
+  // ---- draft branches ----------------------------------------------------------------------
+  "branch.title": "Brouillons",
+  "branch.createTip": "Créer un brouillon à partir du texte actuel",
+  "branch.createPlaceholder": "Nom du nouveau brouillon…",
+  "branch.main": "Principal",
+  "branch.active": "Ouvert",
+  "branch.switchTip": "Basculer vers ce brouillon",
+  "branch.overwriteTip": "Remplacer ce brouillon par la page actuelle",
+  "branch.renameTip": "Renommer le brouillon",
+  "branch.renamePlaceholder": "Nom du brouillon",
+  "branch.deleteTip": "Supprimer ce brouillon",
+  "branch.onDraftHint": "Vous écrivez sur ce brouillon — la page est toujours à jour.",
+  "branch.identical": "Ce brouillon est identique à la page actuelle.",
+  "branch.legend": "barré = dans ce brouillon mais pas sur la page · souligné = écrit sur la page depuis",
+  "branch.pick": "Choisissez un brouillon pour voir ses différences avec la page.",
+
   "prose.empty": "Aucune remarque — lancez une analyse.",
   "prose.scan": "Analyser cette page",
   "prose.audit": "Analyse complète",

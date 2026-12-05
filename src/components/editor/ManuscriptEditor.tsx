@@ -20,6 +20,7 @@ import { snapshotBeforeAiEdit } from "../../stores/snapshotStore";
 import { focusModePlugin } from "./focusPlugin";
 import { codexMentionsPlugin, refreshCodexIndex } from "./codexDecoration";
 import { spellcheckPlugin } from "./spellDecoration";
+import { clearEditorFlusher, setEditorFlusher } from "../../lib/editorFlush";
 import { SpellPopover } from "./SpellPopover";
 import { useSpellStore } from "../../stores/spellStore";
 import {
@@ -518,7 +519,9 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
         timerRef.current = null;
       }
       markSaving();
-      void saveContent(id, htmlToMd(editor.getHTML()), { silent: true }).then(
+      // Returns the save so stores can await a pending autosave before they
+      // rewrite the file from behind the editor's back (branch switch, restore).
+      return saveContent(id, htmlToMd(editor.getHTML()), { silent: true }).then(
         (ok) => (ok ? markSaved() : markIdle()),
       );
     },
@@ -637,8 +640,20 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
   useEffect(() => {
     return () => {
       const live = editorRef.current;
-      if (live && timerRef.current !== null) flush(live, documentId);
+      if (live && timerRef.current !== null) void flush(live, documentId);
     };
+  }, [documentId, flush]);
+
+  // Let stores that rewrite the file behind our back (branch switch, snapshot
+  // restore) land the debounced autosave first, so the unmount flush below
+  // can never write pre-switch text over the new content.
+  useEffect(() => {
+    setEditorFlusher(documentId, () => {
+      const live = editorRef.current;
+      if (live && timerRef.current !== null) return flush(live, documentId);
+      return Promise.resolve();
+    });
+    return () => clearEditorFlusher(documentId);
   }, [documentId, flush]);
 
   // Ctrl/Cmd+S saves immediately. Cmd/Ctrl+K asks for a continuation; while

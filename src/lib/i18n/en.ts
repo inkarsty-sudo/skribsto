@@ -297,6 +297,23 @@ export const en: Record<string, string> = {
   "history.identical": "The page reads exactly like this snapshot.",
   "history.legend": "struck out = in the snapshot but gone now · underlined = written since",
   "history.pick": "Pick a version to see what changed since.",
+
+  // ---- draft branches ----------------------------------------------------------------------
+  "branch.title": "Draft branches",
+  "branch.createTip": "Branch off from the current draft",
+  "branch.createPlaceholder": "New branch name…",
+  "branch.main": "Main",
+  "branch.active": "On draft",
+  "branch.switchTip": "Switch to this draft",
+  "branch.overwriteTip": "Replace this draft with the current page",
+  "branch.renameTip": "Rename draft",
+  "branch.renamePlaceholder": "Branch name",
+  "branch.deleteTip": "Delete this draft",
+  "branch.onDraftHint": "You are writing on this draft — the page is always live.",
+  "branch.identical": "This draft reads exactly like the current page.",
+  "branch.legend": "struck out = in this draft but not on the page · underlined = written on the page since",
+  "branch.pick": "Pick a draft to see how it differs from the page.",
+
   "prose.empty": "No findings yet — run a scan.",
   "prose.scan": "Scan this page",
   "prose.audit": "Full audit",
