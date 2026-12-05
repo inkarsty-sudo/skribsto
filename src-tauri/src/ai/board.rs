@@ -63,11 +63,13 @@ pub fn resolve_seats(requested: &[String]) -> AppResult<Vec<String>> {
             picked.push(seat.clone());
         }
     }
-    Ok(KNOWN_SEATS
-        .iter()
-        .filter(|id| picked.iter().any(|p| p.as_str() == *id))
-        .map(|id| id.to_string())
-        .collect())
+    let mut ordered = Vec::new();
+    for id in KNOWN_SEATS {
+        if picked.iter().any(|p| p == id) {
+            ordered.push(id.to_string());
+        }
+    }
+    Ok(ordered)
 }
 
 /// The persona brief for one seat. The `line` seat *is* the auditor, so it
