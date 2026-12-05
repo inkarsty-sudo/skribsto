@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="src-tauri/icons/icon.png" alt="Skribsto icon" width="128" />
+</p>
+
 # Skribsto
 
 **Local-first, open-architecture novel-writing studio for Linux.**
