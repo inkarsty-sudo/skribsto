@@ -19,8 +19,8 @@ use crate::commands::project::{app_conn, expand_tilde, open_project_conn};
 use crate::error::{AppError, AppResult};
 use crate::models::{
     AiChunk, AiConversation, AiMessage, AiProfile, AuditFinding, BoardFinding, BoardMember,
-    ChatTurn, ContinuityFinding, ContextPreview, OllamaStatus, ProfileKind, ProfileTest,
-    WhatIfEffect,
+    ChatTurn, ContinuityFinding, ContextPreview, OllamaStatus, PlotSuggestion, ProfileKind,
+    ProfileTest, WhatIfEffect,
 };
 use crate::AppState;
 
@@ -955,6 +955,84 @@ pub async fn audit_prose(
         return Err(AppError::validation("audit cancelled"));
     }
     crate::ai::audit::parse_findings(&raw)
+}
+
+/// Suggest scene→beat placements for the current blueprint: one LLM call
+/// over the beats and the binder's scenes; every id is validated against
+/// those lists before a suggestion can reach the UI.
+#[tauri::command]
+pub async fn plot_suggest_assignments(
+    state: State<'_, AppState>,
+    root: String,
+    profile_id: Option<String>,
+) -> AppResult<Vec<PlotSuggestion>> {
+    let root_path = expand_tilde(&root);
+    let conn = open_project_conn(&root_path)?;
+
+    let mut beat_stmt = conn.prepare(
+        "SELECT id, name, intent FROM plot_beats
+         ORDER BY position ASC, id ASC",
+    )?;
+    let beats: Vec<(String, String, String)> = beat_stmt
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
+        .collect::<Result<_, _>>()?;
+    if beats.is_empty() {
+        return Err(AppError::validation(
+            "build a plot blueprint before asking for placements",
+        ));
+    }
+
+    let mut scene_stmt = conn.prepare(
+        "SELECT id, title, synopsis FROM documents
+          WHERE deleted_at IS NULL AND doc_type IN ('scene', 'chapter')
+          ORDER BY sort_order ASC, id ASC",
+    )?;
+    let scenes: Vec<(String, String, String)> = scene_stmt
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
+        .collect::<Result<_, _>>()?;
+    if scenes.is_empty() {
+        return Err(AppError::validation(
+            "the book has no scenes to place yet",
+        ));
+    }
+
+    let profile = resolve_profile(&state, profile_id.as_deref())?;
+    let api_key = credentials::load_key(&profile.id)?;
+
+    let payload = serde_json::json!({
+        "beats": beats
+            .iter()
+            .map(|(id, name, intent)| serde_json::json!({
+                "id": id, "name": name, "intent": intent
+            }))
+            .collect::<Vec<_>>(),
+        "scenes": scenes
+            .iter()
+            .map(|(id, title, synopsis)| serde_json::json!({
+                "id": id, "title": title, "synopsis": synopsis
+            }))
+            .collect::<Vec<_>>(),
+    })
+    .to_string();
+
+    let system = crate::ai::plot::plot_system_prompt();
+    let client = providers::chat_client()?;
+    let request = providers::ChatRequest {
+        kind: profile.kind,
+        base_url: profile.base_url.as_str(),
+        model: profile.model.as_str(),
+        api_key: api_key.as_deref(),
+        temperature: 0.2,
+        max_tokens: 1500,
+        system: system.as_str(),
+        history: &[],
+        question: payload.as_str(),
+    };
+    let (raw, _cancelled) = providers::stream_chat(&client, &request, |_delta| Ok(false)).await?;
+
+    let known_documents: Vec<String> = scenes.iter().map(|(id, _, _)| id.clone()).collect();
+    let known_beats: Vec<String> = beats.iter().map(|(id, _, _)| id.clone()).collect();
+    crate::ai::plot::parse_suggestions(&raw, &known_documents, &known_beats)
 }
 
 /// The editorial board roster: the seats the UI offers, in roster order.

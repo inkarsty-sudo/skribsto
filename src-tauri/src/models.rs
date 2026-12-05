@@ -620,6 +620,48 @@ pub struct AuditFinding {
     pub suggestions: Vec<String>,
 }
 
+/// A scene (or chapter) sitting on a plot beat.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlotDocument {
+    pub id: String,
+    pub title: String,
+    /// "scene" | "chapter" | …
+    pub doc_type: String,
+}
+
+/// One beat of the plot blueprint, with the documents assigned to it.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlotBeat {
+    pub id: String,
+    pub position: u32,
+    pub name: String,
+    /// What the beat must accomplish (template text or the author's).
+    pub intent: String,
+    /// The author's plan for this beat.
+    pub summary: String,
+    pub documents: Vec<PlotDocument>,
+}
+
+/// A beat as the client sends it (template bootstrap / add).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlotBeatInput {
+    pub name: String,
+    pub intent: String,
+    pub summary: String,
+}
+
+/// One AI-suggested scene→beat placement.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlotSuggestion {
+    pub document_id: String,
+    pub beat_id: String,
+    pub reason: String,
+}
+
 /// One seat on the editorial board (id + display name).
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]

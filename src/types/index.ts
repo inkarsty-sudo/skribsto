@@ -336,6 +336,7 @@ export type EditorViewMode =
   | "graph"
   | "knowledge"
   | "whatif"
+  | "plot"
   | "codex";
 
 export type ViewMode = EditorViewMode;
@@ -514,6 +515,40 @@ export interface SnapshotMeta {
 /** A snapshot with its full Markdown body. */
 export interface SnapshotDetail extends SnapshotMeta {
   content: string;
+}
+
+/** A scene or chapter sitting on a plot beat. */
+export interface PlotDocument {
+  id: string;
+  title: string;
+  /** "scene" | "chapter" | … */
+  docType: string;
+}
+
+/** One beat of the plot blueprint, with its assigned documents. */
+export interface PlotBeat {
+  id: string;
+  position: number;
+  name: string;
+  /** What the beat must accomplish. */
+  intent: string;
+  /** The author's plan for this beat. */
+  summary: string;
+  documents: PlotDocument[];
+}
+
+/** A beat as sent to the backend (template bootstrap / add). */
+export interface PlotBeatInput {
+  name: string;
+  intent: string;
+  summary: string;
+}
+
+/** One AI-suggested scene→beat placement. */
+export interface PlotSuggestion {
+  documentId: string;
+  beatId: string;
+  reason: string;
 }
 
 /** One seat on the AI editorial board. */
