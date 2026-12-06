@@ -29,8 +29,10 @@ index on your own machine.
 - **Plugins are full-trust local scripts** under `<book>/plugins/`.
   Only install plugins from sources you trust — the plugin API exposes
   no secrets, but a plugin runs with the app's own permissions.
-- **Project passphrase lock** (when used) encrypts the project files at
-  rest; the passphrase is never stored.
+- **At-rest protection:** projects are plain Markdown + SQLite on your
+  device — rely on your OS/disk encryption. A project passphrase lock
+  (encrypting the book at rest, passphrase never stored) is on the
+  roadmap (item 22) and not yet shipped.
 
 ## Supported versions
 

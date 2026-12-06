@@ -42,8 +42,35 @@ pub struct AppState {
 pub fn run() {
     let builder = tauri::Builder::default()
         .setup(|app| {
+            // Android/iOS have no XDG hierarchy: app processes get no HOME
+            // (or an unwritable one), so the freedesktop resolution used to
+            // fail here and abort startup — the v0.7.0 "apk crashes on
+            // launch" report (#68). Mobile builds take the app-owned
+            // directories the platform hands us instead.
+            #[cfg(mobile)]
+            let paths = {
+                let resolver = app.path();
+                models::XdgPaths {
+                    config_dir: resolver.app_config_dir().map_err(|e| e.to_string())?,
+                    data_dir: resolver.app_data_dir().map_err(|e| e.to_string())?,
+                    cache_dir: resolver.app_cache_dir().map_err(|e| e.to_string())?,
+                }
+            };
+            #[cfg(not(mobile))]
             let paths = db::xdg_paths().map_err(|e| e.to_string())?;
-            db::init_dirs(&paths).map_err(|e| e.to_string())?;
+
+            // Directory creation: desktop keeps failing fast (a broken home
+            // should be loud); mobile warns and continues — a launch must
+            // never die over mkdir.
+            match db::init_dirs(&paths) {
+                Ok(()) => {}
+                #[cfg(mobile)]
+                Err(err) => {
+                    eprintln!("[skribsto] WARNING: could not create app directories: {err}");
+                }
+                #[cfg(not(mobile))]
+                Err(err) => return Err(err.to_string()),
+            }
 
             let state = AppState {
                 config_dir: paths.config_dir.clone(),
