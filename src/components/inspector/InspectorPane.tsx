@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import * as Tabs from "@radix-ui/react-tabs";
 import {
   CalendarDays,
+  FileDiff,
   FileText,
   History,
   MessagesSquare,
@@ -17,6 +18,7 @@ import { HistoryPanel } from "./HistoryPanel";
 import { ChatPanel } from "../ai/ChatPanel";
 import type { DocStatus } from "../../types";
 import { SpellTab } from "./SpellTab";
+import { TrackTab } from "./TrackTab";
 
 const STATUSES: { value: DocStatus; labelKey: string }[] = [
   { value: "idea", labelKey: "status.idea" },
@@ -29,6 +31,7 @@ const STATUSES: { value: DocStatus; labelKey: string }[] = [
 const TAB_DEFS = [
   { value: "page", icon: FileText, labelKey: "inspector.page" },
   { value: "spelling", icon: SpellCheck2, labelKey: "inspector.spelling" },
+  { value: "changes", icon: FileDiff, labelKey: "inspector.changes" },
   { value: "session", icon: CalendarDays, labelKey: "inspector.session" },
   { value: "prose", icon: Waves, labelKey: "inspector.prose" },
   { value: "history", icon: History, labelKey: "inspector.history" },
@@ -115,6 +118,13 @@ export function InspectorPane() {
           className={PANEL + " min-h-0 flex-1 overflow-y-auto"}
         >
           <SpellTab />
+        </Tabs.Content>
+
+        <Tabs.Content
+          value="changes"
+          className={PANEL + " min-h-0 flex-1 overflow-y-auto"}
+        >
+          <TrackTab />
         </Tabs.Content>
 
         <Tabs.Content value="page" className={PANEL + " min-h-0 flex-1 overflow-y-auto"}>

@@ -238,6 +238,21 @@ mark {
   cursor: pointer;
 }
 
+/* Tracked changes: proposed insertions underlined in accent, deletions
+   struck through in danger — both theme-aware. */
+.pm-track-insert {
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--accent);
+  color: var(--accent);
+}
+.pm-track-delete {
+  text-decoration-line: line-through;
+  text-decoration-color: var(--danger);
+  color: var(--danger);
+}
+
 /* --------------------------------------------------------------------------
    Prose detector: one underline language, colored per rule. Severity picks
    the stroke — wavy for "reword this", dotted for "worth a look". The

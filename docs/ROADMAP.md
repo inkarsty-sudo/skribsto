@@ -241,10 +241,16 @@ add-to-dictionary) shipped first as the priority item — see PR #49.
 18. Voice-per-character AI check (extends the consistency audit)
 19. ✅ Prompt & AI-profile sharing — export/import ships (PR #53);
     GitHub-URL install still planned
-20. Tracked-changes line edit (accept/reject redlines)
+20. ✅ Tracked-changes line edit — pen toggle in the editor header,
+    redline marks (insert = accent underline, delete = danger
+    strikethrough), Changes inspector tab with per-change and
+    accept-all/reject-all. The saved markdown is the accepted view
+    (delete-marked text strips on save; a per-document localStorage
+    sidecar re-applies pending redlines on load), so exports stay
+    clean with zero backend changes — PR #71
 21. Android app — full Tauri v2 port (reopened by request; the
-    earlier companion-app framing is superseded). Scaffold + CI
-    APK build in progress — PR #62
+    earlier companion-app framing is superseded). Scaffold, CI APK
+    build, and the release asset (v0.7.0+) — PR #64
 22. Project passphrase lock (encrypt at rest)
 23. ✅ Install plugins from a GitHub URL — public repos only:
     zipball download, safe extract, enable — PR #59

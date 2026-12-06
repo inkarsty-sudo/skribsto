@@ -22,6 +22,9 @@ import { snapshotBeforeAiEdit } from "../../stores/snapshotStore";
 import { focusModePlugin } from "./focusPlugin";
 import { codexMentionsPlugin, refreshCodexIndex } from "./codexDecoration";
 import { spellcheckPlugin } from "./spellDecoration";
+import { TrackMark, trackPlugin } from "./trackExtension";
+import { acceptedText, writeTrackSidecar } from "../../lib/track";
+import { useTrackStore } from "../../stores/trackStore";
 import { clearEditorFlusher, setEditorFlusher } from "../../lib/editorFlush";
 import { SpellPopover } from "./SpellPopover";
 import { useSpellStore } from "../../stores/spellStore";
@@ -571,6 +574,9 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
         timerRef.current = null;
       }
       markSaving();
+      // Redlines live outside the markdown body: snapshot the sidecar
+      // (block/offset anchors) alongside the accepted-view save.
+      writeTrackSidecar(id, editor.state.doc);
       // Returns the save so stores can await a pending autosave before they
       // rewrite the file from behind the editor's back (branch switch, restore).
       return saveContent(id, htmlToMd(editor.getHTML()), { silent: true }).then(
@@ -591,6 +597,9 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
         // Spellcheck: the wavy underline + suggestions popover, bound to
         // this document (per-doc "ignore here" list + issue list).
         spellcheckPlugin(documentId),
+        // Tracked changes: redline marks + the sidecar re-apply on open.
+        TrackMark,
+        trackPlugin(documentId),
         ghostExt,
       ],
       content: mdToHtml(body),
@@ -599,14 +608,16 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
       },
       onCreate: ({ editor: live }) => {
         // Seed the counters so a freshly opened page never shows the
-        // previous document's numbers before the first keystroke.
-        const text = live.state.doc.textBetween(0, live.state.doc.content.size, " ");
+        // previous document's numbers before the first keystroke. The
+        // accepted view: tracked deletions are not (yet) text.
+        const text = acceptedText(live.state.doc);
         setLiveCounts(countWords(text), countChars(text));
       },
       onUpdate: ({ editor: live }) => {
         markDirty();
-        const text = live.state.doc.textBetween(0, live.state.doc.content.size, " ");
+        const text = acceptedText(live.state.doc);
         setLiveCounts(countWords(text), countChars(text));
+        useTrackStore.getState().bump();
         // Tier 1 detector: debounced (300 ms) inside the store; the text is
         // pulled lazily so typing costs nothing but a timer reset.
         useDetectorStore
@@ -644,6 +655,10 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
   const spellRoot = useProject((s) => s.current?.root ?? null);
   useEffect(() => {
     if (spellRoot) void useSpellStore.getState().load(spellRoot);
+  }, [spellRoot]);
+  // Track-changes recording flag (persisted setting, project-wide).
+  useEffect(() => {
+    if (spellRoot) void useTrackStore.getState().load(spellRoot);
   }, [spellRoot]);
 
   // Register this editor for detector jumps, run the first analysis of the

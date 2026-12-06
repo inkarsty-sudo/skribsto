@@ -9,7 +9,8 @@ export type InspectorTab =
   | "prose"
   | "history"
   | "chat"
-  | "spelling";
+  | "spelling"
+  | "changes";
 
 export interface Toast {
   id: number;
