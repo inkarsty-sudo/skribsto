@@ -14,7 +14,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::commands::document;
 use crate::commands::project::{self, expand_tilde};
@@ -435,7 +435,7 @@ fn render_html(meta: &ProjectMeta, docs: &[&Document], bodies: &[String]) -> Str
 // ---------------------------------------------------------------------------
 
 /// One file of the EPUB contents manifest. `path` is relative to the zip root.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EpubFile {
     pub path: String,
