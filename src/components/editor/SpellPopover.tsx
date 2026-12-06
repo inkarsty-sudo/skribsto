@@ -1,8 +1,9 @@
 /**
  * The spellcheck suggestions popover: opens when a wavy-underlined word is
- * clicked, offers the dictionary's corrections and an "ignore this word"
- * escape hatch (persisted per project). Fixed-position so it can sit over
- * any pane; closes on outside click and Escape.
+ * left- OR right-clicked, offers the dictionary's corrections plus two
+ * escape hatches — "ignore only here" (this document, local) and "add to
+ * dictionary" (the project's personal dictionary). Fixed-position so it
+ * can sit over any pane; closes on outside click and Escape.
  */
 import { useEffect, useRef } from "react";
 import type { Editor } from "@tiptap/core";
@@ -18,6 +19,8 @@ export function SpellPopover({ editor }: { editor: Editor | null }) {
   const popover = useSpellStore((s) => s.popover);
   const closePopover = useSpellStore((s) => s.closePopover);
   const ignore = useSpellStore((s) => s.ignore);
+  const ignoreHere = useSpellStore((s) => s.ignoreHere);
+  const docId = useProject((s) => s.selectedId);
   const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -93,17 +96,29 @@ export function SpellPopover({ editor }: { editor: Editor | null }) {
           ))}
         </ul>
       )}
-      <button
-        type="button"
-        className="mt-1 block w-full truncate rounded px-1.5 py-1 text-left text-[11px] text-faint hover:bg-layer-2 hover:text-muted"
-        onClick={() => {
-          const root = useProject.getState().current?.root;
-          if (root) void ignore(root, popover.word);
-          closePopover();
-        }}
-      >
-        {t("spell.ignore")}
-      </button>
+      <div className="mt-1 flex flex-col gap-0.5 border-t border-edge pt-1">
+        <button
+          type="button"
+          className="block w-full truncate rounded px-1.5 py-1 text-left text-[11px] text-muted hover:bg-layer-2 hover:text-ink"
+          onClick={() => {
+            if (docId) ignoreHere(docId, popover.word);
+            closePopover();
+          }}
+        >
+          {t("spell.ignoreHere")}
+        </button>
+        <button
+          type="button"
+          className="block w-full truncate rounded px-1.5 py-1 text-left text-[11px] text-muted hover:bg-layer-2 hover:text-ink"
+          onClick={() => {
+            const root = useProject.getState().current?.root;
+            if (root) void ignore(root, popover.word);
+            closePopover();
+          }}
+        >
+          {t("spell.addToDictionary")}
+        </button>
+      </div>
     </div>
   );
 }
