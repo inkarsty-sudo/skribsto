@@ -821,6 +821,13 @@ export async function setPluginEnabled(
 export async function installExamplePlugin(root: string): Promise<PluginManifest[]> {
   return invoke<PluginManifest[]>("install_example_plugin", { root });
 }
+/** Download a public GitHub repo zipball, install, and enable it. */
+export async function installPluginFromUrl(
+  root: string,
+  url: string,
+): Promise<PluginManifest[]> {
+  return invoke<PluginManifest[]>("install_plugin_from_url", { root, url });
+}
 
 // ---------------------------------------------------------------------------
 // Publishing studio

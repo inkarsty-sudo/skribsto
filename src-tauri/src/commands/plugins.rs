@@ -7,6 +7,10 @@
 //! this module never executes anything: it only lists, toggles, and
 //! reads source for the frontend host to run.
 
+use std::io::{Cursor, Read};
+use std::time::Duration;
+
+use reqwest::Client;
 use serde::{Deserialize, Serialize};
 
 use crate::commands::project::{expand_tilde, open_project_conn};
@@ -251,5 +255,298 @@ mod tests {
         assert!(read_plugin_source(root.clone(), "ghost".into()).is_err());
 
         std::fs::remove_dir_all(&dir).ok();
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Install from a GitHub URL (item 23)
+// ---------------------------------------------------------------------------
+
+/// Accepts `https://github.com/<owner>/<repo>[.git][/tree/<branch>[/…]]`.
+/// Public repositories only; returns (owner, repo, optional branch).
+fn parse_github_url(raw: &str) -> AppResult<(String, String, Option<String>)> {
+    let raw = raw.trim();
+    let rest = raw
+        .strip_prefix("https://")
+        .or_else(|| raw.strip_prefix("http://"))
+        .ok_or_else(|| {
+            AppError::validation("the URL must start with https://github.com/")
+        })?;
+    let (host, path) = rest
+        .split_once('/')
+        .ok_or_else(|| AppError::validation("the URL has no repository path"))?;
+    if host != "github.com" && host != "www.github.com" {
+        return Err(AppError::validation(
+            "only github.com repositories are supported",
+        ));
+    }
+    let mut segments = path.split('/').filter(|part| !part.is_empty());
+    let owner = segments
+        .next()
+        .ok_or_else(|| AppError::validation("the URL has no owner"))?;
+    let repo = segments
+        .next()
+        .ok_or_else(|| AppError::validation("the URL has no repository"))?;
+    let repo = repo.strip_suffix(".git").unwrap_or(repo);
+    for (label, value) in [("owner", owner), ("repository", repo)] {
+        if value.is_empty()
+            || value.len() > 100
+            || value.contains("..")
+            || !value.chars().all(|c| {
+                c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.'
+            })
+        {
+            return Err(AppError::validation(format!(
+                "the {label} in that URL is not a valid GitHub name"
+            )));
+        }
+    }
+    let branch = match segments.next() {
+        Some("tree") => segments.next().map(str::to_string),
+        _ => None,
+    };
+    if let Some(branch) = &branch {
+        if branch.is_empty()
+            || branch.len() > 200
+            || !branch.chars().all(|c| {
+                c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.' || c == '/'
+            })
+        {
+            return Err(AppError::validation("that branch name is not valid"));
+        }
+    }
+    Ok((owner.to_string(), repo.to_string(), branch))
+}
+
+/// Download the repository zipball through the GitHub API (which
+/// redirects to codeload). Public repos only — no tokens, ever.
+async fn download_zipball(owner: &str, repo: &str, branch: Option<&str>) -> AppResult<Vec<u8>> {
+    let url = match branch {
+        Some(branch) => format!("https://api.github.com/repos/{owner}/{repo}/zipball/{branch}"),
+        None => format!("https://api.github.com/repos/{owner}/{repo}/zipball"),
+    };
+    let client = Client::builder()
+        .connect_timeout(Duration::from_secs(20))
+        .user_agent("skribsto/plugin-install")
+        .build()
+        .map_err(|err| AppError::sync(format!("http client: {err}")))?;
+    let resp = client
+        .get(&url)
+        .send()
+        .await
+        .map_err(|err| AppError::validation(format!("download failed: {err}")))?;
+    let status = resp.status();
+    if !status.is_success() {
+        return Err(AppError::validation(format!(
+            "GitHub returned HTTP {} — check the URL (public repositories only)",
+            status.as_u16()
+        )));
+    }
+    if let Some(len) = resp.content_length() {
+        if len > 8 * 1024 * 1024 {
+            return Err(AppError::validation(
+                "that repository archive is too large (8 MB cap)",
+            ));
+        }
+    }
+    let bytes = resp
+        .bytes()
+        .await
+        .map_err(|err| AppError::validation(format!("download failed: {err}")))?;
+    if bytes.len() > 8 * 1024 * 1024 {
+        return Err(AppError::validation(
+            "that repository archive is too large (8 MB cap)",
+        ));
+    }
+    Ok(bytes.to_vec())
+}
+
+/// Unpack the zipball: strip the GitHub root folder (`owner-repo-sha/`),
+/// reject traversal (zip-slip), require `plugin.json` at the repo root.
+fn extract_plugin(archive: &[u8]) -> AppResult<Vec<(String, Vec<u8>)>> {
+    let mut zip = zip::ZipArchive::new(Cursor::new(archive))
+        .map_err(|err| AppError::validation(format!("not a zip archive: {err}")))?;
+    let mut out: Vec<(String, Vec<u8>)> = Vec::new();
+    let mut manifest_seen = false;
+    let mut total = 0usize;
+    for index in 0..zip.len() {
+        let mut entry = zip
+            .by_index(index)
+            .map_err(|err| AppError::validation(format!("archive entry: {err}")))?;
+        // enclosed_name() refuses `..`, absolute paths and drive letters.
+        let Some(path) = entry.enclosed_name() else {
+            return Err(AppError::validation("the archive contains an unsafe path"));
+        };
+        let mut parts: Vec<String> = path
+            .components()
+            .map(|comp| comp.as_os_str().to_string_lossy().to_string())
+            .collect();
+        if parts.is_empty() {
+            continue;
+        }
+        parts.remove(0); // zipball prefix folder
+        if parts.is_empty() || entry.is_dir() {
+            continue;
+        }
+        if parts.len() > 16 {
+            return Err(AppError::validation("the archive nests files too deeply"));
+        }
+        let rel = parts.join("/");
+        if rel.len() > 512 {
+            return Err(AppError::validation("an archive path is too long"));
+        }
+        let size = entry.size() as usize;
+        if size > 2 * 1024 * 1024 {
+            return Err(AppError::validation(format!(
+                "{rel} is larger than 2 MB — plugins are scripts"
+            )));
+        }
+        let mut buffer = Vec::with_capacity(size);
+        entry
+            .read_to_end(&mut buffer)
+            .map_err(|err| AppError::validation(format!("reading {rel}: {err}")))?;
+        total += buffer.len();
+        if total > 8 * 1024 * 1024 {
+            return Err(AppError::validation(
+                "the unpacked plugin is too large (8 MB cap)",
+            ));
+        }
+        if rel == "plugin.json" {
+            manifest_seen = true;
+        }
+        out.push((rel, buffer));
+    }
+    if !manifest_seen {
+        return Err(AppError::validation(
+            "no plugin.json at the repository root — is this a Skribsto plugin?",
+        ));
+    }
+    Ok(out)
+}
+
+/// Download, unpack, install into `<book>/plugins/<id>/`, and enable.
+/// Re-installing the same id replaces the folder (the update flow).
+#[tauri::command]
+pub async fn install_plugin_from_url(root: String, url: String) -> AppResult<Vec<PluginManifest>> {
+    let root_path = expand_tilde(&root);
+    open_project_conn(&root_path)?; // must be a real project folder
+
+    let (owner, repo, branch) = parse_github_url(&url)?;
+    let archive = download_zipball(&owner, &repo, branch.as_deref()).await?;
+    let files = extract_plugin(&archive)?;
+
+    let manifest_raw = files
+        .iter()
+        .find(|(rel, _)| rel == "plugin.json")
+        .map(|(_, bytes)| bytes.as_slice())
+        .expect("extract_plugin requires plugin.json");
+    let manifest: PluginManifest = serde_json::from_slice(manifest_raw)
+        .map_err(|err| AppError::validation(format!("plugin.json is invalid: {err}")))?;
+    if !valid_id(&manifest.id) {
+        return Err(AppError::validation(
+            "plugin.json \"id\" must be lowercase letters, digits and dashes (max 64)",
+        ));
+    }
+
+    let dir = ensure_plugins_dir(&root_path)?.join(&manifest.id);
+    if dir.exists() {
+        std::fs::remove_dir_all(&dir)
+            .map_err(|err| AppError::sync(format!("replacing the installed plugin: {err}")))?;
+    }
+    std::fs::create_dir_all(&dir)?;
+    for (rel, bytes) in &files {
+        let target = dir.join(rel);
+        if let Some(parent) = target.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::write(target, bytes)?;
+    }
+
+    let mut ids = read_enabled(&root_path);
+    if !ids.iter().any(|existing| existing == &manifest.id) {
+        ids.push(manifest.id.clone());
+        write_enabled(&root_path, &ids)?;
+    }
+    list_plugins(root)
+}
+
+#[cfg(test)]
+mod url_install_tests {
+    use super::*;
+
+    #[test]
+    fn parses_common_github_urls() {
+        let (owner, repo, branch) =
+            parse_github_url("https://github.com/acme/cool-plugin").unwrap();
+        assert_eq!((owner.as_str(), repo.as_str(), branch.as_deref()), ("acme", "cool-plugin", None));
+
+        let (_, repo, branch) =
+            parse_github_url("https://github.com/acme/cool-plugin.git").unwrap();
+        assert_eq!(repo, "cool-plugin");
+        assert_eq!(branch, None);
+
+        let (_, _, branch) =
+            parse_github_url("https://github.com/acme/cool-plugin/tree/dev").unwrap();
+        assert_eq!(branch.as_deref(), Some("dev"));
+
+        let (_, _, _) =
+            parse_github_url("https://www.github.com/acme/cool-plugin/tree/v1.2/x/y").unwrap();
+    }
+
+    #[test]
+    fn rejects_foreign_hosts_and_bad_names() {
+        assert!(parse_github_url("https://gitlab.com/acme/cool").is_err());
+        assert!(parse_github_url("https://github.com.evil.example/acme/cool").is_err());
+        assert!(parse_github_url("https://github.com/acme").is_err());
+        assert!(parse_github_url("https://github.com/acme/../secret").is_err());
+        assert!(parse_github_url("https://github.com/ac%2fme/cool").is_err());
+        assert!(parse_github_url("not a url").is_err());
+        assert!(parse_github_url("").is_err());
+    }
+
+    fn write_entry(
+        archive: &mut zip::ZipWriter<Cursor<Vec<u8>>>,
+        name: &str,
+        data: &[u8],
+    ) {
+        use std::io::Write;
+        let options: zip::write::SimpleFileOptions = zip::write::SimpleFileOptions::default();
+        archive.start_file(name, options).unwrap();
+        archive.write_all(data).unwrap();
+    }
+
+    #[test]
+    fn extracts_zipball_and_strips_prefix() {
+        let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        write_entry(&mut writer, "acme-cool-abc123/", b"");
+        write_entry(
+            &mut writer,
+            "acme-cool-abc123/plugin.json",
+            br#"{"id":"cool","name":"Cool","version":"1.0.0","api":1}"#,
+        );
+        write_entry(&mut writer, "acme-cool-abc123/index.js", b"api.log('hi');");
+        let bytes = writer.finish().unwrap().into_inner();
+
+        let files = extract_plugin(&bytes).unwrap();
+        let rels: Vec<&str> = files.iter().map(|(rel, _)| rel.as_str()).collect();
+        assert!(rels.contains(&"plugin.json"));
+        assert!(rels.contains(&"index.js"));
+        assert!(!rels.iter().any(|rel| rel.starts_with("acme-cool")), "prefix must be stripped");
+    }
+
+    #[test]
+    fn refuses_zip_slip_and_missing_manifest() {
+        // Zip-slip: a traversal entry must be rejected outright.
+        let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        write_entry(&mut writer, "root/plugin.json", br#"{"id":"x","name":"X","version":"1","api":1}"#);
+        write_entry(&mut writer, "root/../../evil.sh", b"boom");
+        let evil = writer.finish().unwrap().into_inner();
+        assert!(extract_plugin(&evil).is_err());
+
+        // No plugin.json at the root: not a plugin.
+        let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        write_entry(&mut writer, "root/README.md", b"# hi");
+        let plain = writer.finish().unwrap().into_inner();
+        assert!(extract_plugin(&plain).is_err());
     }
 }

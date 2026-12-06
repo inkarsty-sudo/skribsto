@@ -7,6 +7,7 @@ import { create } from "zustand";
 import {
   formatTauriError,
   installExamplePlugin,
+  installPluginFromUrl,
   listPlugins,
   readPluginSource,
   setPluginEnabled,
@@ -24,12 +25,15 @@ interface PluginState {
   /** pluginId → load error (nulls are dropped from the record). */
   errors: Record<string, string>;
   loading: boolean;
+  /** GitHub-URL install in flight (dialog shows a spinner). */
+  urlBusy: boolean;
   /** Bumped whenever registrations change; the palette re-reads. */
   commandsVersion: number;
 
   load: (root: string) => Promise<void>;
   toggle: (root: string, id: string, enabled: boolean) => Promise<void>;
   installExample: (root: string) => Promise<void>;
+  installFromUrl: (root: string, url: string) => Promise<boolean>;
   unloadAll: () => void;
 }
 
@@ -55,6 +59,7 @@ export const usePluginStore = create<PluginState>((set, get) => ({
   manifests: [],
   errors: {},
   loading: false,
+  urlBusy: false,
   commandsVersion: 0,
 
   load: async (root) => {
@@ -110,6 +115,27 @@ export const usePluginStore = create<PluginState>((set, get) => ({
       useUI.getState().toast("success", "Example plugin installed.");
     } catch (err) {
       useUI.getState().toast("error", formatTauriError(err));
+    }
+  },
+
+  installFromUrl: async (root, url) => {
+    if (get().urlBusy) return false;
+    set({ urlBusy: true });
+    try {
+      const manifests = await installPluginFromUrl(root, url);
+      const errors = await runEnabled(root, manifests);
+      set({
+        manifests,
+        errors,
+        commandsVersion: get().commandsVersion + 1,
+      });
+      useUI.getState().toast("success", "Plugin installed from GitHub.");
+      return true;
+    } catch (err) {
+      useUI.getState().toast("error", formatTauriError(err));
+      return false;
+    } finally {
+      set({ urlBusy: false });
     }
   },
 

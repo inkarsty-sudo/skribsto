@@ -23,6 +23,14 @@ import { runExportHooks } from "../../lib/pluginHost";
 import type { PublishingInfo } from "../../types";
 import { blobToBase64, buildEpubBlob, type EpubFile } from "../../lib/epub";
 import { useI18n } from "../../lib/i18n";
+import {
+  TRIM_ORDER,
+  buildPrintExtras,
+  loadPrintOptions,
+  savePrintOptions,
+  type PrintOptions,
+  type TrimKey,
+} from "../../lib/printOptions";
 import { useProject } from "../../stores/projectStore";
 import { useUI } from "../../stores/uiStore";
 import type { ExportFormat, ExportScope } from "../../types";
@@ -47,7 +55,12 @@ const FORMATS: {
  * print dialog — "Save as PDF" lives there. Print CSS forces chapter
  * page breaks; the file name comes from the document title.
  */
-function printAsPdf(html: string, fileName: string): void {
+function printAsPdf(
+  html: string,
+  fileName: string,
+  extraCss = "",
+  extraBody = "",
+): void {
   const title = fileName.replace(/[\\/:*?"<>|]/g, "-");
   const withPrintCss = html
     .replace(
@@ -59,8 +72,16 @@ function printAsPdf(html: string, fileName: string): void {
       "<style>@media print{body{margin:2cm;color:#111;background:#fff}" +
         "h1{break-before:page}h1:first-of-type{break-before:avoid}" +
         "a{color:inherit;text-decoration:none}}" +
-        "@page{margin:2cm}</style></head>",
+        "@page{margin:2cm}</style>" +
+        // Trim size + running heads (item 15) — declared last so its
+        // @page rule wins over the generic margin above.
+        (extraCss ? `<style>${extraCss}</style>` : "") +
+        "</head>",
     );
+  const withExtras =
+    extraBody && withPrintCss.includes("</body>")
+      ? withPrintCss.replace("</body>", `${extraBody}</body>`)
+      : withPrintCss;
   const iframe = document.createElement("iframe");
   iframe.setAttribute("aria-hidden", "true");
   iframe.style.cssText =
@@ -71,7 +92,7 @@ function printAsPdf(html: string, fileName: string): void {
     throw new Error("print is unavailable in this window");
   }
   doc.open();
-  doc.write(withPrintCss);
+  doc.write(withExtras);
   doc.close();
   const trigger = () => {
     iframe.contentWindow?.focus();
@@ -115,6 +136,14 @@ export function ExportDialog({ open, onOpenChange }: Props) {
   const selectedNode = nodes.find((n) => n.id === selectedId) ?? null;
 
   const [format, setFormat] = useState<ExportFormat>("md");
+  const [printOpts, setPrintOpts] = useState<PrintOptions>(() => loadPrintOptions());
+  const updatePrint = (patch: Partial<PrintOptions>) => {
+    setPrintOpts((prev) => {
+      const next = { ...prev, ...patch };
+      savePrintOptions(next);
+      return next;
+    });
+  };
   const [scope, setScope] = useState<ExportScope>("book");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -204,7 +233,18 @@ export function ExportDialog({ open, onOpenChange }: Props) {
           docId: selectedId,
           format: "html",
         });
-        printAsPdf(html.content, html.fileName.replace(/\.html$/, ".pdf"));
+        const extras = buildPrintExtras(
+          printOpts,
+          current.meta.title.trim() ||
+            current.root.split(/[\\/]/).filter(Boolean).pop() ||
+            "Manuscript",
+        );
+        printAsPdf(
+          html.content,
+          html.fileName.replace(/\.html$/, ".pdf"),
+          extras.css,
+          extras.body,
+        );
         useUI
           .getState()
           .toast("success", t("export.pdfHint"));
@@ -327,6 +367,37 @@ export function ExportDialog({ open, onOpenChange }: Props) {
                 ))}
               </div>
             </div>
+
+            {/* PDF options (item 15): trim size + running heads. */}
+            {format === "pdf" ? (
+              <div className="rounded border border-edge bg-layer-2 px-2.5 py-2">
+                <p className="label-caps text-faint">{t("print.trim")}</p>
+                <select
+                  value={printOpts.trim}
+                  onChange={(e) => updatePrint({ trim: e.target.value as TrimKey })}
+                  aria-label={t("print.trim")}
+                  className="mt-1.5 w-full input px-2 py-1.5 text-xs text-ink"
+                >
+                  {TRIM_ORDER.map((key) => (
+                    <option key={key} value={key}>
+                      {t(`print.trim.${key}`)}
+                    </option>
+                  ))}
+                </select>
+                <label className="mt-2 flex cursor-pointer items-center gap-2 text-xs text-muted">
+                  <input
+                    type="checkbox"
+                    checked={printOpts.runningHeads}
+                    onChange={(e) => updatePrint({ runningHeads: e.target.checked })}
+                    className="accent-[var(--accent)]"
+                  />
+                  {t("print.heads")}
+                </label>
+                <p className="mt-1 text-[10px] leading-4 text-faint">
+                  {t("print.headsHint")}
+                </p>
+              </div>
+            ) : null}
 
             <div>
               <p className="label-caps">{t("export.scopeLabel")}</p>

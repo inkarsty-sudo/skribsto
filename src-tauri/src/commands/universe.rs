@@ -61,11 +61,15 @@ fn probe(link: &str) -> UniverseBook {
             documents: 0,
             words: 0,
             codex: 0,
+            updated_at: None,
         };
     }
-    let title = read_meta(&path)
-        .map(|meta| meta.title)
-        .unwrap_or_else(|_| fallback_title(&path));
+    let meta = read_meta(&path).ok();
+    let title = meta
+        .as_ref()
+        .map(|meta| meta.title.clone())
+        .unwrap_or_else(|| fallback_title(&path));
+    let updated_at = meta.map(|meta| meta.updated_at);
     let (mut documents, mut words) = (0u32, 0u32);
     let mut codex = 0u32;
     if let Ok(conn) = open_project_conn(&path) {
@@ -86,6 +90,7 @@ fn probe(link: &str) -> UniverseBook {
         documents,
         words,
         codex,
+        updated_at,
     }
 }
 

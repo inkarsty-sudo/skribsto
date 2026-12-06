@@ -67,6 +67,7 @@ pub fn run() {
             commands::plugins::read_plugin_source,
             commands::plugins::set_plugin_enabled,
             commands::plugins::install_example_plugin,
+            commands::plugins::install_plugin_from_url,
             commands::publishing::get_publishing,
             commands::publishing::save_publishing,
             commands::publishing::set_publishing_cover,

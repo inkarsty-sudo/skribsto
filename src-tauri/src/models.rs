@@ -75,6 +75,8 @@ pub struct UniverseBook {
     pub documents: u32,
     pub words: u32,
     pub codex: u32,
+    /// Last edit of the linked book's manuscript (item 12 dashboard).
+    pub updated_at: Option<String>,
 }
 
 /// A codex entry read from a linked book (or merged in the view for the
