@@ -47,17 +47,21 @@ Both sides display:
 SAS = uppercase_hex(SHA-256(shared)[0..3]) formatted as "XXXX-XX"
 ```
 
-The users compare the two screens out of band (voice, sight). **A
-mismatch means an active man-in-the-middle — cancel immediately.**
-Nothing is transferred until the receiver's user confirms the codes
-match; only then does the receiver send `READY`. The SAS is the
-authentication step: the connection code alone only gets you to *a*
-device, the SAS proves it is *the* device.
+The receiver does not simply press "confirm": **the receiver must TYPE
+the sender's security code** into their device. The sender compares the
+typed value (over the just-authenticated channel) with the SAS it
+displays, and answers `OK` — or `ABORT`s and stops. **A mismatch means
+an active man-in-the-middle (or a misread) — cancel immediately.**
+Nothing is transferred until that exchange succeeds. The typed code is
+the authentication step: the connection code alone only gets you to *a*
+device, the SAS — which only the right device can produce — proves it
+is *the* device.
 
 ## Transfer
 
 ```
-receiver → sender :  "READY"                       (post-confirmation only)
+receiver → sender :  "CODE:<sas>"                  (typed by the receiver)
+sender   → receiver:  "OK" | "ABORT"
 sender   → receiver:  nonce(12) || ChaCha20-Poly1305(key, nonce, payload, AAD)
 ```
 
@@ -66,7 +70,7 @@ sender   → receiver:  nonce(12) || ChaCha20-Poly1305(key, nonce, payload, AAD)
 * Nonce: 12 fresh random bytes per message (random nonce is safe for
   ChaCha20 at these volumes).
 * Framing on the wire: `u32 big-endian length` + body, for every message
-  (including `SKR1` and `READY`). Frame cap 70 MB; raw payload cap 50 MB.
+  (including `SKR1` and `CODE:`). Frame cap 70 MB; raw payload cap 50 MB.
 
 ## Payload (plaintext before encryption)
 
@@ -105,7 +109,8 @@ sender   → receiver:  nonce(12) || ChaCha20-Poly1305(key, nonce, payload, AAD)
 |------------------|--------|
 | accept (sender)  | 5 min  |
 | handshake        | 15 s   |
-| READY wait       | 5 min  |
+| code wait        | 5 min  |
+| code reply       | 15 s   |
 | connect (receiver)| 8 s   |
 | payload receive  | 120 s  |
 
@@ -114,11 +119,13 @@ sender   → receiver:  nonce(12) || ChaCha20-Poly1305(key, nonce, payload, AAD)
 * **Passive eavesdropper** on the Wi-Fi: sees only ephemeral public keys
   and AEAD ciphertext — cannot read the book.
 * **Active MITM**: can complete two handshakes, but the two SAS values
-  differ; user comparison catches it. (Rate-limiting brute force of a
-  *recorded* handshake is unnecessary because the SAS check happens
-  before any payload is sent — an attacker who waits for the payload
-  learns nothing without the session key, and cannot substitute their own
-  without changing both SAS values.)
+  differ; the receiver must type the sender's code, and the sender
+  verifies it over the channel, so the MITM never gets a payload.
+  (Rate-limiting brute force of a *recorded* handshake is unnecessary
+  because the code check happens before any payload is sent — an
+  attacker who waits for the payload learns nothing without the session
+  key, and cannot substitute their own without changing both SAS
+  values.)
 * **Malicious payload**: paths are untrusted input — `safe_join`
   applies; the payload cap bounds memory.
 

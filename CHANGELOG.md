@@ -4,6 +4,34 @@ All notable changes to Skribsto are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); releases follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **Mobile folder picker** — Android (scoped storage) has no usable system
+  directory dialog, so the app now walks its own storage in an in-app
+  picker; New project, Wi-Fi receive, and cloud pull all use it on mobile
+  and keep the native dialog on desktop.
+- **Share confirmation code** — the receiver must now type the security
+  code shown on the sending device; the sender verifies it over the
+  authenticated channel before any bytes move (wrong code = the session
+  stays open for a retyped attempt).
+- **Update machine** — the app checks GitHub Releases once per launch
+  (Rust-side, CSP-safe), announces a newer version with a toast, and
+  shows the release notes in a dialog; the launcher's version row has a
+  manual "Check for updates". Dismissal is remembered per version.
+- **Mobile export & image paths** — exports land in the app's own
+  Exports folder on Android (the success toast shows the full path), and
+  cover/codex images are attached through a webview file picker staged
+  onto disk, because `content://` URIs cannot be read from Rust.
+
+### Fixed
+- **Spell popover freeze** — left-clicking a flagged word could hang the
+  editor indefinitely: `Typo.suggest` grows exponentially with word
+  length (9 characters ≈ 0.6 s, 40 ≈ 24 s, 80 ≈ out-of-memory). The
+  popover now uses a bounded edit-distance generator verified against
+  the dictionary (microseconds at any length) and still offers Ignore /
+  Add to dictionary when no suggestion exists.
+
 ## [0.7.1] - 2026-12-06
 
 ### Fixed

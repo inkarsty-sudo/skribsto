@@ -7,13 +7,16 @@ import { useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { Download, Image as ImageIcon, Loader, Plus, X } from "lucide-react";
-import { open as openImageDialog } from "@tauri-apps/plugin-dialog";
+import { isMobilePlatform } from "../../lib/folderPick";
+import { pickImagePath } from "../../lib/imagePick";
 import {
   clearPublishingCover,
+  defaultExportPath,
   exportManuscript,
   exportProjectBundle,
   formatTauriError,
   getPublishing,
+  isTauri,
   saveExport,
   saveExportBinary,
   savePublishing,
@@ -193,12 +196,23 @@ export function ExportDialog({ open, onOpenChange }: Props) {
     }
   };
 
+  /** Native save dialog on desktop; the app's Exports folder on mobile
+   *  (scoped storage's content:// URIs are unwritable from Rust — the
+   *  success toast shows the full path). */
+  const resolveSavePath = async (
+    defaultPath: string,
+    title: string,
+  ): Promise<string | null> => {
+    if (isTauri() && isMobilePlatform()) {
+      return defaultExportPath(defaultPath);
+    }
+    const path = await saveDialog({ defaultPath, title });
+    return typeof path === "string" && path ? path : null;
+  };
+
   const pickCover = async () => {
-    const picked = await openImageDialog({
-      multiple: false,
-      filters: [{ name: "Images", extensions: ["png", "jpg", "jpeg", "webp"] }],
-    });
-    if (!picked || Array.isArray(picked)) return;
+    const picked = await pickImagePath();
+    if (!picked) return;
     try {
       setPublishing(await setPublishingCover(current.root, picked));
       setError(null);
@@ -254,11 +268,11 @@ export function ExportDialog({ open, onOpenChange }: Props) {
       if (format === "archive") {
         // Whole project (every bundle file), not just the manuscript.
         const manifest = await exportProjectBundle(current.root);
-        const path = await saveDialog({
-          defaultPath: manifest.fileName.replace(/\.json$/, ".zip"),
-          title: t("export.dialogTitle"),
-        });
-        if (typeof path !== "string" || path === "") {
+        const path = await resolveSavePath(
+          manifest.fileName.replace(/\.json$/, ".zip"),
+          t("export.dialogTitle"),
+        );
+        if (!path) {
           setBusy(false);
           return;
         }
@@ -284,11 +298,8 @@ export function ExportDialog({ open, onOpenChange }: Props) {
       const fileName = isBinary
         ? bundle.fileName.replace(/\.json$/, zipExtFor(format))
         : bundle.fileName;
-      const path = await saveDialog({
-        defaultPath: fileName,
-        title: t("export.dialogTitle"),
-      });
-      if (typeof path !== "string" || path === "") {
+      const path = await resolveSavePath(fileName, t("export.dialogTitle"));
+      if (!path) {
         setBusy(false);
         return; // The author closed the save dialog: nothing was written.
       }

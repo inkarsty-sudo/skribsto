@@ -1,8 +1,8 @@
 import { useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { open as openFolderDialog } from "@tauri-apps/plugin-dialog";
 import { ArrowRight, FolderOpen, X } from "lucide-react";
-import { isTauri } from "../../lib/tauri";
+import { pickFolder } from "../../lib/folderPick";
+import { formatTauriError, isTauri } from "../../lib/tauri";
 import { useI18n } from "../../lib/i18n";
 import { useProject } from "../../stores/projectStore";
 import { useUI } from "../../stores/uiStore";
@@ -54,14 +54,10 @@ export function NewProjectDialog({ open, onOpenChange }: Props) {
 
   const browse = async () => {
     try {
-      const picked = await openFolderDialog({
-        directory: true,
-        multiple: false,
-        title: t("np.folderDialogTitle"),
-      });
-      if (typeof picked === "string" && picked) setFolder(picked);
+      const picked = await pickFolder(t("np.folderDialogTitle"));
+      if (picked) setFolder(picked);
     } catch (err) {
-      toast("error", String(err));
+      toast("error", formatTauriError(err));
     }
   };
 

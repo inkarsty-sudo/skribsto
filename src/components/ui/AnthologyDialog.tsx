@@ -9,6 +9,7 @@ import { LibraryBig, Loader, Plus, X } from "lucide-react";
 import { useI18n } from "../../lib/i18n";
 import {
   createDocument,
+  formatTauriError,
   getDocument,
   listDocuments,
   updateDocumentContent,
@@ -125,7 +126,7 @@ export function AnthologyDialog() {
         .toast("success", t("anthology.built").replace("{n}", String(sections.length)));
       setOpen(false);
     } catch (err) {
-      useUI.getState().toast("error", String(err));
+      useUI.getState().toast("error", formatTauriError(err));
     } finally {
       setBusy(false);
     }

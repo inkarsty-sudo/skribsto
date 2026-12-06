@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { scheduledTheme } from "../lib/themeSchedule";
-import type { ThemeName, ViewMode } from "../types";
+import type { ThemeName, UpdateInfo, ViewMode } from "../types";
 
 /** Right-pane tabs, mirroring InspectorPane's TAB_DEFS. */
 export type InspectorTab =
@@ -63,6 +63,8 @@ interface UIState {
   syncOpen: boolean;
   /** Export dialog — promoted from Workspace state so shortcuts can open it. */
   exportOpen: boolean;
+  /** Update dialog — GitHub release notice (auto-checked once per launch). */
+  updateInfo: UpdateInfo | null;
   /** Keyboard-shortcuts dialog (command palette → Keyboard shortcuts). */
   shortcutsOpen: boolean;
   /** Idea-inbox capture dialog (item 8). */
@@ -97,6 +99,7 @@ interface UIState {
   setPluginsOpen: (open: boolean) => void;
   setSyncOpen: (open: boolean) => void;
   setExportOpen: (open: boolean) => void;
+  setUpdateInfo: (info: UpdateInfo | null) => void;
   setShortcutsOpen: (open: boolean) => void;
   setInboxOpen: (open: boolean) => void;
   setCitationsOpen: (open: boolean) => void;
@@ -146,6 +149,7 @@ export const useUI = create<UIState>((set, get) => ({
   pluginsOpen: false,
   syncOpen: false,
   exportOpen: false,
+  updateInfo: null,
   shortcutsOpen: false,
   inboxOpen: false,
   citationsOpen: false,
@@ -207,6 +211,7 @@ export const useUI = create<UIState>((set, get) => ({
   setPluginsOpen: (pluginsOpen) => set({ pluginsOpen }),
   setSyncOpen: (syncOpen) => set({ syncOpen }),
   setExportOpen: (exportOpen) => set({ exportOpen }),
+  setUpdateInfo: (updateInfo) => set({ updateInfo }),
   setShortcutsOpen: (shortcutsOpen) => set({ shortcutsOpen }),
   setInboxOpen: (inboxOpen) => set({ inboxOpen }),
   setCitationsOpen: (citationsOpen) => set({ citationsOpen }),

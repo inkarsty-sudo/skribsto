@@ -737,6 +737,28 @@ export interface StorageSyncReport {
   at: number;
 }
 
+// ---- update machine (GitHub Releases) -------------------------------------
+
+/** Result of the Rust-side GitHub releases check. */
+export interface UpdateInfo {
+  updateAvailable: boolean;
+  /** Latest tag as published (e.g. "v0.7.2"). */
+  version: string;
+  /** Release body — the "what's new" message straight from GitHub. */
+  notes: string;
+  publishedAt: string;
+  url: string;
+}
+
+// ---- folder picking (mobile browser over app storage) --------------------
+
+/** One row of the in-app folder picker (mobile). */
+export interface FolderEntry {
+  name: string;
+  path: string;
+  isDir: boolean;
+}
+
 // ---- device sharing (encrypted Wi-Fi transfer) ----------------------------
 
 /** Live state of a share session (sender or receiver side). */

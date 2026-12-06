@@ -1,7 +1,9 @@
 import { useEffect } from "react";
 import { ProjectLauncher } from "./components/launcher/ProjectLauncher";
 import { Workspace } from "./components/workspace/Workspace";
+import { FolderPicker } from "./components/ui/FolderPicker";
 import { Toasts } from "./components/ui/Toasts";
+import { UpdateNotice } from "./components/ui/UpdateNotice";
 import { useProject } from "./stores/projectStore";
 import { useUI } from "./stores/uiStore";
 
@@ -34,6 +36,8 @@ export default function App() {
     <>
       {current ? <Workspace /> : <ProjectLauncher />}
       <Toasts />
+      <FolderPicker />
+      <UpdateNotice />
     </>
   );
 }

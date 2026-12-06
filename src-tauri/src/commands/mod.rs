@@ -3,6 +3,7 @@
 
 pub mod ai;
 pub mod branches;
+pub mod browse;
 pub mod codex;
 pub mod document;
 pub mod export;
@@ -22,3 +23,4 @@ pub mod storage;
 pub mod sync;
 pub mod system;
 pub mod universe;
+pub mod update;

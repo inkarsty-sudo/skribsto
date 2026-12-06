@@ -6,6 +6,7 @@ import { APP_VERSION } from "../../lib/version";
 import { useProject } from "../../stores/projectStore";
 import { LanguagePicker } from "../ui/LanguagePicker";
 import { ThemeDots } from "../ui/ThemeDots";
+import { runUpdateCheck } from "../ui/UpdateNotice";
 import { SyncDialog } from "../sync/SyncDialog";
 import { NewProjectDialog } from "./NewProjectDialog";
 
@@ -160,7 +161,18 @@ export function ProjectLauncher() {
       <footer className="mx-auto w-full max-w-2xl shrink-0 px-6 pb-6 pt-12">
         <div className="flex items-baseline justify-between border-t border-edge pt-3 text-[11px] text-faint">
           <span>{status ?? t("launcher.localFirst")}</span>
-          <span className="font-mono">v{APP_VERSION}</span>
+          <span className="flex items-baseline gap-3">
+            <span className="font-mono">v{APP_VERSION}</span>
+            {isTauri() ? (
+              <button
+                type="button"
+                className="hover:text-ink"
+                onClick={() => void runUpdateCheck(true)}
+              >
+                {t("update.check")}
+              </button>
+            ) : null}
+          </span>
         </div>
       </footer>
 

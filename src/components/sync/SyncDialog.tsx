@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { open as openFolderDialog } from "@tauri-apps/plugin-dialog";
 import {
   Cloud,
   CloudOff,
@@ -15,9 +14,11 @@ import {
 import { useUI } from "../../stores/uiStore";
 import { useSyncStore } from "../../stores/syncStore";
 import { useProject } from "../../stores/projectStore";
+import { pickFolder } from "../../lib/folderPick";
 import { useI18n } from "../../lib/i18n";
 import {
   clearStorage,
+  formatTauriError,
   getStorageState,
   getStorageStatus,
   isTauri,
@@ -125,7 +126,7 @@ export function SyncDialog({
         setStorageStatus(null);
       }
     } catch (err) {
-      toast("error", String(err));
+      toast("error", formatTauriError(err));
     }
   };
 
@@ -157,7 +158,7 @@ export function SyncDialog({
       setEditing(null);
       await refreshStorage();
     } catch (err) {
-      toast("error", String(err));
+      toast("error", formatTauriError(err));
     } finally {
       setStorageBusy(null);
     }
@@ -172,7 +173,7 @@ export function SyncDialog({
       setEditing(null);
       await refreshStorage();
     } catch (err) {
-      toast("error", String(err));
+      toast("error", formatTauriError(err));
     } finally {
       setStorageBusy(null);
     }
@@ -195,7 +196,7 @@ export function SyncDialog({
       setPullConfirm(false);
       await refreshStorage();
     } catch (err) {
-      toast("error", String(err));
+      toast("error", formatTauriError(err));
     } finally {
       setStorageBusy(null);
     }
@@ -205,6 +206,7 @@ export function SyncDialog({
   const [share, setShare] = useState<ShareStatus | null>(null);
   const [shareBusy, setShareBusy] = useState<string | null>(null);
   const [shareAddr, setShareAddr] = useState("");
+  const [shareCode, setShareCode] = useState("");
 
   const refreshShare = async () => {
     try {
@@ -229,7 +231,7 @@ export function SyncDialog({
     try {
       setShare(await shareStart(current.root));
     } catch (err) {
-      toast("error", String(err));
+      toast("error", formatTauriError(err));
     } finally {
       setShareBusy(null);
     }
@@ -241,7 +243,7 @@ export function SyncDialog({
       setShare(await shareStop());
       toast("success", t("share.stopped"));
     } catch (err) {
-      toast("error", String(err));
+      toast("error", formatTauriError(err));
     } finally {
       setShareBusy(null);
     }
@@ -262,7 +264,7 @@ export function SyncDialog({
         bytes: 0,
       });
     } catch (err) {
-      toast("error", String(err));
+      toast("error", formatTauriError(err));
     } finally {
       setShareBusy(null);
     }
@@ -273,25 +275,27 @@ export function SyncDialog({
     try {
       setShare(await shareCancel());
     } catch (err) {
-      toast("error", String(err));
+      toast("error", formatTauriError(err));
     } finally {
       setShareBusy(null);
     }
   };
 
   const confirmReceive = async () => {
+    const code = shareCode.trim();
+    if (!code) {
+      toast("error", t("share.codeRequired"));
+      return;
+    }
     setShareBusy("confirm");
     try {
-      const picked = await openFolderDialog({
-        directory: true,
-        multiple: false,
-        title: t("share.pickFolder"),
-      });
-      if (typeof picked !== "string" || !picked) {
+      const picked = await pickFolder(t("share.pickFolder"));
+      if (!picked) {
         setShareBusy(null);
         return;
       }
-      const report = await shareConfirmReceive(picked);
+      const report = await shareConfirmReceive(picked, code);
+      setShareCode("");
       toast(
         "success",
         `${t("share.received")} — ${report.files} · ${formatBytes(report.bytes)}`,
@@ -302,7 +306,7 @@ export function SyncDialog({
         void useProject.getState().open(report.root);
       }
     } catch (err) {
-      toast("error", String(err));
+      toast("error", formatTauriError(err));
       void refreshShare();
     } finally {
       setShareBusy(null);
@@ -316,6 +320,7 @@ export function SyncDialog({
     setConfirmClear(null);
     setPullConfirm(false);
     setShareAddr("");
+    setShareCode("");
     void load(current?.root ?? null);
     void refreshStorage();
     void refreshShare();
@@ -334,16 +339,12 @@ export function SyncDialog({
 
   const pullFromCloud = async (cloudId: string) => {
     try {
-      const picked = await openFolderDialog({
-        directory: true,
-        multiple: false,
-        title: t("sync.folderDialogTitle"),
-      });
-      if (typeof picked !== "string" || !picked) return;
+      const picked = await pickFolder(t("sync.folderDialogTitle"));
+      if (!picked) return;
       const root = await download(cloudId, picked);
       if (root) onOpenChange(false);
     } catch (err) {
-      toast("error", String(err));
+      toast("error", formatTauriError(err));
     }
   };
 
@@ -1033,16 +1034,22 @@ export function SyncDialog({
                 </p>
                 {share?.receiverActive ? (
                   <div className="space-y-2">
-                    <div className="rounded border border-edge bg-layer px-2.5 py-1.5 text-center">
-                      <p className="label-caps text-faint">
-                        {t("share.sas")}
-                      </p>
-                      <p className="select-all font-mono text-base tracking-[0.3em] text-ink">
-                        {share.sas ?? "…"}
-                      </p>
-                    </div>
+                    {/* The receiver must TYPE the sender's security code —
+                        proof that this connection ends at the right device. */}
+                    <label className="block">
+                      <span className="label-caps">{t("share.codeLabel")}</span>
+                      <input
+                        value={shareCode}
+                        onChange={(e) => setShareCode(e.target.value)}
+                        placeholder="AB12-C3"
+                        autoComplete="off"
+                        spellCheck={false}
+                        maxLength={16}
+                        className="mt-1 w-full input px-2.5 py-1.5 text-center font-mono text-sm tracking-[0.2em] text-ink"
+                      />
+                    </label>
                     <p className="text-[10px] leading-4 text-faint">
-                      {t("share.sasHint")}
+                      {t("share.codeHint")}
                     </p>
                     <div className="flex justify-end gap-2">
                       <button
@@ -1056,7 +1063,7 @@ export function SyncDialog({
                       <button
                         type="button"
                         className="btn-primary !px-3 !py-1 text-xs disabled:opacity-50"
-                        disabled={shareBusy !== null}
+                        disabled={shareBusy !== null || !shareCode.trim()}
                         onClick={() => void confirmReceive()}
                       >
                         {shareBusy === "confirm" ? (
