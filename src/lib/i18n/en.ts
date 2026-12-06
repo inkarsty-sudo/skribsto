@@ -403,6 +403,9 @@ export const en: Record<string, string> = {
   "status.saving": "saving…",
   "status.saved": "saved",
   "status.today": "today",
+  "sprint.start": "25-min sprint",
+  "sprint.finish": "Finish the sprint and record the words",
+  "sprint.result": "{n} words this sprint — personal best: {b}",
 
   // ---- misc workspace ---------------------------------------------------------------------------
   "workspace.resizeLeft": "Resize left pane",
