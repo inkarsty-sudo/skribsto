@@ -720,6 +720,24 @@ pub fn export_manuscript(
                 .map_err(|err| AppError::validation(format!("epub: {err}")))?,
             )
         }
+        // One file per outline document, numbered in reading order —
+        // the Substack/Wattpad-style serialization package. JSON
+        // manifest; the frontend zips it like EPUB/DOCX (item 16).
+        "serialize" => {
+            let mut files = Vec::with_capacity(picked.len());
+            for (index, (doc, body)) in picked.iter().zip(&bodies).enumerate() {
+                files.push(EpubFile {
+                    path: format!("{:02} - {}.md", index + 1, slug(&doc.title)),
+                    content: format!("# {}\n\n{}\n", doc.title.trim(), body.trim()),
+                    content_base64: None,
+                });
+            }
+            (
+                "json",
+                serde_json::to_string(&files)
+                    .map_err(|err| AppError::validation(format!("serialize: {err}")))?,
+            )
+        }
         // The docx content is an OOXML contents manifest (JSON); the
         // frontend zips it into a real .docx — same path as the epub.
         "docx" => (

@@ -39,6 +39,7 @@ const FORMATS: {
   { value: "docx", labelKey: "export.docx", hintKey: "export.hintDocx" },
   { value: "pdf", labelKey: "export.pdf", hintKey: "export.hintPdf" },
   { value: "archive", labelKey: "export.archive", hintKey: "export.hintArchive" },
+  { value: "serialize", labelKey: "export.serialize", hintKey: "export.hintSerialize" },
 ];
 
 /**
@@ -88,7 +89,17 @@ function printAsPdf(html: string, fileName: string): void {
 
 /** Formats that arrive as a JSON manifest and are zipped client-side. */
 function isZipFormat(format: ExportFormat): boolean {
-  return format === "epub" || format === "docx" || format === "archive";
+  return (
+    format === "epub" ||
+    format === "docx" ||
+    format === "archive" ||
+    format === "serialize"
+  );
+}
+
+/** Extension the saved archive gets (everything zipped lands in .zip). */
+function zipExtFor(format: ExportFormat): string {
+  return format === "archive" || format === "serialize" ? ".zip" : `.${format}`;
 }
 
 interface Props {
@@ -231,7 +242,7 @@ export function ExportDialog({ open, onOpenChange }: Props) {
       // it here with the same STORE-only writer.
       const isBinary = isZipFormat(format);
       const fileName = isBinary
-        ? bundle.fileName.replace(/\.json$/, `.${format}`)
+        ? bundle.fileName.replace(/\.json$/, zipExtFor(format))
         : bundle.fileName;
       const path = await saveDialog({
         defaultPath: fileName,
@@ -331,6 +342,7 @@ export function ExportDialog({ open, onOpenChange }: Props) {
                     type="button"
                     disabled={
                       format === "archive" ||
+                      format === "serialize" ||
                       (option.value === "scene" && !selectedNode)
                     }
                     className={

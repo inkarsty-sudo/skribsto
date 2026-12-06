@@ -588,6 +588,29 @@ export const fr: Record<string, string> = {
   "share.received": "Livre reçu",
   "share.pickFolder": "Choisir où enregistrer la copie reçue",
 
+  // ---- keyboard shortcuts (item 10) --------------------------------------
+  "shortcuts.title": "Raccourcis clavier",
+  "shortcuts.hint": "Cliquez sur un raccourci, puis appuyez sur la nouvelle combinaison. Mod signifie Ctrl — ou ⌘ sur macOS.",
+  "shortcuts.save": "Enregistrer maintenant",
+  "shortcuts.export": "Exporter…",
+  "shortcuts.sync": "Sync cloud…",
+  "shortcuts.palette": "Palette de commandes",
+  "shortcuts.zen": "Mode sans distraction",
+  "shortcuts.typewriter": "Mode machine à écrire",
+  "shortcuts.focus": "Mode focus",
+  "shortcuts.theme": "Thème suivant",
+  "shortcuts.press": "Appuyez sur les touches…",
+  "shortcuts.reset": "Rétablir par défaut",
+  "shortcuts.resetAll": "Tout rétablir",
+  "shortcuts.fixed": "Tab, Échap et Ctrl+K restent liés à l'éditeur (suggestions fantôme, continuation IA).",
+  "palette.shortcuts": "Raccourcis clavier…",
+
+  // ---- deadline countdown (item 26) --------------------------------------
+  "inspector.deadline": "Date limite",
+  "deadline.days": "{n} j restants",
+  "deadline.today": "aujourd'hui",
+  "deadline.overdue": "dépassé",
+
   // ---- prose detector toggle ----------------------------------------------------------------------------
   "prose.toggleOn": "Détecteur de style — {n} marques. Cliquer pour masquer.",
   "prose.toggleOff": "Détecteur de style masqué. Cliquer pour souligner.",
@@ -928,6 +951,8 @@ export const fr: Record<string, string> = {
   "export.hintPdf": "dialogue d'impression \u2014 choisir Enregistrer en PDF",
   "export.archive": "Archive du projet",
   "export.hintArchive": "tous les fichiers du livre \u2014 sauvegarde complète (.zip)",
+  "export.serialize": "Paquet de s\u00e9rialisation",
+  "export.hintSerialize": "fichiers .md num\u00e9rot\u00e9s pour Substack/Wattpad (.zip)",
   "export.pdfHint": "Choisissez \u00ab\u00a0Enregistrer en PDF\u00a0\u00bb dans le dialogue d'impression.",
   "export.rendering": "Génération…",
   "export.saved": "Enregistré {path}",

@@ -52,6 +52,8 @@ export function InspectorPane() {
   const stats = useProject((s) => s.stats);
   const goal = useProject((s) => s.goal);
   const setGoal = useProject((s) => s.setGoal);
+  const deadline = useProject((s) => s.deadline);
+  const setDeadline = useProject((s) => s.setDeadline);
   const inspectorTab = useUI((s) => s.inspectorTab);
   const setInspectorTab = useUI((s) => s.setInspectorTab);
 
@@ -248,6 +250,20 @@ export function InspectorPane() {
                     if (parsed !== goal) void setGoal(parsed);
                   }}
                   className="w-20 input-underline py-0.5 text-right text-sm text-muted"
+                />
+              </label>
+              <label className="mt-2 flex items-baseline gap-2 text-xs text-faint">
+                {t("inspector.deadline")}
+                <input
+                  type="date"
+                  value={deadline ?? ""}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    if ((value || null) !== deadline) {
+                      void setDeadline(value === "" ? null : value);
+                    }
+                  }}
+                  className="input-underline py-0.5 text-sm text-muted"
                 />
               </label>
             </div>

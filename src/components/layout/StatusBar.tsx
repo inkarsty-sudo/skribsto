@@ -6,6 +6,7 @@ import {
   Hourglass,
   Keyboard,
 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { formatRemaining, sprintWords } from "../../lib/sprint";
 import { useEditorStore } from "../../stores/editorStore";
 import { useProject } from "../../stores/projectStore";
@@ -42,6 +43,26 @@ export function StatusBar() {
   const stats = useProject((s) => s.stats);
   const today = new Date().toLocaleDateString("en-CA");
   const todayWords = stats?.find((row) => row.date === today)?.netWords ?? 0;
+
+  // Deadline countdown (item 26): re-render every minute so the day
+  // boundary flips without another state change.
+  const deadline = useProject((s) => s.deadline);
+  const [deadlineTick, setDeadlineTick] = useState(0);
+  useEffect(() => {
+    if (!deadline) return;
+    const id = window.setInterval(
+      () => setDeadlineTick((value) => value + 1),
+      60_000,
+    );
+    return () => window.clearInterval(id);
+  }, [deadline]);
+  const deadlineDays = useMemo(() => {
+    if (!deadline) return null;
+    void deadlineTick;
+    const end = new Date(`${deadline}T23:59:59`).getTime();
+    if (Number.isNaN(end)) return null;
+    return Math.ceil((end - Date.now()) / 86_400_000);
+  }, [deadline, deadlineTick]);
 
   return (
     <footer className="flex h-7 shrink-0 items-center gap-3 overflow-hidden border-t border-edge px-4 text-[11px] text-faint">
@@ -117,6 +138,27 @@ export function StatusBar() {
           {t("sprint.start")}
         </button>
       )}
+      {deadline && deadlineDays !== null ? (
+        <span
+          className={
+            "shrink-0 rounded border border-edge px-1.5 py-0.5 font-mono text-[11px] " +
+            (deadlineDays <= 3 ? "text-danger" : "text-muted")
+          }
+          title={t("inspector.deadline")}
+        >
+          <Hourglass
+            size={10}
+            strokeWidth={1.75}
+            className="mr-1 inline-block align-[-1px]"
+            aria-hidden
+          />
+          {deadlineDays > 0
+            ? t("deadline.days").replace("{n}", String(deadlineDays))
+            : deadlineDays === 0
+              ? t("deadline.today")
+              : t("deadline.overdue")}
+        </span>
+      ) : null}
       {saveState === "dirty" && <span className="shrink-0">{t("status.unsaved")}</span>}
       {saveState === "saving" && <span className="shrink-0">{t("status.saving")}</span>}
       {saveState === "saved" && (

@@ -668,7 +668,8 @@ export type ExportFormat =
   | "epub"
   | "docx"
   | "pdf"
-  | "archive";
+  | "archive"
+  | "serialize";
 
 // ---- cloud sync (Supabase) -------------------------------------------------
 

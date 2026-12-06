@@ -220,13 +220,16 @@ add-to-dictionary) shipped first as the priority item — see PR #49.
 7. ✅ Word sprints (25-min timer, personal best) — PR #51
 8. Idea inbox + global capture hotkey (tray)
 9. Offline thesaurus in the selection bubble — PR #52
-10. Customizable keyboard shortcuts
+10. ✅ Customizable keyboard shortcuts — rebindable global
+    actions (save, export, sync, palette, zen, typewriter, focus,
+    theme) with a capture dialog — PR #58
 11. Foreshadowing / knowledge map (extends Plot)
 12. Series arc dashboard (extends Universe)
 13. Bilingual side-by-side view
 14. Citation manager (BibTeX / Zotero import)
 15. Print PDF master (trim sizes, running heads)
-16. Serialization export (Substack / Wattpad packages)
+16. ✅ Serialization export — numbered .md files per outline
+    document as a .zip (Substack/Wattpad) — PR #58
 17. Anthology / comp builder across linked projects
 18. Voice-per-character AI check (extends the consistency audit)
 19. ✅ Prompt & AI-profile sharing — export/import ships (PR #53);
@@ -237,7 +240,9 @@ add-to-dictionary) shipped first as the priority item — see PR #49.
 23. Install plugins from a GitHub URL
 24. ✅ Theme schedule (Auto light/dark by clock) — PR #50
 25. ✅ Live pace graph (session curve + rolling wpm) — PR #52
-26. Deadline countdown (needs a target-date field first)
+26. ✅ Deadline countdown — per-project date field in the
+    inspector session tab + status-bar chip (danger ≤ 3 days,
+    overdue) — PR #58
 27. Grammar suggestions (needs a grammar engine — LanguageTool-class)
 28. ✅ Spellcheck context menu: right-click suggestions, ignore only
     here, add to dictionary, spell-panel issue list — PR #49
