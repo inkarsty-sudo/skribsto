@@ -254,7 +254,7 @@ add-to-dictionary) shipped first as the priority item — see PR #49.
     earlier companion-app framing is superseded). Scaffold, CI APK
     build, and the release asset (v0.7.0+) — PR #64; mobile-compat
     batch (in-app folder picker, scoped-storage export/image paths,
-    typed share code, release-notes update machine) — this PR
+    typed share code, release-notes update machine) — PR #73
 22. Project passphrase lock (encrypt at rest)
 23. ✅ Install plugins from a GitHub URL — public repos only:
     zipball download, safe extract, enable — PR #59
