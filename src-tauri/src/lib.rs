@@ -69,7 +69,7 @@ pub fn run() {
                     eprintln!("[skribsto] WARNING: could not create app directories: {err}");
                 }
                 #[cfg(not(mobile))]
-                Err(err) => return Err(err.to_string()),
+                Err(err) => return Err(err.to_string().into()),
             }
 
             let state = AppState {
