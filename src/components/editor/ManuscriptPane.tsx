@@ -6,6 +6,7 @@ import { useEditorStore } from "../../stores/editorStore";
 import { useI18n } from "../../lib/i18n";
 import type { DocumentNode } from "../../types";
 import { ManuscriptEditor } from "./ManuscriptEditor";
+import { ReadAloudButton } from "./ReadAloudButton";
 import { SpellcheckControl } from "./SpellcheckControl";
 
 function breadcrumb(nodes: DocumentNode[], node: DocumentNode): string {
@@ -114,6 +115,7 @@ export function ManuscriptPane({ zen = false }: { zen?: boolean }) {
                 {breadcrumb(current.nodes, node)}
               </p>
               <div className="flex shrink-0 items-center gap-1">
+                <ReadAloudButton />
                 <SpellcheckControl />
                 <DetectorToggle />
               </div>

@@ -17,9 +17,12 @@ export function ThemeDots() {
   const { t } = useI18n();
   const theme = useUI((s) => s.theme);
   const setTheme = useUI((s) => s.setTheme);
+  const themeAuto = useUI((s) => s.themeAuto);
+  const setThemeAuto = useUI((s) => s.setThemeAuto);
 
   return (
-    <div className="flex items-center gap-2" role="radiogroup" aria-label={t("theme.aria")}>
+    <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2" role="radiogroup" aria-label={t("theme.aria")}>
       {ORDER.map((id) => (
         <button
           key={id}
@@ -35,7 +38,23 @@ export function ThemeDots() {
           }
           style={{ backgroundColor: SWATCH[id] }}
         />
-      ))}
+        ))}
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={themeAuto}
+        title={t("theme.autoHint")}
+        onClick={() => setThemeAuto(!themeAuto)}
+        className={
+          "rounded border px-1.5 py-0.5 text-[10px] leading-none transition-colors " +
+          (themeAuto
+            ? "border-accent bg-accent-soft text-accent"
+            : "border-edge text-faint hover:text-muted")
+        }
+      >
+        {t("theme.auto")}
+      </button>
     </div>
   );
 }
