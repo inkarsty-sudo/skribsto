@@ -1,0 +1,91 @@
+name: ci
+
+# Runs on every push and pull request: frontend typecheck + build and the
+# Rust unit tests. This workflow exists because two releases shipped with a
+# broken database layer — open_db's `journal_mode` PRAGMA returned a row and
+# rusqlite's `extra_check` (via `bundled-full`) rejects row-returning
+# statements inside `execute_batch`, which `pragma_update` is implemented
+# through. One `cargo test` run would have caught it (the db_status test
+# calls open_db). Do not tag a release on a commit where this is red.
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    # The failure step pushes the test log to the ci-debug branch; the
+    # default token here is read-only without this.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # GitHub's ubuntu images ship without a Rust toolchain.
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      # The runner image lacks the webkit/GTK development libraries the
+      # sys-crates probe for; the test binary links against them.
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libgtk-3-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      # Tauri v2 matches command args by name and JS must send camelCase —
+      # a snake_case payload key compiles fine and fails at runtime. This
+      # static check caught 18 such commands in one sweep (v0.1.2 era);
+      # keep it ahead of the build so regressions die here, not on a
+      # user's machine.
+      - name: IPC contract check (Rust commands vs TS invoke payloads)
+        run: python3 scripts/check-ipc-contracts.py
+
+      # tauri-build embeds the frontend dist at compile time; it must exist.
+      - name: Frontend build
+        run: npm run build
+
+      # Web Worker detector + i18n contract. Pure TypeScript — no DOM, no
+      # Tauri — so a plain node environment runs them.
+      - name: Frontend unit tests
+        run: npm test
+
+      - name: Rust unit tests
+        working-directory: src-tauri
+        run: cargo test --lib --no-fail-fast
+
+      # Job logs are unreadable from some networks; mirror the test output
+      # into the ci-debug branch so it can be fetched like any other file.
+      # The branch is a disposable log mirror rebuilt from whatever SHA
+      # failed, so it is force-pushed: a plain push would be rejected as
+      # non-fast-forward once the remote carries an older failure's history.
+      - name: Surface test output on failure
+        if: failure()
+        shell: bash
+        run: |
+          set +e
+          cd src-tauri
+          cargo test --lib --no-fail-fast > /tmp/test.log 2>&1
+          git config user.name "ci-debug"
+          git config user.email "ci-debug@users.noreply.github.com"
+          git checkout -q --orphan ci-debug 2>/dev/null || git checkout -q -B ci-debug
+          git rm -rqf --ignore-unmatch . 2>/dev/null
+          cp /tmp/test.log ci-debug-log.txt
+          git add -f ci-debug-log.txt
+          git commit -q -m "ci: test log for ${GITHUB_SHA}"
+          git push -qf origin ci-debug || echo "::warning::could not push the ci-debug log"
+          exit 0

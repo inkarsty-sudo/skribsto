@@ -1,0 +1,146 @@
+[1m[33mwarning[0m[1m: field `port` is never read[0m
+  [1m[94m--> [0msrc/commands/share.rs:99:5
+   [1m[94m|[0m
+[1m[94m98[0m [1m[94m|[0m struct SenderSlot {
+   [1m[94m|[0m        [1m[94m----------[0m [1m[94mfield in this struct[0m
+[1m[94m99[0m [1m[94m|[0m     port: u16,
+   [1m[94m|[0m     [1m[33m^^^^[0m
+   [1m[94m|[0m
+   [1m[94m= [0m[1mnote[0m: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+[1m[33mwarning[0m: `skribsto` (lib test) generated 1 warning
+[1m[92m    Finished[0m `test` profile [unoptimized + debuginfo] target(s) in 0.16s
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/skribsto/fd34d2470bbea305/out/skribsto_lib-fd34d2470bbea305)
+
+running 107 tests
+test ai::audit::tests::clean_pass_is_ok_empty ... ok
+test ai::audit::tests::garbage_is_a_kind_error ... ok
+test ai::audit::tests::fenced_json_is_recovered ... ok
+test ai::audit::tests::trailing_commas_are_tolerated ... ok
+test ai::audit::tests::unmatched_quotes_do_not_panic ... ok
+test ai::board::tests::every_seat_has_a_prompt_sharing_the_contract ... ok
+test ai::audit::tests::wrapper_object_is_understood ... ok
+test ai::board::tests::seat_validation_is_picky ... ok
+test ai::continuity::tests::clean_array_parses ... ok
+test ai::continuity::tests::empty_array_is_a_clean_bill ... ok
+test ai::continuity::tests::fences_and_preambles_are_tolerated ... ok
+test ai::continuity::tests::garbage_is_a_kind_error ... ok
+test ai::continuity::tests::object_wrapper_and_quoteless_items ... ok
+test ai::continuity::tests::snake_case_codex_ref_is_accepted ... ok
+test ai::continuity::tests::the_prompt_treats_facts_as_data_and_knows_the_knowledge_kind ... ok
+test ai::continuity::tests::unknown_kind_and_severity_normalize ... ok
+test ai::plot::tests::drops_hallucinated_and_duplicate_rows ... ok
+test ai::plot::tests::garbage_is_a_kind_error ... ok
+test ai::continuity::tests::findings_are_capped ... ok
+test ai::plot::tests::parses_fenced_arrays_and_wrappers ... ok
+test ai::providers::tests::finish_preserves_multibyte_characters ... ok
+test ai::providers::tests::finish_trims_crlf_and_blank_tails ... ok
+test ai::providers::tests::finish_returns_unterminated_tail_once ... ok
+test ai::providers::tests::push_handles_lines_split_across_chunks ... ok
+test ai::providers::tests::push_splits_on_newlines_and_keeps_tail ... ok
+test ai::whatif::tests::parse_accepts_bare_arrays_and_wrappers ... ok
+test ai::whatif::tests::the_prompt_treats_facts_as_data_and_caps_the_list ... ok
+test ai::whatif::tests::parse_caps_and_skips_hollow_rows ... ok
+test commands::ai::tests::every_bubble_action_has_an_instruction ... ok
+test commands::ai::tests::fresh_projects_start_without_conversations ... ok
+test commands::ai::tests::continuity_facts_carries_the_knowledge_matrix ... ok
+test commands::ai::tests::whatif_context_carries_facts_plus_the_binder_outline ... ok
+test commands::ai::tests::only_user_messages_are_editable ... ok
+test commands::ai::tests::migration_four_gathers_legacy_messages ... ok
+test commands::branches::tests::hostile_names_are_refused ... ok
+test commands::ai::tests::conversations_are_isolated_and_messages_are_editable ... ok
+test commands::codex::tests::apostrophes_and_hyphens_survive_tokenising ... ok
+test commands::codex::tests::candidates_catch_names_and_ignore_noise ... ok
+test commands::codex::tests::accept_creates_the_entry_and_stops_suggesting ... ok
+test commands::codex::tests::entry_mentions_scans_the_book ... ok
+test commands::codex::tests::infer_type_guesses_sensibly ... ok
+test commands::branches::tests::branch_names_are_unique_and_main_is_protected ... ok
+test commands::branches::tests::branch_lifecycle_creates_switches_and_deletes ... ok
+test commands::codex::tests::snippet_extracts_a_context_window ... ok
+test commands::codex::tests::rule_and_promise_types_round_trip ... ok
+test commands::codex::tests::images_roundtrip_and_clear ... ok
+test commands::codex::tests::substring_aliases_do_not_double_count ... ok
+test commands::document::tests::corrupted_files_are_repaired_on_read ... ok
+test commands::export::citation_tests::formats_and_sections ... ok
+test commands::export::citation_tests::ignores_malformed_markers ... ok
+test commands::export::citation_tests::resolves_markers_and_keeps_unknown ... FAILED
+test commands::export::tests::base64_decoder_round_trips_bytes ... ok
+test commands::export::tests::docx_manifest_is_zip_ready_ooxml ... ok
+test commands::export::tests::epub_manifest_has_required_files_and_chapters ... ok
+test commands::export::tests::project_bundle_manifest_covers_project_json_and_text ... ok
+test commands::codex::tests::suggestions_hide_covered_and_dismissed_names ... ok
+test commands::document::tests::opening_a_scene_never_shows_frontmatter_as_text ... ok
+test commands::codex::tests::migration_five_preserves_data_and_widens_types ... ok
+test commands::plot::tests::names_and_notes_are_validated ... ok
+test commands::plugins::tests::install_toggle_and_read_roundtrip ... ok
+test commands::plugins::url_install_tests::extracts_zipball_and_strips_prefix ... ok
+test commands::plugins::url_install_tests::parses_common_github_urls ... ok
+test commands::plugins::url_install_tests::refuses_zip_slip_and_missing_manifest ... ok
+test commands::plugins::url_install_tests::rejects_foreign_hosts_and_bad_names ... ok
+test commands::knowledge::tests::states_cascade_with_items_and_characters ... ok
+test commands::search::tests::excerpt_windows_around_the_match ... ok
+test commands::search::tests::like_tokens_are_sanitized_and_capped ... ok
+test commands::publishing::tests::imprint_and_cover_roundtrip ... ok
+test commands::knowledge::tests::the_matrix_cycles_and_validates ... ok
+test commands::plot::tests::blueprint_lifecycle_orders_moves_and_cascades ... ok
+test commands::share::tests::addr_validation ... ok
+test commands::share::tests::key_derivation_is_deterministic_and_context_scoped ... ok
+test commands::share::tests::payload_rejects_unsafe_paths ... ok
+test commands::share::tests::roundtrip_encryption ... ok
+test commands::share::tests::sas_is_six_hex_digits_grouped ... ok
+test commands::spellcheck::tests::cached_dictionaries_round_trip_and_refuse_hostile_langs ... FAILED
+test commands::search::tests::search_everything_finds_manuscript_via_fts ... ok
+test commands::storage::tests::canonical_request_shape ... ok
+test commands::storage::tests::encode_segment_keeps_unreserved_and_escapes_rest ... ok
+test commands::storage::tests::exclusions_cover_rebuildable_and_system_files ... ok
+test commands::storage::tests::manifest_roundtrip_is_camel_case ... ok
+test commands::storage::tests::safe_join_blocks_traversal ... ok
+test commands::storage::tests::sigv4_known_vector ... ok
+test commands::storage::tests::split_url_parts ... ok
+test commands::sync::tests::base64_decode_rejects_garbage ... ok
+test commands::sync::tests::base64_round_trips_every_length ... ok
+test commands::sync::tests::epoch_converts_to_fixed_format ... ok
+test commands::sync::tests::folder_names_are_sane ... ok
+test commands::sync::tests::safe_relative_rejects_escapes ... ok
+test commands::sync::tests::unique_dir_avoids_collisions ... ok
+test commands::search::tests::search_everything_covers_codex_and_chat ... ok
+test commands::sync::tests::write_file_if_newer_respects_mtime ... ok
+test db::queries::tests::db_status_reports_all_core_tables ... ok
+test commands::search::tests::search_everything_survives_hostile_input ... ok
+test error::tests::codes_are_stable ... ok
+test error::tests::error_serializes_with_code_and_message ... ok
+test fs::markdown::tests::booleans_and_numbers_stay_strings ... ok
+test fs::markdown::tests::plain_body_without_frontmatter ... ok
+test fs::markdown::tests::roundtrips_indented_mappings ... ok
+test fs::markdown::tests::roundtrips_tricky_values ... ok
+test fs::markdown::tests::split_body_round_trips_render ... ok
+test fs::markdown::tests::strip_leaves_hand_written_rules_alone ... ok
+test fs::markdown::tests::strip_removes_the_duplicate_metadata_block ... ok
+test fs::markdown::tests::unterminated_block_is_an_error ... ok
+test commands::universe::tests::links_roundtrip_and_reject_self ... ok
+test commands::spellcheck::tests::ignores_round_trip_and_lower_case ... ok
+test db::tests::migrations_apply_and_are_idempotent ... ok
+
+failures:
+
+---- commands::export::citation_tests::resolves_markers_and_keeps_unknown stdout ----
+
+thread 'commands::export::citation_tests::resolves_markers_and_keeps_unknown' (11056) panicked at src/commands/export.rs:1486:9:
+assertion failed: out.contains("Smith, J. (2020). On Writing. Acme Press.")
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- commands::spellcheck::tests::cached_dictionaries_round_trip_and_refuse_hostile_langs stdout ----
+
+thread 'commands::spellcheck::tests::cached_dictionaries_round_trip_and_refuse_hostile_langs' (11081) panicked at src/commands/spellcheck.rs:116:9:
+assertion failed: read_cached_dictionary(lang.clone()).unwrap().is_none()
+
+
+failures:
+    commands::export::citation_tests::resolves_markers_and_keeps_unknown
+    commands::spellcheck::tests::cached_dictionaries_round_trip_and_refuse_hostile_langs
+
+test result: FAILED. 105 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
+
+[1m[91merror[0m: test failed, to rerun pass `--lib`
+[1m[91merror[0m: 1 target failed:
+    `--lib`
