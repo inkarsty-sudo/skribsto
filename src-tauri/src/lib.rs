@@ -36,6 +36,9 @@ pub struct AppState {
 }
 
 /// Entry point called by `main.rs`.
+// Android loads this symbol as the activity's entry point; without the
+// macro the .so builds fine but fails tauri's runtime symbol validation.
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default()
         .setup(|app| {
