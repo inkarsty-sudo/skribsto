@@ -4,6 +4,52 @@ All notable changes to Skribsto are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); releases follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.7.0] - 2026-12-06
+
+### Added
+
+- **Android app** — Skribsto now builds for Android (Tauri v2): the
+  Gradle project ships in-tree, CI compiles a debug-signed aarch64 APK
+  on every push, and release tags attach the APK next to the Linux
+  bundles. The OS-global capture hotkey stays desktop-only; the inbox
+  remains on mod+shift+i everywhere.
+- **Spelling tab** — a sixth inspector tab with the language picker and
+  the document's misspellings; clicking a word opens the floating
+  suggestions window (suggestions, **ignore once**, ignore here, add to
+  dictionary) at the first live occurrence.
+- **Idea inbox + global capture hotkey** — per-project capture list,
+  palette entry, rebindable mod+shift+i, and OS-global Ctrl/Cmd+Alt+I
+  (desktop) to jot an idea from any app.
+- **Citation manager** — BibTeX/Zotero import, `[@key]` markers inserted
+  at the cursor, and a References section rendered into every export.
+- **Anthology builder** — assemble chapters from linked Universe books
+  into one new document of the current book.
+- **Series arc dashboard** — Universe totals strip, current-book badge
+  with last edit, and per-book word-share bars.
+- **Print PDF master** — trim sizes (trade, digest, A5, Letter) as
+  `@page` CSS plus a repeating running head in the PDF print flow.
+- **Install plugins from a GitHub URL** — public-repo zipball download
+  with zip-slip-safe extraction; re-installing an id updates it.
+- **Customizable shortcuts** — eight rebindable global actions with a
+  capture dialog; **serialization export** (numbered .md → .zip) and a
+  per-project **deadline countdown** chip.
+- **Bilingual side-by-side** — the split view opens any document per
+  pane with a scroll lock for parallel texts.
+
+### Security
+
+- **vitest 5.1.2** — resolves 2 critical (tinypool RCE) and 2 moderate
+  (vitest mocker path traversal / code injection) advisories;
+  `npm audit` reports 0 vulnerabilities.
+- **SECURITY.md** — private vulnerability reporting policy and posture
+  summary, as flagged by the repository Security tab.
+
+### Fixed
+
+- Floating review card no longer renders at the end of long documents
+  (#62); the inspector tab strip scrolls instead of clipping in narrow
+  panes (#61).
+
 ## [0.6.0] - 2026-12-06
 
 ### Added
