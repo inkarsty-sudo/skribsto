@@ -66,7 +66,7 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: "Skribsto ${{ github.ref_name }}"
-          releaseBody: "**Beta.** Linux bundles: .deb, .rpm, .AppImage. Install whichever your distro prefers — or run install.sh from the repo root."
+          releaseBody: "**Beta.** Linux bundles: .deb, .rpm, .AppImage (install whichever your distro prefers — or run install.sh from the repo root) plus an Android APK (aarch64, debug-signed)."
           releaseDraft: false
           prerelease: false
 
@@ -83,3 +83,65 @@ jobs:
           cat /tmp/SHA256SUMS
           test -s /tmp/SHA256SUMS
           gh release upload "${{ github.ref_name }}" /tmp/SHA256SUMS --clobber
+
+  # The Android APK rides the same release: built after the Linux job so
+  # tauri-action has already created the release to upload into.
+  android-apk:
+    needs: linux-bundles
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Ensure Android SDK + NDK
+        run: |
+          set -euo pipefail
+          if [ -z "\${ANDROID_HOME:-}" ]; then
+            echo "ANDROID_HOME missing on the runner" >&2
+            exit 1
+          fi
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$ANDROID_HOME" -name sdkmanager -type f 2>/dev/null | head -n1 || true)"
+          fi
+          if [ -z "\${SDKMANAGER:-}" ] || [ ! -x "$SDKMANAGER" ]; then
+            echo "sdkmanager not found under $ANDROID_HOME" >&2
+            exit 1
+          fi
+          if ! ls "$ANDROID_HOME/ndk" >/dev/null 2>&1 || [ -z "$(ls -A "$ANDROID_HOME/ndk" 2>/dev/null)" ]; then
+            yes | "$SDKMANAGER" --licenses >/dev/null || true
+            "$SDKMANAGER" "ndk;26.3.11579264"
+          fi
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build Android debug APK (aarch64)
+        run: npx tauri android build --debug --target aarch64 --apk
+
+      - name: Upload APK to the release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          APK="$(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' | head -n1)"
+          test -n "$APK"
+          cp "$APK" "skribsto-${{ github.ref_name }}-android-aarch64.apk"
+          sha256sum "skribsto-${{ github.ref_name }}-android-aarch64.apk"
+          gh release upload "${{ github.ref_name }}" \
+            "skribsto-${{ github.ref_name }}-android-aarch64.apk" --clobber
