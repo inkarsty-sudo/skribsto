@@ -227,7 +227,9 @@ add-to-dictionary) shipped first as the priority item — see PR #49.
 11. Foreshadowing / knowledge map (extends Plot)
 12. ✅ Series arc dashboard (extends Universe) — updated_at on
     each linked book + totals strip + word-share bars — PR #59
-13. Bilingual side-by-side view
+13. ✅ Bilingual side-by-side view — split view opens any document
+    per pane (outline order) with a scroll lock for parallel texts —
+    PR #66
 14. ✅ Citation manager — BibTeX import, [@key] markers,
     References section in every export — PR #60
 15. ✅ Print PDF master — trim-size @page CSS + running heads

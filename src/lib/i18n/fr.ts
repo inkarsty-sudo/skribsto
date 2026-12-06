@@ -894,6 +894,8 @@ export const fr: Record<string, string> = {
 
   // ---- split view ----------------------------------------------------------------------------
   "split.chooseScene": "Choisir une scène",
+  "split.syncScroll": "Défilement synchronisé (vue bilingue)",
+  "split.chooseDocument": "Choisir un document",
   "split.noScenes": "Aucune scène",
   "split.empty": "Rien à afficher.",
 
