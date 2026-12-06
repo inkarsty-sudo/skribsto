@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, Image as ImageIcon, Link2, Plus, Trash2, X } from "lucide-react";
 import { useCodex } from "../../stores/codexStore";
-import { open as openImageDialog } from "@tauri-apps/plugin-dialog";
+import { pickImagePath } from "../../lib/imagePick";
 import { clearCodexImage, setCodexImage } from "../../lib/tauri";
 import {
   fetchEntryImage,
@@ -226,13 +226,10 @@ export function CodexEntryEditor() {
   const onPickImage = async () => {
     const root = useProject.getState().current?.root;
     if (!root) return;
-    const picked = await openImageDialog({
-      multiple: false,
-      filters: [
-        { name: "Images", extensions: ["png", "jpg", "jpeg", "webp"] },
-      ],
-    });
-    if (!picked || Array.isArray(picked)) return;
+    // Desktop: native dialog. Mobile: file input — content:// URIs cannot
+    // be read from Rust, so the bytes stage onto disk first.
+    const picked = await pickImagePath();
+    if (!picked) return;
     try {
       const updated = await setCodexImage(root, entry.id, picked);
       invalidateEntryImage(root, entry.id);

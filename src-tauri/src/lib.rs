@@ -259,6 +259,11 @@ pub fn run() {
             commands::share::share_connect,
             commands::share::share_confirm_receive,
             commands::share::share_cancel,
+            commands::browse::list_storage_roots,
+            commands::browse::list_directory,
+            commands::browse::default_export_path,
+            commands::browse::stage_image_bytes,
+            commands::update::check_for_update,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Skribsto");

@@ -111,8 +111,12 @@ mod tests {
     #[test]
     fn cached_dictionaries_round_trip_and_refuse_hostile_langs() {
         // Real language codes are short (`es-MX`, `en-US`); the fixture must
-        // fit the same budget the sanitizer allows.
-        let lang = format!("test-{}", &ulid::Ulid::new().to_string()[..6]);
+        // fit the same budget the sanitizer allows. Suffix from the ULID's
+        // RANDOM half — its time prefix is constant for ~9 hours, which made
+        // the failure-mirror step's second `cargo test` collide with the
+        // files the first run had just saved.
+        let id = ulid::Ulid::new().to_string();
+        let lang = format!("test-{}", &id[10..17]);
         let cached = read_cached_dictionary(lang.clone());
         let dir = cache_subdir(&lang).unwrap_or_default();
         let listing: Vec<String> = std::fs::read_dir(&dir)
@@ -140,6 +144,8 @@ mod tests {
         assert!(save_cached_dictionary("../escape".into(), "a".into(), "b".into()).is_err());
         assert!(read_cached_dictionary("x y".into()).is_err());
         assert!(save_cached_dictionary(lang, String::new(), "b".into()).is_err());
+        // Leave no cache litter behind (best-effort — a panic skips this).
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

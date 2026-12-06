@@ -45,6 +45,7 @@ import type {
   ExportedFile,
   ExportFormat,
   ExportScope,
+  FolderEntry,
   OllamaStatus,
   ProfileKind,
   ProfileTest,
@@ -66,6 +67,7 @@ import type {
   SyncReport,
   SyncState,
   TransformAction,
+  UpdateInfo,
   WhatIfEffect,
 } from "../types";
 
@@ -1231,13 +1233,39 @@ export async function shareConnect(addr: string): Promise<ShareConnectResult> {
   return invoke<ShareConnectResult>("share_connect", { addr });
 }
 
-/** Sends READY, receives + decrypts, writes a fresh project folder. */
+/** Sends the typed security code, receives + decrypts, writes a fresh project folder. */
 export async function shareConfirmReceive(
   parentDir: string,
+  code: string,
 ): Promise<ShareReport> {
-  return invoke<ShareReport>("share_confirm_receive", { parentDir });
+  return invoke<ShareReport>("share_confirm_receive", { parentDir, code });
 }
 
 export async function shareCancel(): Promise<ShareStatus> {
   return invoke<ShareStatus>("share_cancel");
+}
+
+/** Ask GitHub Releases for the latest version (the app update machine). */
+export async function checkForUpdate(): Promise<UpdateInfo> {
+  return invoke<UpdateInfo>("check_for_update");
+}
+
+/** Roots the mobile folder picker may start from (app storage only). */
+export async function listStorageRoots(): Promise<FolderEntry[]> {
+  return invoke<FolderEntry[]>("list_storage_roots");
+}
+
+/** Subfolders of one directory — mobile picker navigation. */
+export async function listDirectory(path: string): Promise<FolderEntry[]> {
+  return invoke<FolderEntry[]>("list_directory", { path });
+}
+
+/** Where mobile exports land (no usable save dialog under scoped storage). */
+export async function defaultExportPath(fileName: string): Promise<string> {
+  return invoke<string>("default_export_path", { fileName });
+}
+
+/** Park webview-selected image bytes on disk for the path-based commands. */
+export async function stageImageBytes(dataBase64: string): Promise<string> {
+  return invoke<string>("stage_image_bytes", { dataBase64 });
 }

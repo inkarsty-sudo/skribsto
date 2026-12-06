@@ -375,3 +375,63 @@ export function makeChecker(typo: Typo): (word: string) => boolean {
     return bad;
   };
 }
+
+/** Characters a suggestion may insert (letters plus apostrophes/hyphens). */
+const SUGGEST_ALPHA = "abcdefghijklmnopqrstuvwxyz'’-";
+
+/**
+ * Bounded suggestion generator — click-safe by construction.
+ *
+ * `Typo.suggest` enumerates candidates from the DICTIONARY and its cost
+ * explodes with word length: measured against the bundled en-GB pair,
+ * 3 chars ≈ 50 ms, 9 chars ≈ 600 ms, 40 chars ≈ 24 s, 80 chars ≈ heap OOM.
+ * Clicking a flagged long token therefore froze the editor. We enumerate
+ * edit-distance-1 candidates from the WORD instead (delete, transpose,
+ * replace, insert) and verify each with `Typo.check` — a microsecond
+ * dictionary lookup (≈2 000 checks in 2 ms). Cost is linear in word length,
+ * tokens over the cap get no suggestions, and Ignore / Add to dictionary
+ * keep working either way.
+ */
+export function suggestCorrections(typo: Typo, word: string, limit = 6): string[] {
+  if (word.length < 2 || word.length > 40) return [];
+  const seen = new Set<string>([word]);
+  // [tier, candidate]: tier ranks classic typo patterns — a swapped pair
+  // ("teh" → "the") almost always beats a same-length dictionary word the
+  // user never meant ("tel").
+  const hits: Array<[number, string]> = [];
+  const push = (candidate: string, tier: number) => {
+    if (candidate.length < 2 || seen.has(candidate)) return;
+    seen.add(candidate);
+    // check() already accepts "The" for "the"; the lowercase fallback covers
+    // all-caps tokens like "TEH" against a lowercase dictionary.
+    if (typo.check(candidate) || typo.check(candidate.toLowerCase())) {
+      hits.push([tier, candidate]);
+    }
+  };
+  for (let i = 0; i < word.length; i++) {
+    // one deletion
+    push(word.slice(0, i) + word.slice(i + 1), 1);
+    // one transposition
+    if (i + 1 < word.length) {
+      push(word.slice(0, i) + word[i + 1] + word[i] + word.slice(i + 2), 0);
+    }
+    // one replacement
+    for (const ch of SUGGEST_ALPHA) {
+      push(word.slice(0, i) + ch + word.slice(i + 1), 2);
+    }
+    // one insertion before position i
+    for (const ch of SUGGEST_ALPHA) {
+      push(word.slice(0, i) + ch + word.slice(i), 1);
+    }
+  }
+  for (const ch of SUGGEST_ALPHA) {
+    push(word + ch, 1);
+  }
+  hits.sort((a, b) => {
+    if (a[0] !== b[0]) return a[0] - b[0];
+    const da = Math.abs(a[1].length - word.length);
+    const db = Math.abs(b[1].length - word.length);
+    return da - db || a[1].localeCompare(b[1]);
+  });
+  return hits.slice(0, limit).map(([, candidate]) => candidate);
+}

@@ -20,6 +20,21 @@ export const en: Record<string, string> = {
   "common.browse": "Choose…",
   "common.back": "Back",
 
+  // ---- folder picker (mobile) --------------------------------------------
+  "picker.roots": "Storage",
+  "picker.loading": "Loading…",
+  "picker.empty": "No subfolders",
+  "picker.up": "Up",
+  "picker.select": "Select",
+
+  // ---- update machine -----------------------------------------------------
+  "update.available": "A new version is available",
+  "update.uptodate": "You're up to date",
+  "update.check": "Check for updates",
+  "update.notes": "What's new",
+  "update.noNotes": "This release has no written notes.",
+  "update.published": "Published",
+
   // ---- language picker ----------------------------------------------------
   "lang.label": "Language",
   "lang.en": "English",
@@ -593,6 +608,9 @@ export const en: Record<string, string> = {
   "share.waiting": "Waiting for the other device to connect…",
   "share.sas": "Security code",
   "share.sasHint": "Both devices must show this exact code. If it differs, cancel — someone may be in the middle.",
+  "share.codeLabel": "Sender's security code",
+  "share.codeHint": "Type the code shown on the sending device — only the right device can produce it.",
+  "share.codeRequired": "Enter the code shown on the sending device",
   "share.waitConfirm": "Connected — waiting for confirmation on the receiving device…",
   "share.sending": "Sending…",
   "share.done": "Book sent",

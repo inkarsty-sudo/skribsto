@@ -19,6 +19,21 @@ export const fr: Record<string, string> = {
   "common.browse": "Choisir…",
   "common.back": "Retour",
 
+  // ---- folder picker (mobile) --------------------------------------------
+  "picker.roots": "Stockage",
+  "picker.loading": "Chargement…",
+  "picker.empty": "Aucun sous-dossier",
+  "picker.up": "Remonter",
+  "picker.select": "Choisir",
+
+  // ---- update machine -----------------------------------------------------
+  "update.available": "Une nouvelle version est disponible",
+  "update.uptodate": "Vous êtes à jour",
+  "update.check": "Rechercher des mises à jour",
+  "update.notes": "Nouveautés",
+  "update.noNotes": "Cette version n'a pas de notes.",
+  "update.published": "Publié le",
+
   // ---- language picker ----------------------------------------------------
   "lang.label": "Langue",
   "lang.en": "English",
@@ -591,6 +606,9 @@ export const fr: Record<string, string> = {
   "share.waiting": "En attente de l'autre appareil…",
   "share.sas": "Code de sécurité",
   "share.sasHint": "Les deux appareils doivent afficher ce code exactement. S'il diffère, annulez — quelqu'un pourrait être au milieu.",
+  "share.codeLabel": "Code de sécurité de l'émetteur",
+  "share.codeHint": "Saisissez le code affiché sur l'appareil qui envoie — seul le bon appareil peut le produire.",
+  "share.codeRequired": "Saisissez le code affiché sur l'appareil qui envoie",
   "share.waitConfirm": "Connecté — en attente de confirmation sur l'appareil récepteur…",
   "share.sending": "Envoi en cours…",
   "share.done": "Livre envoyé",

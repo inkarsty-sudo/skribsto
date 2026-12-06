@@ -31,6 +31,7 @@ import {
   groupIssues,
   makeChecker,
   spellContext,
+  suggestCorrections,
   wordsIn,
 } from "../../lib/spellcheck";
 import {
@@ -131,10 +132,16 @@ function openAt(
   const ctx = spellContext.current;
   if (!ctx.typo) return false;
   const word = view.state.doc.textBetween(from, to, " ");
-  const suggestions = ctx.typo
-    .suggest(word, 8)
-    .filter((s) => s !== word)
-    .slice(0, 6);
+  // BOUNDED suggestions — see suggestCorrections(): Typo.suggest explodes
+  // with word length (9 chars ≈ 0.6 s, 40 chars ≈ 24 s, 80 chars ≈ OOM),
+  // which is what froze the editor on left-click of a long flagged token.
+  // The guard also keeps any unexpected throw from killing the click.
+  let suggestions: string[] = [];
+  try {
+    suggestions = suggestCorrections(ctx.typo, word, 6);
+  } catch {
+    /* popover still opens — Ignore / Add to dictionary keep working */
+  }
   useSpellStore.getState().openPopover({ from, to, word, suggestions, x, y });
   return true;
 }

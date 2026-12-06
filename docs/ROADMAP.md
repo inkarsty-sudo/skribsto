@@ -138,7 +138,9 @@ within each group.
 105. ✅ Linux one-command install (deb/rpm/AppImage) + CI release pipeline
 106. ✅ IPC contract checker in CI (frontend↔Rust payload drift guard)
 107. macOS + Windows packaging (same Tauri codebase)
-108. Auto-update channel (tauri updater, signed)
+108. Auto-update channel (tauri updater, signed) — ✅ update
+    *notifications* shipped (GitHub release check + release-notes
+    dialog + manual check); signed auto-install still open
 109. Project file corruption self-heal (✅ frontmatter repair shipped)
 110. Per-project "health check" command: orphaned files, FTS drift, index rebuild
 111. Optional end-to-end encrypted cloud sync (user's own S3/WebDAV)
@@ -250,7 +252,9 @@ add-to-dictionary) shipped first as the priority item — see PR #49.
     clean with zero backend changes — PR #71
 21. Android app — full Tauri v2 port (reopened by request; the
     earlier companion-app framing is superseded). Scaffold, CI APK
-    build, and the release asset (v0.7.0+) — PR #64
+    build, and the release asset (v0.7.0+) — PR #64; mobile-compat
+    batch (in-app folder picker, scoped-storage export/image paths,
+    typed share code, release-notes update machine) — PR #73
 22. Project passphrase lock (encrypt at rest)
 23. ✅ Install plugins from a GitHub URL — public repos only:
     zipball download, safe extract, enable — PR #59
@@ -275,9 +279,10 @@ add-to-dictionary) shipped first as the priority item — see PR #49.
     stylesheet) + project archive backup `.zip` — PR #56 (roadmap
     items 76/81)
 36. ✅ Encrypted device-to-device sharing over Wi-Fi — ephemeral
-    X25519 + ChaCha20-Poly1305, six-digit security code compared on
-    both screens, protocol specified in `docs/wifi-share.md` for the
-    Android app (Bluetooth transport = future)
+    X25519 + ChaCha20-Poly1305, six-digit security code the receiver
+    TYPES (sender verifies before any bytes move), protocol specified
+    in `docs/wifi-share.md` for the Android app (Bluetooth transport
+    = future)
 
 Note: items 29–32 of this list duplicate already-planned roadmap entries;
 the actionable backlog here is items 1–28 minus those covered above.

@@ -158,6 +158,14 @@ fn sas_for(shared: &[u8; 32]) -> String {
     format!("{}-{}", &hex[..4], &hex[4..])
 }
 
+/// Codes are typed by humans: ignore case, spaces and dashes when comparing.
+fn normalize_code(raw: &str) -> String {
+    raw.chars()
+        .filter(|c| !matches!(c, '-' | ' ' | '\t'))
+        .map(|c| c.to_ascii_uppercase())
+        .collect()
+}
+
 fn encrypt(key: &[u8; 32], plaintext: &[u8]) -> AppResult<Vec<u8>> {
     let cipher = ChaCha20Poly1305::new(Key::from_slice(key));
     let nonce: [u8; 12] = rand::random();
@@ -403,13 +411,20 @@ async fn sender_session(root: &Path, listener: &TcpListener) -> AppResult<()> {
         slot.sas = Some(sas.clone());
     });
 
-    // 4. Wait for the receiver's READY (sent only after user confirmation).
-    let ready = timeout(READY_TIMEOUT, read_frame(&mut stream, 64))
+    // 4. The receiver must TYPE the code this device displays. Only the
+    //    right device shows this SAS (a MITM holds its own shared secret,
+    //    hence a different code), so a match proves the peer — and the
+    //    typed value also travels over the just-authenticated channel.
+    let typed = timeout(READY_TIMEOUT, read_frame(&mut stream, 128))
         .await
         .map_err(|_| AppError::sync("the other device never confirmed"))??;
-    if ready != b"READY" {
-        return Err(AppError::sync("peer sent an unexpected message"));
+    let typed = String::from_utf8_lossy(&typed);
+    let typed = typed.strip_prefix("CODE:").unwrap_or(&typed);
+    if normalize_code(typed) != normalize_code(&sas) {
+        let _ = write_frame(&mut stream, b"ABORT").await;
+        return Err(AppError::sync("the confirmation code does not match"));
     }
+    write_frame(&mut stream, b"OK").await?;
 
     // 5. Build fresh, encrypt, send.
     set_sender(|slot| slot.phase = "sending".to_string());
@@ -592,10 +607,23 @@ fn validate_addr(addr: &str) -> AppResult<()> {
 }
 
 #[tauri::command]
-pub async fn share_confirm_receive(parent_dir: String) -> AppResult<ShareReport> {
+pub async fn share_confirm_receive(
+    parent_dir: String,
+    code: String,
+) -> AppResult<ShareReport> {
     let slot = lock(&RECEIVER)
         .take()
         .ok_or_else(|| AppError::validation("no pending share — connect first"))?;
+    // The receiver must type the sender's security code. Check it before
+    // any bytes move: a wrong code hands the session back so the user can
+    // simply retype it — the sender is still waiting.
+    if normalize_code(&code) != normalize_code(&slot.sas) {
+        *lock(&RECEIVER) = Some(slot);
+        return Err(AppError::validation(
+            "that code doesn't match the sender's security code",
+        ));
+    }
+    let code_frame = format!("CODE:{}", slot.sas);
     let ReceiverSlot {
         mut stream,
         key,
@@ -603,7 +631,13 @@ pub async fn share_confirm_receive(parent_dir: String) -> AppResult<ShareReport>
     } = slot;
 
     let result = async {
-        write_frame(&mut stream, b"READY").await?;
+        write_frame(&mut stream, code_frame.as_bytes()).await?;
+        let reply = timeout(HANDSHAKE_TIMEOUT, read_frame(&mut stream, 64))
+            .await
+            .map_err(|_| AppError::sync("the sender went away"))??;
+        if reply.as_slice() != b"OK" {
+            return Err(AppError::sync("the sender rejected the code"));
+        }
         let blob = timeout(Duration::from_secs(120), read_frame(&mut stream, MAX_FRAME))
             .await
             .map_err(|_| AppError::sync("transfer timed out"))??;
@@ -640,6 +674,19 @@ mod tests {
         assert_ne!(derive_key(&shared), derive_key(&other));
         // A different context (protocol version / label) → different key.
         assert_ne!(derive_key(&shared), derive_key_ctx(&shared, b"payload-v2"));
+    }
+
+    #[test]
+    fn code_comparison_ignores_case_dashes_and_spaces() {
+        assert_eq!(normalize_code("ab12-c3"), normalize_code("AB12 C3"));
+        assert_eq!(normalize_code(" AB-12\tc3 "), "AB12C3");
+        assert_ne!(normalize_code("ab12c3"), normalize_code("ab12c4"));
+        // The receiver's typed value must equal the sender's displayed SAS.
+        let sas = sas_for(&[9u8; 32]);
+        assert_eq!(normalize_code(&sas), normalize_code(&sas.to_lowercase()));
+        let wire = format!("CODE:{sas}");
+        let wire = wire.strip_prefix("CODE:").unwrap();
+        assert_eq!(normalize_code(wire), normalize_code(&sas));
     }
 
     #[test]
