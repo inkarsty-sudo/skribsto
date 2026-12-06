@@ -318,6 +318,44 @@ export function wordsIn(
   return spans;
 }
 
+/** One misspelled word in the open document, with its occurrence count. */
+export interface SpellIssue {
+  word: string;
+  count: number;
+}
+
+/**
+ * Group flagged spans into unique lowercased words, most frequent first
+ * (ties broken alphabetically) — the spell panel's issue list.
+ */
+export function groupIssues(
+  spans: readonly { word: string }[],
+): SpellIssue[] {
+  const counts = new Map<string, number>();
+  for (const span of spans) {
+    const key = span.word.toLowerCase();
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .map(([word, count]) => ({ word, count }))
+    .sort((a, b) => b.count - a.count || a.word.localeCompare(b.word));
+}
+
+/**
+ * Copy the original word's capitalization onto a replacement suggestion:
+ * "Thier" → "Their", "QWERTY" → the suggestion in full caps.
+ */
+export function matchCase(original: string, suggestion: string): string {
+  if (!original || !suggestion) return suggestion;
+  if (original === original.toUpperCase() && /\p{Lu}/u.test(original)) {
+    return suggestion.toUpperCase();
+  }
+  if (/^\p{Lu}/u.test(original)) {
+    return suggestion.charAt(0).toUpperCase() + suggestion.slice(1);
+  }
+  return suggestion;
+}
+
 /**
  * A misspelling checker with a per-dictionary word cache, so retyping one
  * keystroke of a long chapter never re-checks its ten thousand words.

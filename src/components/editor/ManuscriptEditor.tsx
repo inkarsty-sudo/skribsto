@@ -584,8 +584,9 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
         focusModePlugin,
         codexMentionsPlugin,
         prose.extension,
-        // Spellcheck: the wavy underline + suggestions popover.
-        spellcheckPlugin,
+        // Spellcheck: the wavy underline + suggestions popover, bound to
+        // this document (per-doc "ignore here" list + issue list).
+        spellcheckPlugin(documentId),
         ghostExt,
       ],
       content: mdToHtml(body),
@@ -624,6 +625,12 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
   useEffect(() => {
     editorRef.current = editor;
   }, [editor]);
+
+  // A suggestions popover opened on the previous document must never
+  // replace text in this one — its positions belong to another page.
+  useEffect(() => {
+    useSpellStore.getState().closePopover();
+  }, [documentId]);
 
   // Load this project's spellcheck settings (enabled, language, ignores)
   // once per project; the store fetches the dictionary it names.

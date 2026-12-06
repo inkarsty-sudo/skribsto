@@ -9,6 +9,7 @@ import { translate } from "../lib/i18n";
 import {
   DEFAULT_SPELL_LANG,
   SPELL_LANGS,
+  type SpellIssue,
   bumpSpellContext,
   loadDictionary,
 } from "../lib/spellcheck";
@@ -32,6 +33,50 @@ export interface SpellPopoverState {
   y: number;
 }
 
+/**
+ * "Ignore only here" lists: one per document, local to this machine (a
+ * spelling nuisance in scene 4 need not pollute the personal dictionary).
+ * Read synchronously by the decoration plugin on every rebuild, so the
+ * cache is the source of truth after the first touch of a document.
+ */
+const DOC_IGNORES_KEY = "skribsto:spell-ignores-here:";
+const docIgnoreCache = new Map<string, Set<string>>();
+
+function readDocIgnores(docId: string): Set<string> {
+  let hit = docIgnoreCache.get(docId);
+  if (hit) return hit;
+  const words = new Set<string>();
+  try {
+    const raw = window.localStorage.getItem(DOC_IGNORES_KEY + docId);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    if (Array.isArray(parsed)) {
+      for (const word of parsed) {
+        if (typeof word === "string" && word) words.add(word);
+      }
+    }
+  } catch {
+    /* no storage (private mode / node): session-only ignores */
+  }
+  docIgnoreCache.set(docId, words);
+  return words;
+}
+
+/** The active "ignore here" set for a document (cached, sync). */
+export function docIgnoresFor(docId: string): Set<string> {
+  return readDocIgnores(docId);
+}
+
+function persistDocIgnores(docId: string, words: Set<string>): void {
+  try {
+    window.localStorage.setItem(
+      DOC_IGNORES_KEY + docId,
+      JSON.stringify([...words]),
+    );
+  } catch {
+    /* storage unavailable: the set still lives for this session */
+  }
+}
+
 export type SpellStatus = "idle" | "downloading" | "ready" | "error";
 
 interface SpellState {
@@ -43,13 +88,18 @@ interface SpellState {
   generation: number;
   ignores: string[];
   popover: SpellPopoverState | null;
+  /** Misspellings grouped per document id — the spell panel's list. */
+  issuesByDoc: Record<string, SpellIssue[]>;
 
   load: (root: string) => Promise<void>;
   ensureDictionary: (lang: string) => Promise<void>;
   setEnabled: (root: string, on: boolean) => Promise<void>;
   setLanguage: (root: string, lang: string) => Promise<void>;
   ignore: (root: string, word: string) => Promise<void>;
+  ignoreHere: (docId: string, word: string) => void;
   clearIgnores: (root: string) => Promise<void>;
+  setIssues: (docId: string, issues: SpellIssue[]) => void;
+  clearIssues: (docId: string) => void;
   openPopover: (popover: SpellPopoverState) => void;
   closePopover: () => void;
 }
@@ -81,6 +131,7 @@ export const useSpellStore = create<SpellState>((set, get) => ({
   generation: 0,
   ignores: [],
   popover: null,
+  issuesByDoc: {},
 
   load: async (root) => {
     try {
@@ -186,6 +237,38 @@ export const useSpellStore = create<SpellState>((set, get) => ({
     } catch (err) {
       useUI.getState().toast("error", formatTauriError(err));
     }
+  },
+
+  ignoreHere: (docId, word) => {
+    const lower = word.trim().toLowerCase();
+    if (!lower || !docId) return;
+    const words = readDocIgnores(docId);
+    const already = words.has(lower);
+    words.add(lower);
+    persistDocIgnores(docId, words);
+    set({ popover: null });
+    if (!already) set({ generation: get().generation + 1 });
+  },
+
+  setIssues: (docId, issues) => {
+    const prev = get().issuesByDoc[docId];
+    if (
+      prev &&
+      prev.length === issues.length &&
+      prev.every((issue, i) =>
+        issue.word === issues[i].word && issue.count === issues[i].count,
+      )
+    ) {
+      return;
+    }
+    set({ issuesByDoc: { ...get().issuesByDoc, [docId]: issues } });
+  },
+
+  clearIssues: (docId) => {
+    if (!(docId in get().issuesByDoc)) return;
+    const next = { ...get().issuesByDoc };
+    delete next[docId];
+    set({ issuesByDoc: next });
   },
 
   openPopover: (popover) => set({ popover }),
