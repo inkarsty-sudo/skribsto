@@ -157,7 +157,8 @@ fn format_citation(citation: &Citation) -> String {
         if !out.is_empty() {
             out.push(' ');
         }
-        out.push_str(citation.publisher.trim());
+        out.push_str(citation.publisher.trim().trim_end_matches('.'));
+        out.push('.');
     }
     if out.is_empty() {
         citation.key.clone()
