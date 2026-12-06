@@ -200,3 +200,50 @@ within each group.
   serving inside the existing CSP), view them in the entry editor and
   hover cards, and browse everything on a new Gallery tab with type
   filters and search
+
+---
+
+## 13. Ameliorations list (post-v0.5.0, 32 items)
+
+Requested as a batch after v0.5.0. Status: ✅ shipped · (blank) planned.
+The spellcheck context menu (right-click suggestions, ignore-here,
+add-to-dictionary) shipped first as the priority item — see PR #49.
+
+1. ✅ GitHub pull requests for the manuscript — *planned as its own
+   multi-PR arc: repo connect, draft↔branch, PR panel, review comments,
+   snapshot commits, beta-reader publishing, book releases*
+2. Real-time co-writing (Yjs over Supabase Realtime)
+3. Human comment threads in the margin
+4. Shareable read-only review links
+5. Collaborator roles (owner / commenter / editor)
+6. ✅ Read-aloud (Web Speech API) — PR #50
+7. ✅ Word sprints (25-min timer, personal best) — PR #51
+8. Idea inbox + global capture hotkey (tray)
+9. Offline thesaurus in the selection bubble — PR #52
+10. Customizable keyboard shortcuts
+11. Foreshadowing / knowledge map (extends Plot)
+12. Series arc dashboard (extends Universe)
+13. Bilingual side-by-side view
+14. Citation manager (BibTeX / Zotero import)
+15. Print PDF master (trim sizes, running heads)
+16. Serialization export (Substack / Wattpad packages)
+17. Anthology / comp builder across linked projects
+18. Voice-per-character AI check (extends the consistency audit)
+19. Prompt & AI-profile sharing (export/import, GitHub URL)
+20. Tracked-changes line edit (accept/reject redlines)
+21. Mobile companion (read-only + quick notes via sync)
+22. Project passphrase lock (encrypt at rest)
+23. Install plugins from a GitHub URL
+24. ✅ Theme schedule (Auto light/dark by clock) — PR #50
+25. ✅ Live pace graph (session curve + rolling wpm) — PR #52
+26. Deadline countdown (needs a target-date field first)
+27. Grammar suggestions (needs a grammar engine — LanguageTool-class)
+28. ✅ Spellcheck context menu: right-click suggestions, ignore only
+    here, add to dictionary, spell-panel issue list — PR #49
+29. Scene-as-image share cards — *superseded by existing roadmap item 82*
+30. LaTeX/pandoc recipe generator — *covered by roadmap item 79*
+31. Conversation export (MD) — *covered by roadmap item 67*
+32. Style DNA extraction wizard — *covered by roadmap item 68*
+
+Note: items 29–32 of this list duplicate already-planned roadmap entries;
+the actionable backlog here is items 1–28 minus those covered above.

@@ -11,6 +11,8 @@ import { useProject } from "../../stores/projectStore";
 import { useCodex } from "../../stores/codexStore";
 import { useUI, type InspectorTab } from "../../stores/uiStore";
 import { useI18n } from "../../lib/i18n";
+import { usePace } from "../../stores/paceStore";
+import { rollingWpm, sparklinePath } from "../../lib/pace";
 import { ProsePanel } from "./ProsePanel";
 import { HistoryPanel } from "./HistoryPanel";
 import { ChatPanel } from "../ai/ChatPanel";
@@ -77,6 +79,7 @@ export function InspectorPane() {
   const todayWords = todayStat?.netWords ?? 0;
 
   const weeks = useMemo(() => buildHeatmap(stats ?? [], today), [stats, today]);
+  const paceSamples = usePace((s) => s.samples);
 
   return (
     <aside className="flex min-w-0 flex-col border-l border-edge">
@@ -247,6 +250,36 @@ export function InspectorPane() {
                   className="w-20 input-underline py-0.5 text-right text-sm text-muted"
                 />
               </label>
+            </div>
+
+            <div>
+              <p className="label-caps">{t("pace.title")}</p>
+              {paceSamples.length < 2 ? (
+                <p className="mt-1 text-xs text-faint">{t("pace.empty")}</p>
+              ) : (
+                <>
+                  <p className="mt-1 font-serif text-2xl tracking-tight">
+                    {Math.round(rollingWpm(paceSamples, Date.now()))}
+                    <span className="ml-1.5 text-base text-faint">
+                      {t("pace.wpm")}
+                    </span>
+                  </p>
+                  <svg
+                    viewBox="0 0 300 64"
+                    preserveAspectRatio="none"
+                    className="mt-2 h-16 w-full"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d={sparklinePath(paceSamples, 300, 64)}
+                      fill="none"
+                      stroke="var(--accent)"
+                      strokeWidth="1.5"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                  </svg>
+                </>
+              )}
             </div>
 
             <div>

@@ -359,6 +359,9 @@ export const en: Record<string, string> = {
   "profiles.setDefault": "Make default",
 
   // ---- editor bubble menu ----------------------------------------------------------------------
+  "bubble.synonyms": "Synonyms",
+  "bubble.synonymsNone": "No synonyms found",
+  "bubble.synonymsLoading": "Loading thesaurus…",
   "bubble.rephrase": "Rephrase",
   "bubble.tighten": "Tighten",
   "bubble.expand": "Expand",
@@ -406,6 +409,9 @@ export const en: Record<string, string> = {
   "sprint.start": "25-min sprint",
   "sprint.finish": "Finish the sprint and record the words",
   "sprint.result": "{n} words this sprint — personal best: {b}",
+  "pace.title": "Session pace",
+  "pace.wpm": "words/min",
+  "pace.empty": "The curve appears as you write",
 
   // ---- misc workspace ---------------------------------------------------------------------------
   "workspace.resizeLeft": "Resize left pane",
