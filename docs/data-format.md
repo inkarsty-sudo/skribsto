@@ -138,6 +138,8 @@ source of truth — delete it and everything rebuilds from the Markdown.
 | HTML (`.html`) | export | single styled page |
 | EPUB (`.epub`) | backend manifest → app-side zip | imprint + optional cover page |
 | DOCX (`.docx`) | backend manifest → app-side zip | headings, lists, emphasis |
+| PDF (`.pdf`) | HTML render → system print dialog | print stylesheet, chapter page breaks |
+| Archive (`.zip`) | backend manifest → app-side zip | every bundle file + `project.json` (full backup) |
 
 Exports are written wherever you choose in the save dialog; the
 `exports/` folder is a convention, not a requirement.

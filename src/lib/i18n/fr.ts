@@ -924,6 +924,11 @@ export const fr: Record<string, string> = {
   "export.hintEpub": "pour liseuses et téléphones",
   "export.docx": "Document Word",
   "export.hintDocx": "un fichier .docx ouvert par Word et LibreOffice",
+  "export.pdf": "PDF (impression)",
+  "export.hintPdf": "dialogue d'impression \u2014 choisir Enregistrer en PDF",
+  "export.archive": "Archive du projet",
+  "export.hintArchive": "tous les fichiers du livre \u2014 sauvegarde complète (.zip)",
+  "export.pdfHint": "Choisissez \u00ab\u00a0Enregistrer en PDF\u00a0\u00bb dans le dialogue d'impression.",
   "export.rendering": "Génération…",
   "export.saved": "Enregistré {path}",
 

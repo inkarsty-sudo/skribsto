@@ -11,6 +11,7 @@ import { open as openImageDialog } from "@tauri-apps/plugin-dialog";
 import {
   clearPublishingCover,
   exportManuscript,
+  exportProjectBundle,
   formatTauriError,
   getPublishing,
   saveExport,
@@ -36,7 +37,59 @@ const FORMATS: {
   { value: "html", labelKey: "export.html", hintKey: "export.hintHtml" },
   { value: "epub", labelKey: "export.epub", hintKey: "export.hintEpub" },
   { value: "docx", labelKey: "export.docx", hintKey: "export.hintDocx" },
+  { value: "pdf", labelKey: "export.pdf", hintKey: "export.hintPdf" },
+  { value: "archive", labelKey: "export.archive", hintKey: "export.hintArchive" },
 ];
+
+/**
+ * Open the rendered HTML in a hidden iframe and hand it to the system
+ * print dialog — "Save as PDF" lives there. Print CSS forces chapter
+ * page breaks; the file name comes from the document title.
+ */
+function printAsPdf(html: string, fileName: string): void {
+  const title = fileName.replace(/[\\/:*?"<>|]/g, "-");
+  const withPrintCss = html
+    .replace(
+      /<title>.*?<\/title>/,
+      `<title>${title}</title>`,
+    )
+    .replace(
+      "</head>",
+      "<style>@media print{body{margin:2cm;color:#111;background:#fff}" +
+        "h1{break-before:page}h1:first-of-type{break-before:avoid}" +
+        "a{color:inherit;text-decoration:none}}" +
+        "@page{margin:2cm}</style></head>",
+    );
+  const iframe = document.createElement("iframe");
+  iframe.setAttribute("aria-hidden", "true");
+  iframe.style.cssText =
+    "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;";
+  document.body.appendChild(iframe);
+  const doc = iframe.contentDocument;
+  if (!doc) {
+    throw new Error("print is unavailable in this window");
+  }
+  doc.open();
+  doc.write(withPrintCss);
+  doc.close();
+  const trigger = () => {
+    iframe.contentWindow?.focus();
+    iframe.contentWindow?.print();
+    // print() blocks until the dialog closes in most engines; sweep later
+    // in case it returned immediately.
+    window.setTimeout(() => iframe.remove(), 120_000);
+  };
+  if (doc.readyState === "complete") {
+    window.setTimeout(trigger, 300);
+  } else {
+    iframe.onload = () => window.setTimeout(trigger, 300);
+  }
+}
+
+/** Formats that arrive as a JSON manifest and are zipped client-side. */
+function isZipFormat(format: ExportFormat): boolean {
+  return format === "epub" || format === "docx" || format === "archive";
+}
 
 interface Props {
   open: boolean;
@@ -131,6 +184,43 @@ export function ExportDialog({ open, onOpenChange }: Props) {
       // A field the author just left may still be saving; wait for it
       // so the export reads the imprint the screen shows.
       await persistImprint();
+      if (format === "pdf") {
+        // Render the HTML, then print it — the system dialog owns the
+        // actual "Save as PDF" step (no file is written by the app).
+        const html = await exportManuscript({
+          root: current.root,
+          scope,
+          docId: selectedId,
+          format: "html",
+        });
+        printAsPdf(html.content, html.fileName.replace(/\.html$/, ".pdf"));
+        useUI
+          .getState()
+          .toast("success", t("export.pdfHint"));
+        onOpenChange(false);
+        return;
+      }
+      if (format === "archive") {
+        // Whole project (every bundle file), not just the manuscript.
+        const manifest = await exportProjectBundle(current.root);
+        const path = await saveDialog({
+          defaultPath: manifest.fileName.replace(/\.json$/, ".zip"),
+          title: t("export.dialogTitle"),
+        });
+        if (typeof path !== "string" || path === "") {
+          setBusy(false);
+          return;
+        }
+        const blob = buildEpubBlob(
+          JSON.parse(manifest.content) as EpubFile[],
+        );
+        await saveExportBinary(path, await blobToBase64(blob));
+        useUI
+          .getState()
+          .toast("success", t("export.saved").replace("{path}", path));
+        onOpenChange(false);
+        return;
+      }
       const bundle = await exportManuscript({
         root: current.root,
         scope,
@@ -139,7 +229,7 @@ export function ExportDialog({ open, onOpenChange }: Props) {
       });
       // EPUB & DOCX: the backend returned a JSON contents manifest; zip
       // it here with the same STORE-only writer.
-      const isBinary = format === "epub" || format === "docx";
+      const isBinary = isZipFormat(format);
       const fileName = isBinary
         ? bundle.fileName.replace(/\.json$/, `.${format}`)
         : bundle.fileName;
@@ -239,7 +329,10 @@ export function ExportDialog({ open, onOpenChange }: Props) {
                   <button
                     key={option.value}
                     type="button"
-                    disabled={option.value === "scene" && !selectedNode}
+                    disabled={
+                      format === "archive" ||
+                      (option.value === "scene" && !selectedNode)
+                    }
                     className={
                       "flex-1 rounded border px-2 py-1.5 text-xs transition-colors disabled:opacity-40 " +
                       (scope === option.value

@@ -250,8 +250,9 @@ add-to-dictionary) shipped first as the priority item — see PR #49.
     Cloudflare R2, Wasabi, DigitalOcean, MinIO), connection-tested
     before saving, credentials in the keyring
 34. Google Drive / Dropbox / OneDrive (each needs an OAuth client id)
-35. More export formats: PDF (print stylesheet) + project archive
-    backup (roadmap items 76/81)
+35. ✅ More export formats: PDF (via system print dialog with a print
+    stylesheet) + project archive backup `.zip` — PR #56 (roadmap
+    items 76/81)
 36. ✅ Encrypted device-to-device sharing over Wi-Fi — ephemeral
     X25519 + ChaCha20-Poly1305, six-digit security code compared on
     both screens, protocol specified in `docs/wifi-share.md` for the

@@ -1084,6 +1084,12 @@ export async function exportManuscript(args: {
 export async function saveExport(path: string, content: string): Promise<void> {
   return invoke<void>("save_export", { path, content });
 }
+/** Whole-project JSON manifest; the frontend zips it (archive export). */
+export async function exportProjectBundle(
+  root: string,
+): Promise<ExportedFile> {
+  return invoke<ExportedFile>("export_project_bundle", { root });
+}
 
 /** Binary sibling of `saveExport` — used for the EPUB container. */
 export async function saveExportBinary(
