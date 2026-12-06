@@ -91,13 +91,15 @@ export function InspectorPane() {
         onValueChange={(value) => setInspectorTab(value as InspectorTab)}
         className="flex min-h-0 flex-1 flex-col"
       >
-        <Tabs.List className="flex shrink-0 border-b border-edge">
+        {/* shrink-0 kept the strip from wrapping; overflow-x lets a narrow
+              pane scroll to the hidden tabs instead of clipping them (#61). */}
+          <Tabs.List className="flex shrink-0 overflow-x-auto border-b border-edge">
           {TAB_DEFS.map((tab) => {
             const Icon = tab.icon;
             return (
               <Tabs.Trigger
                 key={tab.value}
-                className={TABS}
+                className={TABS + " shrink-0"}
                 value={tab.value}
                 title={t(tab.labelKey)}
                 aria-label={t(tab.labelKey)}

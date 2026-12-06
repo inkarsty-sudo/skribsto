@@ -335,8 +335,11 @@ mark {
   background: var(--edge);
 }
 
+/* Fixed, not absolute: the editor wrapper grows with the manuscript, so an
+   anchored card lands at the end of a long document (issue #62). Fixed
+   keeps it at the bottom of the visible pane regardless of scroll. */
 .ai-card {
-  position: absolute;
+  position: fixed;
   bottom: 1rem;
   left: 50%;
   z-index: 30;
