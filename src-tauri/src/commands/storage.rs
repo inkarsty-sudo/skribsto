@@ -778,6 +778,7 @@ pub async fn save_storage_s3(
     }
     let region = region.trim().to_string();
     let prefix = prefix
+        .unwrap_or_default()
         .trim()
         .trim_matches('/')
         .to_string();
