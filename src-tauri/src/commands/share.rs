@@ -29,7 +29,6 @@ use std::sync::{Mutex, MutexGuard};
 use chacha20poly1305::aead::{Aead, KeyInit, Payload};
 use chacha20poly1305::{ChaCha20Poly1305, Key, Nonce};
 use hmac::{Hmac, Mac};
-use rand::RngCore;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tauri::async_runtime::{spawn, JoinHandle};
@@ -138,7 +137,8 @@ fn set_sender(f: impl FnOnce(&mut SenderSlot)) {
 /// position (the standard PRF usage for a uniform 32-byte DH output);
 /// documented in docs/wifi-share.md for the Android side.
 fn derive_key_ctx(shared: &[u8; 32], context: &[u8]) -> [u8; 32] {
-    let mut mac = Hmac::<Sha256>::new_from_slice(shared)
+    // Fully qualified: chacha20poly1305's KeyInit also has new_from_slice.
+    let mut mac = <Hmac<Sha256> as Mac>::new_from_slice(shared)
         .expect("hmac accepts keys of any length");
     mac.update(HKDF_SALT);
     mac.update(context);
