@@ -69,7 +69,7 @@ fn probe(link: &str) -> UniverseBook {
         .as_ref()
         .map(|meta| meta.title.clone())
         .unwrap_or_else(|| fallback_title(&path));
-    let updated_at = meta.and_then(|meta| meta.updated_at);
+    let updated_at = meta.map(|meta| meta.updated_at);
     let (mut documents, mut words) = (0u32, 0u32);
     let mut codex = 0u32;
     if let Ok(conn) = open_project_conn(&path) {
