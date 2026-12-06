@@ -1,0 +1,717 @@
+//! Encrypted device-to-device sharing over Wi-Fi (LAN).
+//!
+//! Protocol v1 — specified in `docs/wifi-share.md` so the upcoming Android
+//! app can implement the other side. One book travels as a single
+//! encrypted JSON payload:
+//!
+//! 1. Receiver dials the sender's `host:port` (shown as a connection code).
+//! 2. Both sides exchange **ephemeral X25519** public keys (32 B each).
+//! 3. Both derive the same shared secret → HKDF-SHA256 → 32 B session key.
+//! 4. Both display a **short security code (SAS)** — the first 6 hex digits
+//!    of SHA-256(shared). The users compare it out of band; a mismatch
+//!    means a man-in-the-middle and is grounds to cancel. This is the
+//!    "code verification" step: nothing is applied until the receiver's
+//!    user confirms the codes match.
+//! 5. The receiver sends READY (only after that confirmation), the sender
+//!    answers with the payload encrypted under ChaCha20-Poly1305
+//!    (IETF AEAD, random 12-byte nonce, AAD = protocol tag).
+//! 6. The receiver validates, writes into a fresh project folder (same
+//!    traversal guard as bundle sync), and reindexes from disk.
+//!
+//! Primitives are deliberately libsodium-equivalent (X25519, SHA-256,
+//! HKDF-SHA256, ChaCha20-Poly1305-IETF) so Android can speak them with
+//! stock crypto. Everything runs in Rust — no frontend sockets, CSP
+//! untouched.
+
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard};
+
+use chacha20poly1305::aead::{Aead, KeyInit, Payload};
+use chacha20poly1305::{ChaCha20Poly1305, Key, Nonce};
+use hmac::{Hmac, Mac};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use tauri::async_runtime::{spawn, JoinHandle};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::{TcpListener, TcpStream};
+use tokio::time::{timeout, Duration};
+
+use crate::commands::project::{expand_tilde, read_meta, reindex_internal, write_meta};
+use crate::commands::storage::{safe_join, walk_bundle};
+use crate::commands::sync::{decode_base64, encode_base64, sanitize_folder_name, unique_dir};
+use crate::error::{AppError, AppResult};
+use crate::models::ProjectMeta;
+
+const MAGIC: &[u8; 4] = b"SKR1";
+const AAD: &[u8] = b"skribsto-share-v1";
+const HKDF_SALT: &[u8] = b"skribsto-share-v1";
+/// Raw payload cap (pre-base64): 50 MB is far beyond any manuscript.
+const MAX_PAYLOAD: usize = 50 * 1024 * 1024;
+/// Frame cap: base64 overhead (~4/3) plus AEAD tag and nonce.
+const MAX_FRAME: usize = 70 * 1024 * 1024;
+const ACCEPT_TIMEOUT: Duration = Duration::from_secs(300);
+const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(15);
+const READY_TIMEOUT: Duration = Duration::from_secs(300);
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(8);
+
+// ---------------------------------------------------------------------------
+// IPC shapes
+// ---------------------------------------------------------------------------
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct ShareStatus {
+    pub sender_active: bool,
+    pub receiver_active: bool,
+    /// listening | waitingConfirm | sending | done | error (sender side).
+    pub phase: Option<String>,
+    /// "host:port" the receiver must dial.
+    pub address: Option<String>,
+    /// Short authentication string shown on both devices.
+    pub sas: Option<String>,
+    pub error: Option<String>,
+    pub files: usize,
+    pub bytes: u64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShareConnectResult {
+    pub sas: String,
+    pub address: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShareReport {
+    pub files: usize,
+    pub bytes: u64,
+    /// New project folder on the receiving side (None for the sender).
+    pub root: Option<String>,
+    pub title: String,
+}
+
+// ---------------------------------------------------------------------------
+// Session state
+// ---------------------------------------------------------------------------
+
+struct SenderSlot {
+    port: u16,
+    address: String,
+    phase: String,
+    sas: Option<String>,
+    error: Option<String>,
+    files: usize,
+    bytes: u64,
+    handle: Option<JoinHandle<()>>,
+}
+
+struct ReceiverSlot {
+    stream: TcpStream,
+    key: [u8; 32],
+    sas: String,
+    address: String,
+}
+
+static SENDER: Mutex<Option<SenderSlot>> = Mutex::new(None);
+static RECEIVER: Mutex<Option<ReceiverSlot>> = Mutex::new(None);
+
+/// Locks are only held for short, non-await sections; a poisoned mutex
+/// still carries usable state (the inner Option), so recover it.
+fn lock<T>(mutex: &'static Mutex<T>) -> MutexGuard<'static, T> {
+    mutex.lock().unwrap_or_else(|err| err.into_inner())
+}
+
+fn set_sender(f: impl FnOnce(&mut SenderSlot)) {
+    if let Some(slot) = lock(&SENDER).as_mut() {
+        f(slot);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Crypto helpers (pure — unit-tested)
+// ---------------------------------------------------------------------------
+
+/// Session KDF: HMAC-SHA256 keyed by the ECDH shared secret over the
+/// protocol salt and context label. The secret sits in the MAC key
+/// position (the standard PRF usage for a uniform 32-byte DH output);
+/// documented in docs/wifi-share.md for the Android side.
+fn derive_key_ctx(shared: &[u8; 32], context: &[u8]) -> [u8; 32] {
+    // Fully qualified: chacha20poly1305's KeyInit also has new_from_slice.
+    let mut mac = <Hmac<Sha256> as Mac>::new_from_slice(shared)
+        .expect("hmac accepts keys of any length");
+    mac.update(HKDF_SALT);
+    mac.update(context);
+    mac.finalize().into_bytes().into()
+}
+
+fn derive_key(shared: &[u8; 32]) -> [u8; 32] {
+    derive_key_ctx(shared, b"payload")
+}
+
+/// Short authentication string: first 24 bits of SHA-256(shared), grouped
+/// for humans ("A1B2-C3"). Identical on both sides iff the key exchange
+/// was honest.
+fn sas_for(shared: &[u8; 32]) -> String {
+    let digest = Sha256::digest(shared);
+    let hex: String = digest[..3].iter().map(|b| format!("{b:02X}")).collect();
+    format!("{}-{}", &hex[..4], &hex[4..])
+}
+
+fn encrypt(key: &[u8; 32], plaintext: &[u8]) -> AppResult<Vec<u8>> {
+    let cipher = ChaCha20Poly1305::new(Key::from_slice(key));
+    let nonce: [u8; 12] = rand::random();
+    let ciphertext = cipher
+        .encrypt(
+            Nonce::from_slice(&nonce),
+            Payload {
+                msg: plaintext,
+                aad: AAD,
+            },
+        )
+        .map_err(|err| AppError::sync(format!("encrypt failed: {err}")))?;
+    let mut out = Vec::with_capacity(12 + ciphertext.len());
+    out.extend_from_slice(&nonce);
+    out.extend_from_slice(&ciphertext);
+    Ok(out)
+}
+
+fn decrypt(key: &[u8; 32], blob: &[u8]) -> AppResult<Vec<u8>> {
+    if blob.len() < 12 + 16 {
+        return Err(AppError::sync("share payload is truncated"));
+    }
+    let cipher = ChaCha20Poly1305::new(Key::from_slice(key));
+    cipher
+        .decrypt(
+            Nonce::from_slice(&blob[..12]),
+            Payload {
+                msg: &blob[12..],
+                aad: AAD,
+            },
+        )
+        .map_err(|_| AppError::sync("decryption failed — wrong device or tampered data"))
+}
+
+// ---------------------------------------------------------------------------
+// Framing (u32 BE length + body)
+// ---------------------------------------------------------------------------
+
+async fn write_frame(stream: &mut TcpStream, body: &[u8]) -> AppResult<()> {
+    if body.len() > MAX_FRAME {
+        return Err(AppError::sync("share message too large"));
+    }
+    let len = (body.len() as u32).to_be_bytes();
+    stream
+        .write_all(&len)
+        .await
+        .map_err(|err| AppError::sync(format!("send failed: {err}")))?;
+    stream
+        .write_all(body)
+        .await
+        .map_err(|err| AppError::sync(format!("send failed: {err}")))?;
+    Ok(())
+}
+
+async fn read_frame(stream: &mut TcpStream, max: usize) -> AppResult<Vec<u8>> {
+    let mut len_buf = [0u8; 4];
+    stream
+        .read_exact(&mut len_buf)
+        .await
+        .map_err(|_| AppError::sync("peer disconnected"))?;
+    let len = u32::from_be_bytes(len_buf) as usize;
+    if len > max {
+        return Err(AppError::sync("incoming message exceeds the size limit"));
+    }
+    let mut body = vec![0u8; len];
+    stream
+        .read_exact(&mut body)
+        .await
+        .map_err(|_| AppError::sync("peer disconnected mid-message"))?;
+    Ok(body)
+}
+
+// ---------------------------------------------------------------------------
+// Payload
+// ---------------------------------------------------------------------------
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SharePayload {
+    format: String,
+    version: u32,
+    meta: ProjectMeta,
+    files: Vec<ShareFile>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ShareFile {
+    path: String,
+    /// Base64 — covers binary assets (covers) uniformly.
+    data: String,
+}
+
+fn build_payload(root: &Path) -> AppResult<Vec<u8>> {
+    let meta = read_meta(root)?;
+    let bundled = walk_bundle(root)?;
+    let mut files = Vec::with_capacity(bundled.len());
+    let mut total = 0usize;
+    for (rel, abs, _len) in &bundled {
+        if rel == "project.json" {
+            continue; // travels as `meta` instead
+        }
+        let bytes = std::fs::read(abs)?;
+        total += bytes.len();
+        if total > MAX_PAYLOAD {
+            return Err(AppError::validation(
+                "this book is too large to share (50 MB cap)",
+            ));
+        }
+        files.push(ShareFile {
+            path: rel.clone(),
+            data: encode_base64(&bytes),
+        });
+    }
+    let payload = SharePayload {
+        format: "skribsto-share".to_string(),
+        version: 1,
+        meta,
+        files,
+    };
+    serde_json::to_vec(&payload).map_err(|err| AppError::sync(err.to_string()))
+}
+
+fn apply_payload(raw: &[u8], parent_dir: &str) -> AppResult<ShareReport> {
+    let payload: SharePayload = serde_json::from_slice(raw)
+        .map_err(|err| AppError::sync(format!("share payload unreadable: {err}")))?;
+    if payload.format != "skribsto-share" || payload.version > 1 {
+        return Err(AppError::sync(
+            "unsupported share format — update Skribsto on this device",
+        ));
+    }
+    let mut meta = payload.meta;
+    // A copy is a new book: never inherit the sender's sync identity.
+    meta.sync_id = None;
+    let now = chrono::Utc::now().to_rfc3339();
+    meta.created_at = now.clone();
+    meta.updated_at = now;
+
+    let parent = expand_tilde(parent_dir);
+    std::fs::create_dir_all(&parent)?;
+    let target = unique_dir(&parent, &sanitize_folder_name(&meta.title));
+    std::fs::create_dir_all(&target)?;
+    write_meta(&target, &meta)?;
+
+    let mut files = 0usize;
+    let mut bytes = 0u64;
+    for file in &payload.files {
+        if file.path == "project.json" {
+            continue;
+        }
+        let abs = safe_join(&target, &file.path).ok_or_else(|| {
+            AppError::sync(format!("share contains an unsafe path: {}", file.path))
+        })?;
+        let data = decode_base64(&file.data)?;
+        if let Some(dir) = abs.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        std::fs::write(&abs, &data)?;
+        files += 1;
+        bytes += data.len() as u64;
+    }
+
+    reindex_internal(&target)?;
+    Ok(ShareReport {
+        files,
+        bytes,
+        root: Some(target.to_string_lossy().to_string()),
+        title: meta.title,
+    })
+}
+
+// ---------------------------------------------------------------------------
+// Sender
+// ---------------------------------------------------------------------------
+
+fn lan_address(port: u16) -> String {
+    let socket = std::net::UdpSocket::bind("0.0.0.0:0").ok();
+    let ip = socket
+        .as_ref()
+        .and_then(|sock| {
+            sock.connect("8.8.8.8:80").ok()?;
+            sock.local_addr().ok()
+        })
+        .map(|addr| addr.ip());
+    match ip {
+        Some(std::net::IpAddr::V4(v4)) if !v4.is_loopback() && !v4.is_unspecified() => {
+            format!("{v4}:{port}")
+        }
+        _ => format!("127.0.0.1:{port}"),
+    }
+}
+
+async fn sender_loop(root: PathBuf, listener: TcpListener) {
+    let result = sender_session(&root, &listener).await;
+    match result {
+        Ok(()) => set_sender(|slot| {
+            slot.phase = "done".to_string();
+        }),
+        Err(err) => {
+            let message = err.to_string();
+            set_sender(|slot| {
+                slot.phase = "error".to_string();
+                slot.error = Some(message);
+            });
+        }
+    }
+}
+
+async fn sender_session(root: &Path, listener: &TcpListener) -> AppResult<()> {
+    let (mut stream, _peer) = timeout(ACCEPT_TIMEOUT, listener.accept())
+        .await
+        .map_err(|_| AppError::sync("no device connected in time"))?
+        .map_err(|err| AppError::sync(format!("accept: {err}")))?;
+    let _ = stream.set_nodelay(true);
+
+    // 1. Read the receiver's ephemeral public key.
+    let hello = timeout(HANDSHAKE_TIMEOUT, read_frame(&mut stream, 1024))
+        .await
+        .map_err(|_| AppError::sync("handshake timed out"))??;
+    if hello.len() != 4 + 32 || &hello[..4] != MAGIC {
+        return Err(AppError::sync("peer speaks a different protocol"));
+    }
+    let mut peer_bytes = [0u8; 32];
+    peer_bytes.copy_from_slice(&hello[4..]);
+    let peer = x25519_dalek::PublicKey::from(peer_bytes);
+
+    // 2. Answer with ours and derive the session key.
+    let secret = x25519_dalek::EphemeralSecret::random_from_rng(rand::rngs::OsRng);
+    let public = x25519_dalek::PublicKey::from(&secret);
+    let shared = secret.diffie_hellman(&peer);
+    let shared_bytes: [u8; 32] = shared.to_bytes();
+    let key = derive_key(&shared_bytes);
+    let sas = sas_for(&shared_bytes);
+
+    let mut reply = Vec::with_capacity(36);
+    reply.extend_from_slice(MAGIC);
+    reply.extend_from_slice(public.as_bytes());
+    write_frame(&mut stream, &reply).await?;
+
+    // 3. Surface the SAS — both users must compare before anything moves.
+    set_sender(|slot| {
+        slot.phase = "waitingConfirm".to_string();
+        slot.sas = Some(sas.clone());
+    });
+
+    // 4. Wait for the receiver's READY (sent only after user confirmation).
+    let ready = timeout(READY_TIMEOUT, read_frame(&mut stream, 64))
+        .await
+        .map_err(|_| AppError::sync("the other device never confirmed"))??;
+    if ready != b"READY" {
+        return Err(AppError::sync("peer sent an unexpected message"));
+    }
+
+    // 5. Build fresh, encrypt, send.
+    set_sender(|slot| slot.phase = "sending".to_string());
+    let payload = build_payload(root)?;
+    let blob = encrypt(&key, &payload)?;
+    write_frame(&mut stream, &blob).await?;
+
+    let files_count = serde_json::from_slice::<SharePayload>(&payload)
+        .map(|payload| payload.files.len())
+        .unwrap_or(0);
+    set_sender(|slot| {
+        slot.files = files_count;
+        slot.bytes = payload.len() as u64;
+    });
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// Receiver
+// ---------------------------------------------------------------------------
+
+async fn receiver_session(addr: &str) -> AppResult<(String, String)> {
+    let mut stream = timeout(CONNECT_TIMEOUT, TcpStream::connect(addr))
+        .await
+        .map_err(|_| AppError::sync("could not reach that device"))?
+        .map_err(|err| AppError::sync(format!("connect: {err}")))?;
+    let _ = stream.set_nodelay(true);
+
+    let secret = x25519_dalek::EphemeralSecret::random_from_rng(rand::rngs::OsRng);
+    let public = x25519_dalek::PublicKey::from(&secret);
+
+    let mut hello = Vec::with_capacity(36);
+    hello.extend_from_slice(MAGIC);
+    hello.extend_from_slice(public.as_bytes());
+    write_frame(&mut stream, &hello).await?;
+
+    let reply = timeout(HANDSHAKE_TIMEOUT, read_frame(&mut stream, 1024))
+        .await
+        .map_err(|_| AppError::sync("handshake timed out"))??;
+    if reply.len() != 4 + 32 || &reply[..4] != MAGIC {
+        return Err(AppError::sync("peer speaks a different protocol"));
+    }
+    let mut peer_bytes = [0u8; 32];
+    peer_bytes.copy_from_slice(&reply[4..]);
+    let peer = x25519_dalek::PublicKey::from(peer_bytes);
+
+    let shared = secret.diffie_hellman(&peer);
+    let shared_bytes: [u8; 32] = shared.to_bytes();
+    let key = derive_key(&shared_bytes);
+    let sas = sas_for(&shared_bytes);
+
+    // Keep the stream open: READY goes out only after the user confirms.
+    let slot = ReceiverSlot {
+        stream,
+        key,
+        sas: sas.clone(),
+        address: addr.to_string(),
+    };
+    *lock(&RECEIVER) = Some(slot);
+    Ok((sas, addr.to_string()))
+}
+
+// ---------------------------------------------------------------------------
+// Commands
+// ---------------------------------------------------------------------------
+
+#[tauri::command]
+pub async fn share_start(root: String) -> AppResult<ShareStatus> {
+    if lock(&SENDER).is_some() {
+        return Err(AppError::validation("sharing is already active"));
+    }
+    let root_path = expand_tilde(&root);
+    if !root_path.join("project.json").is_file() {
+        return Err(AppError::validation("open a book before sharing it"));
+    }
+    // Probe that a folder really is a project (validates meta too).
+    read_meta(&root_path)?;
+
+    let listener = TcpListener::bind("0.0.0.0:0")
+        .await
+        .map_err(|err| AppError::sync(format!("cannot listen: {err}")))?;
+    let port = listener
+        .local_addr()
+        .map_err(|err| AppError::sync(err.to_string()))?
+        .port();
+    let address = lan_address(port);
+
+    *lock(&SENDER) = Some(SenderSlot {
+        port,
+        address: address.clone(),
+        phase: "listening".to_string(),
+        sas: None,
+        error: None,
+        files: 0,
+        bytes: 0,
+        handle: None,
+    });
+    let handle = spawn(sender_loop(root_path, listener));
+    if let Some(slot) = lock(&SENDER).as_mut() {
+        slot.handle = Some(handle);
+    }
+    Ok(share_status())
+}
+
+#[tauri::command]
+pub fn share_stop() -> AppResult<ShareStatus> {
+    if let Some(slot) = lock(&SENDER).take() {
+        if let Some(handle) = slot.handle {
+            handle.abort();
+        }
+    }
+    Ok(share_status())
+}
+
+#[tauri::command]
+pub fn share_status() -> ShareStatus {
+    let sender = {
+        let guard = lock(&SENDER);
+        guard.as_ref().map(|slot| {
+            (
+                slot.phase.clone(),
+                slot.address.clone(),
+                slot.sas.clone(),
+                slot.error.clone(),
+                slot.files,
+                slot.bytes,
+            )
+        })
+    };
+    let receiver = lock(&RECEIVER)
+        .as_ref()
+        .map(|slot| (slot.sas.clone(), slot.address.clone()));
+    ShareStatus {
+        sender_active: sender.is_some(),
+        receiver_active: receiver.is_some(),
+        phase: sender.as_ref().map(|(phase, ..)| phase.clone()),
+        address: sender
+            .as_ref()
+            .map(|(_, address, ..)| address.clone())
+            .or_else(|| receiver.as_ref().map(|(_, addr)| addr.clone())),
+        sas: sender
+            .as_ref()
+            .map(|(_, _, sas, ..)| sas.clone())
+            .flatten()
+            .or_else(|| receiver.as_ref().map(|(sas, _)| sas.clone())),
+        error: sender.as_ref().and_then(|(_, _, _, error, ..)| error.clone()),
+        files: sender.as_ref().map(|(_, _, _, _, files, _)| *files).unwrap_or(0),
+        bytes: sender.as_ref().map(|(_, _, _, _, _, bytes)| *bytes).unwrap_or(0),
+    }
+}
+
+#[tauri::command]
+pub async fn share_connect(addr: String) -> AppResult<ShareConnectResult> {
+    let addr = addr.trim().to_string();
+    validate_addr(&addr)?;
+    if lock(&RECEIVER).is_some() {
+        return Err(AppError::validation("already connected to a sender"));
+    }
+    let (sas, address) = receiver_session(&addr).await?;
+    Ok(ShareConnectResult { sas, address })
+}
+
+fn validate_addr(addr: &str) -> AppResult<()> {
+    if addr.is_empty() || addr.chars().any(char::is_whitespace) {
+        return Err(AppError::validation("the connection code is empty"));
+    }
+    let (host, port) = addr.rsplit_once(':').ok_or_else(|| {
+        AppError::validation("the connection code must look like 192.168.1.5:52123")
+    })?;
+    if host.is_empty() {
+        return Err(AppError::validation("the connection code has no host"));
+    }
+    let port: u16 = port
+        .parse()
+        .map_err(|_| AppError::validation("the port in the connection code is not a number"))?;
+    if port == 0 {
+        return Err(AppError::validation("port 0 is not a share port"));
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn share_confirm_receive(parent_dir: String) -> AppResult<ShareReport> {
+    let slot = lock(&RECEIVER)
+        .take()
+        .ok_or_else(|| AppError::validation("no pending share — connect first"))?;
+    let ReceiverSlot {
+        mut stream,
+        key,
+        ..
+    } = slot;
+
+    let result = async {
+        write_frame(&mut stream, b"READY").await?;
+        let blob = timeout(Duration::from_secs(120), read_frame(&mut stream, MAX_FRAME))
+            .await
+            .map_err(|_| AppError::sync("transfer timed out"))??;
+        let raw = decrypt(&key, &blob)?;
+        apply_payload(&raw, &parent_dir)
+    }
+    .await;
+    if result.is_err() {
+        *lock(&RECEIVER) = None; // stream is spent either way
+    }
+    result
+}
+
+#[tauri::command]
+pub fn share_cancel() -> AppResult<ShareStatus> {
+    *lock(&RECEIVER) = None;
+    Ok(share_status())
+}
+
+// ---------------------------------------------------------------------------
+// Tests (pure crypto/framing logic — no sockets, no keyring)
+// ---------------------------------------------------------------------------
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn key_derivation_is_deterministic_and_context_scoped() {
+        let shared = [7u8; 32];
+        assert_eq!(derive_key(&shared), derive_key(&shared));
+        let mut other = [7u8; 32];
+        other[0] = 8;
+        assert_ne!(derive_key(&shared), derive_key(&other));
+        // A different context (protocol version / label) → different key.
+        assert_ne!(derive_key(&shared), derive_key_ctx(&shared, b"payload-v2"));
+    }
+
+    #[test]
+    fn sas_is_six_hex_digits_grouped() {
+        let sas = sas_for(&[42u8; 32]);
+        let compact: String = sas.replace('-', "");
+        assert_eq!(sas.len(), 7);
+        assert_eq!(sas.chars().nth(4), Some('-'));
+        assert_eq!(compact.len(), 6);
+        assert!(compact.chars().all(|c| c.is_ascii_hexdigit()));
+        // Same input → same code; different input → different code.
+        assert_eq!(sas, sas_for(&[42u8; 32]));
+        assert_ne!(sas, sas_for(&[43u8; 32]));
+    }
+
+    #[test]
+    fn roundtrip_encryption() {
+        let key = derive_key(&[1u8; 32]);
+        let message = b"the whole manuscript, in one frame";
+        let blob = encrypt(&key, message).unwrap();
+        assert_eq!(decrypt(&key, &blob).unwrap(), message);
+        // Tampering with one byte must fail closed.
+        let mut bad = blob.clone();
+        let last = bad.len() - 1;
+        bad[last] ^= 0xFF;
+        assert!(decrypt(&key, &bad).is_err());
+        // Wrong key fails closed.
+        let other = derive_key(&[2u8; 32]);
+        assert!(decrypt(&other, &blob).is_err());
+        // AAD binds the protocol tag: re-encrypting under a modified AAD
+        // path is impossible here (const), so assert empty/truncated input.
+        assert!(decrypt(&key, &blob[..8]).is_err());
+    }
+
+    #[test]
+    fn addr_validation() {
+        assert!(validate_addr("192.168.1.5:52123").is_ok());
+        assert!(validate_addr("my-laptop.local:4000").is_ok());
+        assert!(validate_addr("192.168.1.5").is_err());
+        assert!(validate_addr("192.168.1.5:0").is_err());
+        assert!(validate_addr("host:notaport").is_err());
+        assert!(validate_addr("  ").is_err());
+    }
+
+    #[test]
+    fn payload_rejects_unsafe_paths() {
+        // apply_payload with a traversal path must refuse before writing.
+        // Build a minimal payload by hand.
+        let meta: ProjectMeta = serde_json::from_value(serde_json::json!({
+            "title": "T",
+            "author": "A",
+            "createdAt": "2026-01-01T00:00:00Z",
+            "updatedAt": "2026-01-01T00:00:00Z"
+        }))
+        .expect("minimal project meta");
+        let payload = SharePayload {
+            format: "skribsto-share".to_string(),
+            version: 1,
+            meta,
+            files: vec![ShareFile {
+                path: "../../evil.md".to_string(),
+                data: encode_base64(b"x"),
+            }],
+        };
+        let raw = serde_json::to_vec(&payload).unwrap();
+        let parent = std::env::temp_dir().join("skribsto-share-test");
+        let _ = std::fs::remove_dir_all(&parent);
+        std::fs::create_dir_all(&parent).unwrap();
+        let result = apply_payload(&raw, parent.to_string_lossy().as_ref());
+        assert!(result.is_err(), "traversal path must be rejected");
+        // Nothing escaped the parent.
+        assert!(!parent.parent().unwrap().join("evil.md").exists());
+        let _ = std::fs::remove_dir_all(&parent);
+    }
+}

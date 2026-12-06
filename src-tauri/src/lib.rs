@@ -191,6 +191,12 @@ pub fn run() {
             commands::storage::get_storage_status,
             commands::storage::push_storage_bundle,
             commands::storage::pull_storage_bundle,
+            commands::share::share_start,
+            commands::share::share_stop,
+            commands::share::share_status,
+            commands::share::share_connect,
+            commands::share::share_confirm_receive,
+            commands::share::share_cancel,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Skribsto");

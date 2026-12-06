@@ -6,6 +6,7 @@ import {
   CloudOff,
   Download,
   Loader,
+  PlugZap,
   RefreshCw,
   Trash2,
   UploadCloud,
@@ -24,8 +25,18 @@ import {
   pushStorageBundle,
   saveStorageS3,
   saveStorageWebdav,
+  shareCancel,
+  shareConfirmReceive,
+  shareConnect,
+  shareStart,
+  shareStatus,
+  shareStop,
 } from "../../lib/tauri";
-import type { StorageProviderState, StorageStatus } from "../../types";
+import type {
+  ShareStatus,
+  StorageProviderState,
+  StorageStatus,
+} from "../../types";
 
 function formatWhen(iso: string): string {
   const date = new Date(iso);
@@ -190,14 +201,124 @@ export function SyncDialog({
     }
   };
 
+  // ---- device sharing (encrypted Wi-Fi) --------------------------------
+  const [share, setShare] = useState<ShareStatus | null>(null);
+  const [shareBusy, setShareBusy] = useState<string | null>(null);
+  const [shareAddr, setShareAddr] = useState("");
+
+  const refreshShare = async () => {
+    try {
+      setShare(await shareStatus());
+    } catch {
+      /* status is best-effort while polling */
+    }
+  };
+
+  // Poll while a session exists on either side.
+  useEffect(() => {
+    if (!open) return;
+    if (!(share?.senderActive || share?.receiverActive)) return;
+    const id = setInterval(() => void refreshShare(), 600);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, share?.senderActive, share?.receiverActive]);
+
+  const startShare = async () => {
+    if (!current) return;
+    setShareBusy("start");
+    try {
+      setShare(await shareStart(current.root));
+    } catch (err) {
+      toast("error", String(err));
+    } finally {
+      setShareBusy(null);
+    }
+  };
+
+  const stopShare = async () => {
+    setShareBusy("stop");
+    try {
+      setShare(await shareStop());
+      toast("success", t("share.stopped"));
+    } catch (err) {
+      toast("error", String(err));
+    } finally {
+      setShareBusy(null);
+    }
+  };
+
+  const connectShare = async () => {
+    setShareBusy("connect");
+    try {
+      const result = await shareConnect(shareAddr.trim());
+      setShare({
+        senderActive: false,
+        receiverActive: true,
+        phase: null,
+        address: result.address,
+        sas: result.sas,
+        error: null,
+        files: 0,
+        bytes: 0,
+      });
+    } catch (err) {
+      toast("error", String(err));
+    } finally {
+      setShareBusy(null);
+    }
+  };
+
+  const cancelShare = async () => {
+    setShareBusy("cancel");
+    try {
+      setShare(await shareCancel());
+    } catch (err) {
+      toast("error", String(err));
+    } finally {
+      setShareBusy(null);
+    }
+  };
+
+  const confirmReceive = async () => {
+    setShareBusy("confirm");
+    try {
+      const picked = await openFolderDialog({
+        directory: true,
+        multiple: false,
+        title: t("share.pickFolder"),
+      });
+      if (typeof picked !== "string" || !picked) {
+        setShareBusy(null);
+        return;
+      }
+      const report = await shareConfirmReceive(picked);
+      toast(
+        "success",
+        `${t("share.received")} — ${report.files} · ${formatBytes(report.bytes)}`,
+      );
+      setShare(await shareStatus());
+      if (report.root) {
+        onOpenChange(false);
+        void useProject.getState().open(report.root);
+      }
+    } catch (err) {
+      toast("error", String(err));
+      void refreshShare();
+    } finally {
+      setShareBusy(null);
+    }
+  };
+
   useEffect(() => {
     if (!open) return;
     setConfirmDisconnect(false);
     setEditing(null);
     setConfirmClear(null);
     setPullConfirm(false);
+    setShareAddr("");
     void load(current?.root ?? null);
     void refreshStorage();
+    void refreshShare();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, current?.root, load]);
 
@@ -806,6 +927,184 @@ export function SyncDialog({
                   {t("storage.noProvider")}
                 </p>
               )}
+            </div>
+          ) : null}
+          {isTauri() ? (
+            <div className="mt-4 space-y-3 border-t border-edge pt-3">
+              <p className="label-caps text-faint">{t("share.title")}</p>
+              <p className="text-[10px] leading-4 text-faint">
+                {t("share.hint")}
+              </p>
+
+              {/* ---- sender side ---- */}
+              <div className="rounded border border-edge bg-layer-2 px-3 py-2 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="flex min-w-0 items-center gap-1.5 truncate text-xs text-ink">
+                    <UploadCloud
+                      size={13}
+                      strokeWidth={1.75}
+                      className="shrink-0 text-faint"
+                      aria-hidden
+                    />
+                    {t("share.send")}
+                  </p>
+                  {share?.senderActive ? (
+                    <button
+                      type="button"
+                      className="btn-ghost !px-2 !py-1 text-[11px] disabled:opacity-50"
+                      disabled={shareBusy !== null}
+                      onClick={() => void stopShare()}
+                    >
+                      {t("share.stop")}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn-primary !px-2.5 !py-1 text-[11px] disabled:opacity-50"
+                      disabled={shareBusy !== null || !current}
+                      onClick={() => void startShare()}
+                    >
+                      {shareBusy === "start" ? (
+                        <Loader
+                          className="h-3 w-3 animate-spin"
+                          aria-hidden
+                        />
+                      ) : null}
+                      <span className="ml-1">{t("share.send")}</span>
+                    </button>
+                  )}
+                </div>
+
+                {share?.senderActive ? (
+                  <div className="space-y-1.5">
+                    <div className="rounded border border-edge bg-layer px-2.5 py-1.5">
+                      <p className="label-caps text-faint">
+                        {t("share.address")}
+                      </p>
+                      <p className="select-all break-all font-mono text-xs text-ink">
+                        {share.address ?? "…"}
+                      </p>
+                    </div>
+                    <p className="text-[10px] text-faint">
+                      {t("share.addressHint")}
+                    </p>
+                    {share.sas ? (
+                      <div className="rounded border border-edge bg-layer px-2.5 py-1.5 text-center">
+                        <p className="label-caps text-faint">
+                          {t("share.sas")}
+                        </p>
+                        <p className="select-all font-mono text-base tracking-[0.3em] text-ink">
+                          {share.sas}
+                        </p>
+                      </div>
+                    ) : null}
+                    <p className="text-[10px] leading-4 text-muted">
+                      {share.phase === "listening"
+                        ? t("share.waiting")
+                        : share.phase === "waitingConfirm"
+                          ? t("share.waitConfirm")
+                          : share.phase === "sending"
+                            ? t("share.sending")
+                            : share.phase === "done"
+                              ? `${t("share.done")} — ${share.files} · ${formatBytes(share.bytes)}`
+                              : share.phase === "error"
+                                ? `${t("share.failed")}: ${share.error ?? ""}`
+                                : null}
+                    </p>
+                    {share.phase === "waitingConfirm" ? (
+                      <p className="text-[10px] leading-4 text-faint">
+                        {t("share.sasHint")}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+
+              {/* ---- receiver side ---- */}
+              <div className="rounded border border-edge bg-layer-2 px-3 py-2 space-y-2">
+                <p className="flex min-w-0 items-center gap-1.5 truncate text-xs text-ink">
+                  <PlugZap
+                    size={13}
+                    strokeWidth={1.75}
+                    className="shrink-0 text-faint"
+                    aria-hidden
+                  />
+                  {t("share.receive")}
+                </p>
+                {share?.receiverActive ? (
+                  <div className="space-y-2">
+                    <div className="rounded border border-edge bg-layer px-2.5 py-1.5 text-center">
+                      <p className="label-caps text-faint">
+                        {t("share.sas")}
+                      </p>
+                      <p className="select-all font-mono text-base tracking-[0.3em] text-ink">
+                        {share.sas ?? "…"}
+                      </p>
+                    </div>
+                    <p className="text-[10px] leading-4 text-faint">
+                      {t("share.sasHint")}
+                    </p>
+                    <div className="flex justify-end gap-2">
+                      <button
+                        type="button"
+                        className="btn-ghost !px-2.5 !py-1 text-xs disabled:opacity-50"
+                        disabled={shareBusy !== null}
+                        onClick={() => void cancelShare()}
+                      >
+                        {t("share.cancel")}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-primary !px-3 !py-1 text-xs disabled:opacity-50"
+                        disabled={shareBusy !== null}
+                        onClick={() => void confirmReceive()}
+                      >
+                        {shareBusy === "confirm" ? (
+                          <Loader
+                            className="h-3.5 w-3.5 animate-spin"
+                            aria-hidden
+                          />
+                        ) : (
+                          <Download className="h-3.5 w-3.5" aria-hidden />
+                        )}
+                        <span className="ml-1">{t("share.confirm")}</span>
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-end gap-2">
+                    <label className="block min-w-0 flex-1">
+                      <span className="label-caps">
+                        {t("share.addrLabel")}
+                      </span>
+                      <input
+                        value={shareAddr}
+                        onChange={(e) => setShareAddr(e.target.value)}
+                        placeholder="192.168.1.5:52123"
+                        autoComplete="off"
+                        spellCheck={false}
+                        className="mt-1 w-full input px-2.5 py-1.5 font-mono text-xs text-ink"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      className="btn-primary shrink-0 !px-3 !py-1.5 text-xs disabled:opacity-50"
+                      disabled={shareBusy !== null || !shareAddr.trim()}
+                      onClick={() => void connectShare()}
+                    >
+                      {shareBusy === "connect" ? (
+                        <Loader
+                          className="h-3.5 w-3.5 animate-spin"
+                          aria-hidden
+                        />
+                      ) : (
+                        <PlugZap className="h-3.5 w-3.5" aria-hidden />
+                      )}
+                      <span className="ml-1">{t("share.connect")}</span>
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           ) : null}
           </>

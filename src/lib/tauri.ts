@@ -53,6 +53,9 @@ import type {
   RecentProject,
   ReindexReport,
   SaveOutcome,
+  ShareConnectResult,
+  ShareReport,
+  ShareStatus,
   SearchEverythingHit,
   SearchHit,
   SnapshotDetail,
@@ -1191,4 +1194,37 @@ export async function pullStorageBundle(
   root: string,
 ): Promise<StorageSyncReport> {
   return invoke<StorageSyncReport>("pull_storage_bundle", { root });
+}
+
+// ---------------------------------------------------------------------------
+// Device sharing (encrypted Wi-Fi transfer)
+// ---------------------------------------------------------------------------
+
+/** Starts a one-shot listener; returns the status with the connection code. */
+export async function shareStart(root: string): Promise<ShareStatus> {
+  return invoke<ShareStatus>("share_start", { root });
+}
+
+export async function shareStop(): Promise<ShareStatus> {
+  return invoke<ShareStatus>("share_stop");
+}
+
+export async function shareStatus(): Promise<ShareStatus> {
+  return invoke<ShareStatus>("share_status");
+}
+
+/** Key exchange only — returns the SAS; nothing is applied until confirm. */
+export async function shareConnect(addr: string): Promise<ShareConnectResult> {
+  return invoke<ShareConnectResult>("share_connect", { addr });
+}
+
+/** Sends READY, receives + decrypts, writes a fresh project folder. */
+export async function shareConfirmReceive(
+  parentDir: string,
+): Promise<ShareReport> {
+  return invoke<ShareReport>("share_confirm_receive", { parentDir });
+}
+
+export async function shareCancel(): Promise<ShareStatus> {
+  return invoke<ShareStatus>("share_cancel");
 }

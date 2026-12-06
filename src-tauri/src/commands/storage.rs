@@ -399,13 +399,13 @@ async fn webdav_mkcol_chain(client: &Client, cfg: &WebdavCfg, path: &str) -> App
 // S3 (SigV4) helpers
 // ---------------------------------------------------------------------------
 
-fn sha256_bytes(bytes: &[u8]) -> [u8; 32] {
+pub(crate) fn sha256_bytes(bytes: &[u8]) -> [u8; 32] {
     let mut hasher = Sha256::new();
     hasher.update(bytes);
     hasher.finalize().into()
 }
 
-fn hex_encode(bytes: &[u8]) -> String {
+pub(crate) fn hex_encode(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
@@ -563,7 +563,7 @@ fn skip_file(name: &str) -> bool {
 /// Relative path → absolute, refusing anything that escapes the root.
 /// A manifest is untrusted input: `..`, absolute paths, and empty paths
 /// must never reach the filesystem.
-fn safe_join(root: &Path, rel: &str) -> Option<PathBuf> {
+pub(crate) fn safe_join(root: &Path, rel: &str) -> Option<PathBuf> {
     if rel.is_empty() {
         return None;
     }
@@ -587,7 +587,7 @@ fn safe_join(root: &Path, rel: &str) -> Option<PathBuf> {
 }
 
 /// All bundle files: (relative path with `/`, absolute path, len).
-fn walk_bundle(root: &Path) -> AppResult<Vec<(String, PathBuf, u64)>> {
+pub(crate) fn walk_bundle(root: &Path) -> AppResult<Vec<(String, PathBuf, u64)>> {
     let mut out = Vec::new();
     walk_into(root, root, &mut out)?;
     out.sort_by(|a, b| a.0.cmp(&b.0));
