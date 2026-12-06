@@ -101,6 +101,113 @@ fn slug(raw: &str) -> String {
     out
 }
 
+// ---------------------------------------------------------------------------
+// Citations (item 14): `[@key]` markers resolved against the project's
+// citation list (settings key `citations`), plus a References section.
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, serde::Deserialize)]
+struct Citation {
+    key: String,
+    #[serde(default)]
+    author: String,
+    #[serde(default)]
+    title: String,
+    #[serde(default)]
+    year: String,
+    #[serde(default)]
+    publisher: String,
+}
+
+fn load_citations(root: &Path) -> Vec<Citation> {
+    let Ok(conn) = project::open_project_conn(root) else {
+        return Vec::new();
+    };
+    let Ok(raw) = conn.query_row(
+        "SELECT value FROM settings WHERE key = 'citations'",
+        [],
+        |row| row.get::<_, String>(0),
+    ) else {
+        return Vec::new();
+    };
+    serde_json::from_str(&raw).unwrap_or_default()
+}
+
+fn format_citation(citation: &Citation) -> String {
+    let mut out = String::new();
+    if !citation.author.is_empty() {
+        out.push_str(citation.author.trim());
+    }
+    if !citation.year.is_empty() {
+        if !out.is_empty() {
+            out.push(' ');
+        }
+        out.push('(');
+        out.push_str(citation.year.trim());
+        out.push(')');
+    }
+    if !citation.title.is_empty() {
+        if !out.is_empty() {
+            out.push_str(". ");
+        }
+        out.push_str(citation.title.trim().trim_end_matches('.'));
+        out.push('.');
+    }
+    if !citation.publisher.is_empty() {
+        if !out.is_empty() {
+            out.push(' ');
+        }
+        out.push_str(citation.publisher.trim());
+    }
+    if out.is_empty() {
+        citation.key.clone()
+    } else {
+        out
+    }
+}
+
+/// Replace `[@key]` markers with the formatted citation. Unknown keys are
+/// left untouched so a missing entry is visible instead of silent.
+fn apply_citation_keys(text: &str, map: &std::collections::HashMap<String, String>) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(start) = rest.find("[@") {
+        let after = &rest[start + 2..];
+        if let Some(end) = after.find(']') {
+            let key = &after[..end];
+            let plausible = !key.is_empty()
+                && key.len() <= 64
+                && key.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-' || c == ':');
+            if plausible {
+                if let Some(formatted) = map.get(key) {
+                    out.push_str(&rest[..start]);
+                    out.push_str(formatted);
+                    rest = &after[end + 1..];
+                    continue;
+                }
+            }
+        }
+        out.push_str(&rest[..start + 2]);
+        rest = after;
+    }
+    out.push_str(rest);
+    out
+}
+
+fn citations_section(map: &std::collections::HashMap<String, String>) -> String {
+    if map.is_empty() {
+        return String::new();
+    }
+    let mut out = String::from("\n\n## References\n\n");
+    for formatted in map.values() {
+        out.push_str("- ");
+        out.push_str(formatted);
+        out.push('\n');
+    }
+    out
+}
+
 fn render_markdown(meta: &ProjectMeta, docs: &[&Document], bodies: &[String]) -> String {
     let mut out = format!("# {}\n\n", meta.title);
     if !meta.author.trim().is_empty() {
@@ -693,7 +800,24 @@ pub fn export_manuscript(
     if picked.is_empty() {
         return Err(AppError::validation("there is nothing to export yet"));
     }
-    let bodies = bodies(&root_path, &picked)?;
+    let mut bodies = bodies(&root_path, &picked)?;
+
+    // Item 14 — resolve [@key] citation markers everywhere, then append a
+    // References section to the end of the book (all prose formats share
+    // this tail, including the serialization package's last file).
+    let citations = load_citations(&root_path);
+    if !citations.is_empty() {
+        let mut map = std::collections::HashMap::new();
+        for citation in &citations {
+            map.insert(citation.key.clone(), format_citation(citation));
+        }
+        for body in &mut bodies {
+            *body = apply_citation_keys(body, &map);
+        }
+        if let Some(last) = bodies.last_mut() {
+            last.push_str(&citations_section(&map));
+        }
+    }
 
     // Scene exports are named after the scene; book exports after the book.
     let stem = if scope == "scene" {
@@ -1332,5 +1456,57 @@ mod tests {
         let text = files.iter().find(|f| f.path == "manuscript/chapter-01.md").unwrap();
         assert!(text.content.contains("# One"));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod citation_tests {
+    use super::*;
+    use std::collections::HashMap;
+
+    fn map() -> HashMap<String, String> {
+        let mut map = HashMap::new();
+        map.insert(
+            "smith2020".to_string(),
+            format_citation(&Citation {
+                key: "smith2020".into(),
+                author: "Smith, J.".into(),
+                title: "On Writing".into(),
+                year: "2020".into(),
+                publisher: "Acme Press".into(),
+            }),
+        );
+        map
+    }
+
+    #[test]
+    fn resolves_markers_and_keeps_unknown() {
+        let text = "As shown [@smith2020] and also [@missing2021].";
+        let out = apply_citation_keys(text, &map());
+        assert!(out.contains("Smith, J. (2020). On Writing. Acme Press."));
+        assert!(!out.contains("[@smith2020]"));
+        assert!(out.contains("[@missing2021]"), "unknown keys stay visible");
+    }
+
+    #[test]
+    fn ignores_malformed_markers() {
+        let text = "nested [[@x]] and unclosed [@bad";
+        let out = apply_citation_keys(text, &map());
+        assert_eq!(out, text);
+    }
+
+    #[test]
+    fn formats_and_sections() {
+        let formatted = format_citation(&Citation {
+            key: "k".into(),
+            author: "Doe, A.".into(),
+            title: "A Title.".into(),
+            year: "1999".into(),
+            publisher: String::new(),
+        });
+        assert_eq!(formatted, "Doe, A. (1999). A Title.");
+        let section = citations_section(&map());
+        assert!(section.contains("## References"));
+        assert!(citations_section(&HashMap::new()).is_empty());
     }
 }

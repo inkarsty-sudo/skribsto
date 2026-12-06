@@ -218,7 +218,8 @@ add-to-dictionary) shipped first as the priority item — see PR #49.
 5. Collaborator roles (owner / commenter / editor)
 6. ✅ Read-aloud (Web Speech API) — PR #50
 7. ✅ Word sprints (25-min timer, personal best) — PR #51
-8. Idea inbox + global capture hotkey (tray)
+8. ✅ Idea inbox + global capture hotkey — per-project list,
+    mod+shift+i + OS-global Ctrl/Cmd+Alt+I (tray deferred) — PR #60
 9. Offline thesaurus in the selection bubble — PR #52
 10. ✅ Customizable keyboard shortcuts — rebindable global
     actions (save, export, sync, palette, zen, typewriter, focus,
@@ -227,12 +228,14 @@ add-to-dictionary) shipped first as the priority item — see PR #49.
 12. ✅ Series arc dashboard (extends Universe) — updated_at on
     each linked book + totals strip + word-share bars — PR #59
 13. Bilingual side-by-side view
-14. Citation manager (BibTeX / Zotero import)
+14. ✅ Citation manager — BibTeX import, [@key] markers,
+    References section in every export — PR #60
 15. ✅ Print PDF master — trim-size @page CSS + running heads
     (book title) in the PDF print flow — PR #59
 16. ✅ Serialization export — numbered .md files per outline
     document as a .zip (Substack/Wattpad) — PR #58
-17. Anthology / comp builder across linked projects
+17. ✅ Anthology / comp builder — pick chapters from linked
+    books, assemble into one new document — PR #60
 18. Voice-per-character AI check (extends the consistency audit)
 19. ✅ Prompt & AI-profile sharing — export/import ships (PR #53);
     GitHub-URL install still planned

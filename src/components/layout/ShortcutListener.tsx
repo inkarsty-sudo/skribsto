@@ -40,6 +40,9 @@ function runAction(id: string): void {
     case "focus":
       ui.setFocus(!ui.focus);
       break;
+    case "inbox":
+      useUI.getState().setInboxOpen(true);
+      return;
     case "theme":
       ui.cycleTheme();
       break;
