@@ -10,6 +10,7 @@
  */
 import { BubbleMenu } from "@tiptap/react";
 import type { Editor } from "@tiptap/core";
+import { useState } from "react";
 import {
   AlignLeft,
   Briefcase,
@@ -19,6 +20,7 @@ import {
   Gauge,
   HeartPulse,
   ListChecks,
+  ListTree,
   Maximize2,
   MessageSquareQuote,
   Minimize2,
@@ -29,6 +31,7 @@ import {
   Wind,
 } from "lucide-react";
 import { useI18n } from "../../lib/i18n";
+import { loadThesaurus, synonymsFor } from "../../lib/thesaurus";
 import type { TransformAction } from "../../types";
 
 const ACTIONS: {
@@ -63,6 +66,89 @@ interface Props {
 
 export function AiBubbleMenu({ editor, busy, onAction }: Props) {
   const { t } = useI18n();
+  const [synState, setSynState] = useState<
+    { phase: "idle" } | { phase: "loading" } | { phase: "list"; words: string[] }
+  >({ phase: "idle" });
+
+  const openSynonyms = async () => {
+    const { from, to } = editor.state.selection;
+    const phrase = editor.state.doc.textBetween(from, to, " ");
+    setSynState({ phase: "loading" });
+    try {
+      const dict = await loadThesaurus();
+      const words = synonymsFor(dict, phrase);
+      setSynState({ phase: "list", words });
+    } catch {
+      setSynState({ phase: "list", words: [] });
+    }
+  };
+
+  const replaceSelection = (word: string) => {
+    const { from, to } = editor.state.selection;
+    editor.chain().focus().insertContentAt({ from, to }, word).run();
+    setSynState({ phase: "idle" });
+  };
+
+  if (synState.phase !== "idle") {
+    return (
+      <BubbleMenu
+        editor={editor}
+        shouldShow={({ state }) => {
+          if (busy) return false;
+          return !state.selection.empty;
+        }}
+        tippyOptions={{ placement: "top", duration: 120, theme: "skribsto" }}
+        className="ai-bubble"
+      >
+        <div className="flex max-w-[300px] flex-col gap-0.5">
+          <div className="flex items-center gap-1 px-1">
+            <span className="min-w-0 flex-1 truncate text-[11px] font-medium text-muted">
+              {editor.state.doc.textBetween(
+                editor.state.selection.from,
+                editor.state.selection.to,
+                " ",
+              )}
+            </span>
+            <button
+              type="button"
+              className="ai-bubble-btn !px-1"
+              title={t("spell.close")}
+              aria-label={t("spell.close")}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => setSynState({ phase: "idle" })}
+            >
+              <span aria-hidden="true">×</span>
+            </button>
+          </div>
+          {synState.phase === "loading" ? (
+            <p className="px-1 text-[11px] text-faint">
+              {t("bubble.synonymsLoading")}
+            </p>
+          ) : synState.words.length === 0 ? (
+            <p className="px-1 text-[11px] text-faint">
+              {t("bubble.synonymsNone")}
+            </p>
+          ) : (
+            <ul className="max-h-40 overflow-y-auto">
+              {synState.words.map((word) => (
+                <li key={word}>
+                  <button
+                    type="button"
+                    className="block w-full truncate rounded px-1.5 py-0.5 text-left text-[11px] text-ink hover:bg-layer-2"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => replaceSelection(word)}
+                  >
+                    {word}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </BubbleMenu>
+    );
+  }
+
   return (
     <BubbleMenu
       editor={editor}
@@ -74,6 +160,18 @@ export function AiBubbleMenu({ editor, busy, onAction }: Props) {
       className="ai-bubble"
     >
       <div className="flex max-w-[368px] flex-wrap items-center gap-0.5">
+        <button
+          type="button"
+          className="ai-bubble-btn !px-1.5"
+          title={t("bubble.synonyms")}
+          aria-label={t("bubble.synonyms")}
+          disabled={busy}
+          // Mousedown would collapse the selection before we read it.
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => void openSynonyms()}
+        >
+          <ListTree size={13} strokeWidth={1.75} aria-hidden="true" />
+        </button>
         <Wand2
           size={13}
           strokeWidth={1.75}
