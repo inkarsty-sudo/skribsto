@@ -66,6 +66,23 @@ export function docIgnoresFor(docId: string): Set<string> {
   return readDocIgnores(docId);
 }
 
+/**
+ * "Ignore once" — a single occurrence, session-only and never persisted.
+ * Keyed by the occurrence's document position: edits elsewhere may shift
+ * it (the word then simply re-flags), which is the honest cost of an
+ * instance-scoped, non-destructive ignore.
+ */
+const onceIgnoreCache = new Map<string, Set<number>>();
+
+export function onceIgnoresFor(docId: string): Set<number> {
+  let hit = onceIgnoreCache.get(docId);
+  if (!hit) {
+    hit = new Set();
+    onceIgnoreCache.set(docId, hit);
+  }
+  return hit;
+}
+
 function persistDocIgnores(docId: string, words: Set<string>): void {
   try {
     window.localStorage.setItem(
@@ -97,6 +114,8 @@ interface SpellState {
   setLanguage: (root: string, lang: string) => Promise<void>;
   ignore: (root: string, word: string) => Promise<void>;
   ignoreHere: (docId: string, word: string) => void;
+  /** Silence exactly one occurrence for this session. */
+  ignoreOnce: (docId: string, from: number) => void;
   clearIgnores: (root: string) => Promise<void>;
   setIssues: (docId: string, issues: SpellIssue[]) => void;
   clearIssues: (docId: string) => void;
@@ -248,6 +267,15 @@ export const useSpellStore = create<SpellState>((set, get) => ({
     persistDocIgnores(docId, words);
     set({ popover: null });
     if (!already) set({ generation: get().generation + 1 });
+  },
+
+  ignoreOnce: (docId, from) => {
+    if (!docId || from < 0) return;
+    const once = onceIgnoresFor(docId);
+    const added = !once.has(from);
+    once.add(from);
+    set({ popover: null });
+    if (added) set({ generation: get().generation + 1 });
   },
 
   setIssues: (docId, issues) => {

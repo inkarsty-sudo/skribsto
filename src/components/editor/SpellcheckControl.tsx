@@ -1,22 +1,17 @@
 /**
  * The spellcheck control in the editor header: enable toggle, the current
- * document's misspellings with click-to-fix suggestions (or ignore here /
- * add to dictionary), dictionary language picker (every pair ships inside
- * the app — see src/assets/dictionaries), dictionary status and the
- * personal-dictionary escape hatch.
+ * document's misspellings (click a word → the suggestions popover with
+ * ignore-once / add-to-dictionary), dictionary language picker (every
+ * pair ships inside the app — see src/assets/dictionaries), dictionary
+ * status and the personal-dictionary escape hatch.
  */
 import { useEffect, useRef, useState } from "react";
 import { Check, SpellCheck } from "lucide-react";
 import { useI18n } from "../../lib/i18n";
-import {
-  SPELL_LANGS,
-  matchCase,
-  spellContext,
-  wordsIn,
-} from "../../lib/spellcheck";
+import { SPELL_LANGS } from "../../lib/spellcheck";
 import { useProject } from "../../stores/projectStore";
 import { useSpellStore } from "../../stores/spellStore";
-import { getView } from "./viewRegistry";
+import { SpellIssuesList } from "./SpellIssuesList";
 
 export function SpellcheckControl() {
   const { t } = useI18n();
@@ -32,8 +27,6 @@ export function SpellcheckControl() {
   const setEnabled = useSpellStore((s) => s.setEnabled);
   const setLanguage = useSpellStore((s) => s.setLanguage);
   const clearIgnores = useSpellStore((s) => s.clearIgnores);
-  const ignoreHere = useSpellStore((s) => s.ignoreHere);
-  const ignore = useSpellStore((s) => s.ignore);
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -52,34 +45,6 @@ export function SpellcheckControl() {
       document.removeEventListener("keydown", onKey);
     };
   }, [open]);
-
-  /** Top corrections for a flagged word, straight from the dictionary. */
-  const suggestionsFor = (word: string): string[] => {
-    const typo = spellContext.current.typo;
-    if (!typo) return [];
-    return typo.suggest(word, 6).filter((s) => s.toLowerCase() !== word).slice(0, 3);
-  };
-
-  /** Replace every occurrence of the word in the open document. */
-  const replaceAll = (word: string, suggestion: string) => {
-    if (!selectedId) return;
-    const view = getView(selectedId);
-    if (!view) return;
-    const spans: Array<{ from: number; to: number; word: string }> = [];
-    view.state.doc.descendants((node, pos) => {
-      if (!node.isText) return true;
-      for (const span of wordsIn(node.text ?? "", pos, () => false)) {
-        if (span.word.toLowerCase() === word) spans.push(span);
-      }
-      return true;
-    });
-    if (spans.length === 0) return;
-    let tr = view.state.tr;
-    for (const span of spans.reverse()) {
-      tr = tr.insertText(matchCase(span.word, suggestion), span.from, span.to);
-    }
-    view.dispatch(tr);
-  };
 
   return (
     <div className="relative" ref={rootRef}>
@@ -111,65 +76,7 @@ export function SpellcheckControl() {
               <p className="label-caps truncate px-1.5 pb-1 pt-2">
                 {t("spell.issues").replace("{n}", String(issues?.length ?? 0))}
               </p>
-              {(issues?.length ?? 0) === 0 ? (
-                <p className="px-1.5 text-[11px] text-faint">
-                  {t("spell.noIssues")}
-                </p>
-              ) : (
-                <ul className="max-h-36 overflow-y-auto">
-                  {(issues ?? []).map((issue) => (
-                    <li
-                      key={issue.word}
-                      className="rounded px-1.5 py-1 hover:bg-layer-2"
-                    >
-                      <div className="flex items-baseline gap-1.5">
-                        <span className="min-w-0 flex-1 truncate text-sm text-danger">
-                          {issue.word}
-                        </span>
-                        <span className="shrink-0 text-[10px] text-faint">
-                          ×{issue.count}
-                        </span>
-                      </div>
-                      {suggestionsFor(issue.word).length > 0 && (
-                        <div className="mt-0.5 flex flex-wrap gap-1">
-                          {suggestionsFor(issue.word).map((suggestion) => (
-                            <button
-                              key={suggestion}
-                              type="button"
-                              className="chip !px-1.5 !py-0.5 text-[11px]"
-                              onClick={() =>
-                                replaceAll(issue.word, suggestion)
-                              }
-                            >
-                              {suggestion}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                      <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5">
-                        <button
-                          type="button"
-                          className="text-[11px] text-muted hover:text-ink"
-                          onClick={() => {
-                            if (selectedId) ignoreHere(selectedId, issue.word);
-                          }}
-                        >
-                          {t("spell.ignoreHere")}
-                        </button>
-                        <button
-                          type="button"
-                          className="text-[11px] text-muted hover:text-ink"
-                          onClick={() => {
-                            if (root) void ignore(root, issue.word);
-                          }}
-                        >
-                          {t("spell.addToDictionary")}
-                        </button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <SpellIssuesList issues={issues ?? []} docId={selectedId} />
             </>
           )}
 

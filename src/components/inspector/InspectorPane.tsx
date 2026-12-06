@@ -5,8 +5,7 @@ import {
   FileText,
   History,
   MessagesSquare,
-  Waves,
-} from "lucide-react";
+  Waves, SpellCheck2 } from "lucide-react";
 import { useProject } from "../../stores/projectStore";
 import { useCodex } from "../../stores/codexStore";
 import { useUI, type InspectorTab } from "../../stores/uiStore";
@@ -17,6 +16,7 @@ import { ProsePanel } from "./ProsePanel";
 import { HistoryPanel } from "./HistoryPanel";
 import { ChatPanel } from "../ai/ChatPanel";
 import type { DocStatus } from "../../types";
+import { SpellTab } from "./SpellTab";
 
 const STATUSES: { value: DocStatus; labelKey: string }[] = [
   { value: "idea", labelKey: "status.idea" },
@@ -28,6 +28,7 @@ const STATUSES: { value: DocStatus; labelKey: string }[] = [
 
 const TAB_DEFS = [
   { value: "page", icon: FileText, labelKey: "inspector.page" },
+  { value: "spelling", icon: SpellCheck2, labelKey: "inspector.spelling" },
   { value: "session", icon: CalendarDays, labelKey: "inspector.session" },
   { value: "prose", icon: Waves, labelKey: "inspector.prose" },
   { value: "history", icon: History, labelKey: "inspector.history" },
@@ -106,6 +107,13 @@ export function InspectorPane() {
             );
           })}
         </Tabs.List>
+
+        <Tabs.Content
+          value="spelling"
+          className={PANEL + " min-h-0 flex-1 overflow-y-auto"}
+        >
+          <SpellTab />
+        </Tabs.Content>
 
         <Tabs.Content value="page" className={PANEL + " min-h-0 flex-1 overflow-y-auto"}>
           {node ? (
