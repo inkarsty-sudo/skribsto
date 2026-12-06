@@ -4,7 +4,7 @@ All notable changes to Skribsto are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); releases follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.7.2] - 2026-12-06
 
 ### Added
 - **Mobile folder picker** — Android (scoped storage) has no usable system
