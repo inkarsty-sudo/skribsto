@@ -70,7 +70,7 @@ pub(crate) fn encode_base64(input: &[u8]) -> String {
     out
 }
 
-fn decode_base64(input: &str) -> AppResult<Vec<u8>> {
+pub(crate) fn decode_base64(input: &str) -> AppResult<Vec<u8>> {
     let mut table = [255u8; 256];
     for (i, ch) in B64.iter().enumerate() {
         table[*ch as usize] = i as u8;
@@ -146,7 +146,7 @@ fn safe_relative(root: &Path, rel: &str) -> AppResult<PathBuf> {
 
 /// Title → folder name: keep letters/digits/space/_-., collapse runs of
 /// dashes, trim, cap length, never return empty.
-fn sanitize_folder_name(title: &str) -> String {
+pub(crate) fn sanitize_folder_name(title: &str) -> String {
     let mut out = String::new();
     let mut last_dash = false;
     for ch in title.chars() {
@@ -169,7 +169,7 @@ fn sanitize_folder_name(title: &str) -> String {
 }
 
 /// First free path under `parent` for `base`, adding -2, -3, … on collision.
-fn unique_dir(parent: &Path, base: &str) -> PathBuf {
+pub(crate) fn unique_dir(parent: &Path, base: &str) -> PathBuf {
     let mut candidate = parent.join(base);
     let mut suffix = 2;
     while candidate.exists() {

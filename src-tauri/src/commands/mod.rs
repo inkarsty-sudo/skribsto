@@ -12,6 +12,7 @@ pub mod plugins;
 pub mod project;
 pub mod publishing;
 pub mod search;
+pub mod share;
 pub mod settings;
 pub mod snapshots;
 pub mod slop;

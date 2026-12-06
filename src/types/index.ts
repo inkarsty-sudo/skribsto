@@ -726,3 +726,34 @@ export interface StorageSyncReport {
   /** When the transfer finished (ms since epoch). */
   at: number;
 }
+
+// ---- device sharing (encrypted Wi-Fi transfer) ----------------------------
+
+/** Live state of a share session (sender or receiver side). */
+export interface ShareStatus {
+  senderActive: boolean;
+  receiverActive: boolean;
+  /** listening | waitingConfirm | sending | done | error (sender). */
+  phase: string | null;
+  /** "host:port" the receiver must dial. */
+  address: string | null;
+  /** Short authentication string — must match on both devices. */
+  sas: string | null;
+  error: string | null;
+  files: number;
+  bytes: number;
+}
+
+/** Result of the key exchange: the SAS both users must compare. */
+export interface ShareConnectResult {
+  sas: string;
+  address: string;
+}
+
+/** Outcome of a received share (root = new project folder). */
+export interface ShareReport {
+  files: number;
+  bytes: number;
+  root: string | null;
+  title: string;
+}
