@@ -97,6 +97,20 @@ export function mdToHtml(markdown: string): string {
       flushAll();
       continue;
     }
+    // Round-trip the two "empty block" spellings htmlToMd emits: a
+    // genuinely empty paragraph (`<p></p>`) and a bare heading (`#`).
+    // Without these rules the markup reloaded as literal text.
+    if (trimmed === "<p></p>") {
+      flushAll();
+      out.push("<p></p>");
+      continue;
+    }
+    const bareHeading = /^(#{1,6})$/.exec(trimmed);
+    if (bareHeading) {
+      flushAll();
+      out.push(`<h${bareHeading[1].length}></h${bareHeading[1].length}>`);
+      continue;
+    }
     const heading = HEADING.exec(trimmed);
     if (heading) {
       flushAll();
@@ -156,28 +170,53 @@ function inlineToMd(el: Node): string {
     if (child.nodeType !== Node.ELEMENT_NODE) return;
     const node = child as Element;
     switch (node.nodeName) {
-      case "STRONG":
-      case "B":
-        out += `**${inlineToMd(node)}**`;
-        break;
-      case "EM":
-      case "I":
-        out += `*${inlineToMd(node)}*`;
-        break;
-      case "CODE":
-        out += "`" + (node.textContent ?? "") + "`";
-        break;
-      case "A":
-        out += `[${inlineToMd(node)}](${node.getAttribute("href") ?? ""})`;
-        break;
-      case "BR":
-        out += "\n";
-        break;
-      default:
-        out += inlineToMd(node);
+    case "STRONG":
+    case "B": {
+      const inner = inlineToMd(node);
+      if (inner) out += `**${inner}**`;
+      break;
+    }
+    case "EM":
+    case "I": {
+      const inner = inlineToMd(node);
+      if (inner) out += `*${inner}*`;
+      break;
+    }
+    case "CODE":
+      out += "`" + (node.textContent ?? "") + "`";
+      break;
+    case "A": {
+      const inner = inlineToMd(node);
+      if (inner)
+        out += `[${inner}](${node.getAttribute("href") ?? ""})`;
+      break;
+    }
+    case "BR":
+      out += "\n";
+      break;
+    case "SPAN": {
+      const cls = node.getAttribute("class") ?? "";
+      // A tracked deletion never reaches the body; a proposed insertion
+      // unwraps to plain text (the sidecar re-applies the marks on load).
+      if (cls.includes("pm-track-delete")) break;
+      out += inlineToMd(node);
+      break;
+    }
+    default:
+      out += inlineToMd(node);
     }
   });
   return out;
+}
+
+/**
+ * A block whose surviving markdown is empty because its only content is
+ * tracked deletions: htmlToMd drops it from the body, and the sidecar
+ * re-creates it on the next load (lib/track.ts keeps this in lockstep —
+ * `blockTag` mirrors exactly which blocks drop here).
+ */
+function deleteOnly(el: Element, inner: string): boolean {
+  return inner === "" && el.querySelector(".pm-track-delete") !== null;
 }
 
 function blockToMd(el: Element): string {
@@ -189,20 +228,28 @@ function blockToMd(el: Element): string {
     case "H5":
     case "H6": {
       const level = Number(el.nodeName[1]);
-      return `${"#".repeat(level)} ${inlineToMd(el)}\n\n`;
+      const inner = inlineToMd(el);
+      if (deleteOnly(el, inner)) return "";
+      return `${"#".repeat(level)} ${inner}\n\n`;
     }
-    case "UL":
-      return (
-        Array.from(el.children)
-          .map((li) => `- ${inlineToMd(li)}`)
-          .join("\n") + "\n\n"
-      );
-    case "OL":
-      return (
-        Array.from(el.children)
-          .map((li, index) => `${index + 1}. ${inlineToMd(li)}`)
-          .join("\n") + "\n\n"
-      );
+    case "UL": {
+      const items: string[] = [];
+      Array.from(el.children).forEach((li) => {
+        const text = inlineToMd(li);
+        if (!deleteOnly(li, text)) items.push(`- ${text}`);
+      });
+      if (items.length === 0) return "";
+      return items.join("\n") + "\n\n";
+    }
+    case "OL": {
+      const items: string[] = [];
+      Array.from(el.children).forEach((li) => {
+        const text = inlineToMd(li);
+        if (!deleteOnly(li, text)) items.push(text);
+      });
+      if (items.length === 0) return "";
+      return items.map((text, index) => `${index + 1}. ${text}`).join("\n") + "\n\n";
+    }
     case "BLOCKQUOTE":
       return (
         inlineToMd(el)
@@ -212,8 +259,11 @@ function blockToMd(el: Element): string {
       );
     case "HR":
       return "* * *\n\n";
-    default:
-      return `${inlineToMd(el)}\n\n`;
+    default: {
+      const inner = inlineToMd(el);
+      if (deleteOnly(el, inner)) return "";
+      return `${inner}\n\n`;
+    }
   }
 }
 

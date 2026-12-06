@@ -8,6 +8,7 @@ import type { DocumentNode } from "../../types";
 import { ManuscriptEditor } from "./ManuscriptEditor";
 import { ReadAloudButton } from "./ReadAloudButton";
 import { SpellcheckControl } from "./SpellcheckControl";
+import { TrackToggle } from "./TrackToggle";
 
 function breadcrumb(nodes: DocumentNode[], node: DocumentNode): string {
   const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -117,6 +118,7 @@ export function ManuscriptPane({ zen = false }: { zen?: boolean }) {
               <div className="flex shrink-0 items-center gap-1">
                 <ReadAloudButton />
                 <SpellcheckControl />
+                <TrackToggle />
                 <DetectorToggle />
               </div>
             </div>
