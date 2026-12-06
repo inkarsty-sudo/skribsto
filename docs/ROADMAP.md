@@ -245,6 +245,15 @@ add-to-dictionary) shipped first as the priority item — see PR #49.
 30. LaTeX/pandoc recipe generator — *covered by roadmap item 79*
 31. Conversation export (MD) — *covered by roadmap item 67*
 32. Style DNA extraction wizard — *covered by roadmap item 68*
+33. ✅ Cloud storage providers — whole-book bundle sync to WebDAV
+    (Nextcloud, Box, …) and S3-compatible services (Backblaze B2,
+    Cloudflare R2, Wasabi, DigitalOcean, MinIO), connection-tested
+    before saving, credentials in the keyring
+34. Google Drive / Dropbox / OneDrive (each needs an OAuth client id)
+35. More export formats: PDF (print stylesheet) + project archive
+    backup (roadmap items 76/81)
+36. Encrypted device-to-device sharing over Wi-Fi — pairing code,
+    encrypted transport, Android-compatible protocol
 
 Note: items 29–32 of this list duplicate already-planned roadmap entries;
 the actionable backlog here is items 1–28 minus those covered above.
