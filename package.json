@@ -1,7 +1,7 @@
 {
   "name": "skribsto",
   "private": true,
-  "version": "0.5.0",
+  "version": "0.6.0",
   "type": "module",
   "description": "Skribsto — local-first, open-architecture novel-writing studio for Linux",
   "scripts": {
