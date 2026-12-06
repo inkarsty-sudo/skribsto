@@ -176,6 +176,7 @@ pub fn run() {
             commands::snapshots::rename_snapshot,
             commands::export::export_manuscript,
             commands::export::save_export,
+            commands::export::export_project_bundle,
             commands::export::save_export_binary,
             commands::sync::get_sync_state,
             commands::sync::save_sync_credentials,

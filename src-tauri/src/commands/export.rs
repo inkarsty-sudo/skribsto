@@ -14,7 +14,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::commands::document;
 use crate::commands::project::{self, expand_tilde};
@@ -435,7 +435,7 @@ fn render_html(meta: &ProjectMeta, docs: &[&Document], bodies: &[String]) -> Str
 // ---------------------------------------------------------------------------
 
 /// One file of the EPUB contents manifest. `path` is relative to the zip root.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EpubFile {
     pub path: String,
@@ -1039,6 +1039,44 @@ fn docx_markdown(body: &str) -> String {
 }
 
 /// Write an export to the path the save dialog returned.
+/// Whole-project contents manifest for the "Project archive" export:
+/// every bundle file (same exclusions as cloud bundle sync) as a JSON
+/// array of `{ path, content | contentBase64 }` — the frontend zips it
+/// with the same STORE writer as EPUB/DOCX. Text stays UTF-8; anything
+/// that is not valid UTF-8 (covers) travels base64.
+#[tauri::command]
+pub fn export_project_bundle(root: String) -> AppResult<ExportedFile> {
+    let root_path = expand_tilde(&root);
+    let meta = project::read_meta(&root_path)?;
+    let bundled = crate::commands::storage::walk_bundle(&root_path)?;
+    if bundled.is_empty() {
+        return Err(AppError::validation("this project has no files to archive"));
+    }
+    let mut files = Vec::with_capacity(bundled.len());
+    for (rel, abs, _len) in &bundled {
+        let bytes = std::fs::read(abs)?;
+        let entry = match String::from_utf8(bytes.clone()) {
+            Ok(text) => EpubFile {
+                path: rel.clone(),
+                content: text,
+                content_base64: None,
+            },
+            Err(_) => EpubFile {
+                path: rel.clone(),
+                content: String::new(),
+                content_base64: Some(crate::commands::sync::encode_base64(&bytes)),
+            },
+        };
+        files.push(entry);
+    }
+    let stem = slug(&meta.title);
+    Ok(ExportedFile {
+        file_name: format!("{stem}-backup.json"),
+        content: serde_json::to_string(&files)
+            .map_err(|err| AppError::validation(format!("archive: {err}")))?,
+    })
+}
+
 #[tauri::command]
 pub fn save_export(path: String, content: String) -> AppResult<()> {
     let target = project::expand_tilde(&path);
@@ -1248,5 +1286,33 @@ mod tests {
             .expect("chapter body present");
         assert!(chapter.path.starts_with("Text/"));
         assert!(chapter.content.contains("<html"));
+    }
+
+    #[test]
+    fn project_bundle_manifest_covers_project_json_and_text() {
+        let dir = std::env::temp_dir().join(format!("skribsto-archive-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("manuscript")).unwrap();
+        std::fs::write(
+            dir.join("project.json"),
+            r#"{"title":"My Book","author":"A","createdAt":"2026-01-01T00:00:00Z","updatedAt":"2026-01-01T00:00:00Z"}"#,
+        )
+        .unwrap();
+        std::fs::write(dir.join("manuscript/chapter-01.md"), "# One\n").unwrap();
+        // Non-UTF8 file must travel base64, not break the manifest.
+        std::fs::write(dir.join("assets.bin"), [0u8, 159, 146, 150]).unwrap();
+
+        let out = export_project_bundle(dir.to_string_lossy().to_string()).unwrap();
+        assert!(out.file_name.ends_with("-backup.json"));
+        let files: Vec<super::EpubFile> = serde_json::from_str(&out.content).unwrap();
+        let paths: Vec<&str> = files.iter().map(|f| f.path.as_str()).collect();
+        assert!(paths.contains(&"project.json"));
+        assert!(paths.contains(&"manuscript/chapter-01.md"));
+        assert!(paths.contains(&"assets.bin"));
+        let binary = files.iter().find(|f| f.path == "assets.bin").unwrap();
+        assert!(binary.content_base64.is_some());
+        let text = files.iter().find(|f| f.path == "manuscript/chapter-01.md").unwrap();
+        assert!(text.content.contains("# One"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
