@@ -28,7 +28,7 @@ use std::sync::{Mutex, MutexGuard};
 
 use chacha20poly1305::aead::{Aead, KeyInit, Payload};
 use chacha20poly1305::{ChaCha20Poly1305, Key, Nonce};
-use hkdf::Hkdf;
+use hmac::{Hmac, Mac};
 use rand::RngCore;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -133,12 +133,20 @@ fn set_sender(f: impl FnOnce(&mut SenderSlot)) {
 // Crypto helpers (pure — unit-tested)
 // ---------------------------------------------------------------------------
 
+/// Session KDF: HMAC-SHA256 keyed by the ECDH shared secret over the
+/// protocol salt and context label. The secret sits in the MAC key
+/// position (the standard PRF usage for a uniform 32-byte DH output);
+/// documented in docs/wifi-share.md for the Android side.
+fn derive_key_ctx(shared: &[u8; 32], context: &[u8]) -> [u8; 32] {
+    let mut mac = Hmac::<Sha256>::new_from_slice(shared)
+        .expect("hmac accepts keys of any length");
+    mac.update(HKDF_SALT);
+    mac.update(context);
+    mac.finalize().into_bytes().into()
+}
+
 fn derive_key(shared: &[u8; 32]) -> [u8; 32] {
-    let hk = Hkdf::<Sha256>::new(Some(HKDF_SALT), shared);
-    let mut key = [0u8; 32];
-    hk.expand(b"payload", &mut key)
-        .expect("hkdf expand to 32 bytes cannot fail");
-    key
+    derive_key_ctx(shared, b"payload")
 }
 
 /// Short authentication string: first 24 bits of SHA-256(shared), grouped
@@ -152,8 +160,7 @@ fn sas_for(shared: &[u8; 32]) -> String {
 
 fn encrypt(key: &[u8; 32], plaintext: &[u8]) -> AppResult<Vec<u8>> {
     let cipher = ChaCha20Poly1305::new(Key::from_slice(key));
-    let mut nonce = [0u8; 12];
-    rand::rngs::OsRng.fill_bytes(&mut nonce);
+    let nonce: [u8; 12] = rand::random();
     let ciphertext = cipher
         .encrypt(
             Nonce::from_slice(&nonce),
@@ -625,18 +632,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn key_derivation_is_deterministic_and_salt_scoped() {
+    fn key_derivation_is_deterministic_and_context_scoped() {
         let shared = [7u8; 32];
         assert_eq!(derive_key(&shared), derive_key(&shared));
         let mut other = [7u8; 32];
         other[0] = 8;
         assert_ne!(derive_key(&shared), derive_key(&other));
-        // A different salt (protocol version) must yield a different key —
-        // emulate by deriving with a manually different HKDF.
-        let hk = Hkdf::<Sha256>::new(Some(b"skribsto-share-v2"), &shared);
-        let mut key2 = [0u8; 32];
-        hk.expand(b"payload", &mut key2).unwrap();
-        assert_ne!(derive_key(&shared), key2);
+        // A different context (protocol version / label) → different key.
+        assert_ne!(derive_key(&shared), derive_key_ctx(&shared, b"payload-v2"));
     }
 
     #[test]

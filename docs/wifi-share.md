@@ -25,9 +25,16 @@ receiver → sender :  "SKR1" || epk_r        (4 magic bytes + 32-byte X25519 pu
 sender   → receiver:  "SKR1" || epk_s
 
 shared   = X25519(epk_priv, peer_epk)       (32 bytes)
-session  = HKDF-SHA256(ikm = shared, salt = "skribsto-share-v1",
-                       info = "payload") → 32-byte key
+session  = HMAC-SHA256(key = shared,
+                       message = "skribsto-share-v1" || "payload")
+                                              → 32-byte key
 ```
+
+The session KDF is a single keyed HMAC: the ECDH output (uniform,
+32 bytes) sits in the MAC key position — the standard PRF usage — over
+the protocol salt concatenated with the context label. Android equivalent:
+`Mac.getInstance("HmacSHA256")` keyed with `shared`, absorbing
+`"skribsto-share-v1" || "payload"`.
 
 Keys are **ephemeral**: a fresh X25519 key pair per session, never
 stored, never reused.
