@@ -64,8 +64,9 @@ fn version_newer(latest: &str, current: &str) -> bool {
             return x > y;
         }
     }
-    // Equal numbers: a pre-release of the same version is not an update.
-    !(a_pre && !b_pre)
+    // Equal numbers: a pre-release of the same version is not an update,
+    // while the release IS newer than its own pre-release.
+    !a_pre && b_pre
 }
 
 /// Ask GitHub for the latest release and compare it with this build.
