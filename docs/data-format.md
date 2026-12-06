@@ -142,6 +142,35 @@ source of truth — delete it and everything rebuilds from the Markdown.
 Exports are written wherever you choose in the save dialog; the
 `exports/` folder is a convention, not a requirement.
 
+## Cloud storage bundles (WebDAV / S3)
+
+The storage providers in the sync dialog upload the whole project as one
+bundle. Layout inside the configured folder (default prefix `skribsto`):
+
+| Object | Content |
+|---|---|
+| `<syncId>/manifest.json` | bundle manifest (below) — uploaded **last**, so a torn push never looks complete |
+| `<syncId>/files/<path>` | one object per project file, byte-identical to disk |
+
+```json
+{
+  "format": "skribsto-bundle",
+  "version": 1,
+  "syncId": "01J…",
+  "stamp": { "device": "hostname", "atMs": 1764950400000 },
+  "files": [{ "path": "manuscript/ch01.md", "bytes": 1234, "sha256": "…" }]
+}
+```
+
+* `syncId` is the project's `syncId` from `project.json` (shared with the
+  Supabase sync); it is minted and persisted on first use.
+* Excluded from bundles: `target/`, `.git/`, `exports/`, `node_modules/`,
+  `*.db*` (the index is rebuilt on pull), `.DS_Store`, `*~`, `*.tmp`.
+* Pull writes only files whose SHA-256 differs, never deletes local
+  files, then runs the same reindex-from-disk pass as opening the
+  project. Every manifest path is validated against traversal (`..`,
+  absolute, symlink escape) before touching disk.
+
 ## What is *not* in the folder
 
 - **API keys** — Linux keyring (0600 XDG file fallback).

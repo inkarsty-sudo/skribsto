@@ -699,3 +699,30 @@ export interface CloudProject {
   title: string;
   updatedAt: string;
 }
+
+// ---- storage providers (WebDAV / S3 bundle sync) --------------------------
+
+/** Which storage providers exist and whether one is connected. */
+export interface StorageProviderState {
+  kind: "webdav" | "s3";
+  configured: boolean;
+}
+
+/** Bundle timestamps for the open book: local mtime vs. cloud manifest. */
+export interface StorageStatus {
+  /** "webdav" | "s3" | null — the active provider, if any. */
+  configured: string | null;
+  /** Newest local file mtime (ms since epoch); null when no files. */
+  localAt: number | null;
+  /** Cloud manifest stamp (ms since epoch); null when never pushed. */
+  cloudAt: number | null;
+}
+
+/** Outcome of one whole-project bundle push or pull. */
+export interface StorageSyncReport {
+  direction: "push" | "pull";
+  files: number;
+  bytes: number;
+  /** When the transfer finished (ms since epoch). */
+  at: number;
+}

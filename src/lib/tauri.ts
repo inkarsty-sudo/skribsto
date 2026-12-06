@@ -57,6 +57,9 @@ import type {
   SearchHit,
   SnapshotDetail,
   SnapshotMeta,
+  StorageProviderState,
+  StorageStatus,
+  StorageSyncReport,
   SyncReport,
   SyncState,
   TransformAction,
@@ -1129,4 +1132,63 @@ export async function downloadCloudProject(
   parentDir: string,
 ): Promise<string> {
   return invoke<string>("download_cloud_project", { cloudId, parentDir });
+}
+
+// ---------------------------------------------------------------------------
+// Storage providers (WebDAV / S3 bundle sync)
+// ---------------------------------------------------------------------------
+
+export async function getStorageState(): Promise<StorageProviderState[]> {
+  return invoke<StorageProviderState[]>("get_storage_state");
+}
+
+/** Connection-tested (probe object round-trip) before storing. */
+export async function saveStorageWebdav(
+  url: string,
+  username: string,
+  password: string,
+): Promise<void> {
+  return invoke<void>("save_storage_webdav", { url, username, password });
+}
+
+/** Connection-tested (signed bucket list) before storing. */
+export async function saveStorageS3(
+  endpoint: string,
+  region: string,
+  bucket: string,
+  accessKey: string,
+  secretKey: string,
+  prefix?: string,
+): Promise<void> {
+  return invoke<void>("save_storage_s3", {
+    endpoint,
+    region,
+    bucket,
+    accessKey,
+    secretKey,
+    prefix,
+  });
+}
+
+export async function clearStorage(kind: "webdav" | "s3"): Promise<void> {
+  return invoke<void>("clear_storage", { kind });
+}
+
+/** Local vs. cloud bundle stamps for the open book. */
+export async function getStorageStatus(root: string): Promise<StorageStatus> {
+  return invoke<StorageStatus>("get_storage_status", { root });
+}
+
+/** Uploads every file, then the manifest (last = completeness marker). */
+export async function pushStorageBundle(
+  root: string,
+): Promise<StorageSyncReport> {
+  return invoke<StorageSyncReport>("push_storage_bundle", { root });
+}
+
+/** Downloads + overwrites changed files, then reindexes from disk. */
+export async function pullStorageBundle(
+  root: string,
+): Promise<StorageSyncReport> {
+  return invoke<StorageSyncReport>("pull_storage_bundle", { root });
 }

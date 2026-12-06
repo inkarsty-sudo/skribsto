@@ -2,10 +2,12 @@ import { useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { open as openFolderDialog } from "@tauri-apps/plugin-dialog";
 import {
+  Cloud,
   CloudOff,
   Download,
   Loader,
   RefreshCw,
+  Trash2,
   UploadCloud,
   X,
 } from "lucide-react";
@@ -13,11 +15,33 @@ import { useUI } from "../../stores/uiStore";
 import { useSyncStore } from "../../stores/syncStore";
 import { useProject } from "../../stores/projectStore";
 import { useI18n } from "../../lib/i18n";
-import { isTauri } from "../../lib/tauri";
+import {
+  clearStorage,
+  getStorageState,
+  getStorageStatus,
+  isTauri,
+  pullStorageBundle,
+  pushStorageBundle,
+  saveStorageS3,
+  saveStorageWebdav,
+} from "../../lib/tauri";
+import type { StorageProviderState, StorageStatus } from "../../types";
 
 function formatWhen(iso: string): string {
   const date = new Date(iso);
   return Number.isNaN(date.getTime()) ? iso : date.toLocaleString();
+}
+
+function formatMs(ms: number | null): string {
+  if (ms === null) return "—";
+  const date = new Date(ms);
+  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString();
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 /**
@@ -56,10 +80,125 @@ export function SyncDialog({
   const [key, setKey] = useState("");
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
 
+  // ---- storage providers (bundle sync) ---------------------------------
+  const [providers, setProviders] = useState<StorageProviderState[] | null>(
+    null,
+  );
+  const [storageStatus, setStorageStatus] = useState<StorageStatus | null>(
+    null,
+  );
+  const [editing, setEditing] = useState<"webdav" | "s3" | null>(null);
+  const [storageBusy, setStorageBusy] = useState<string | null>(null);
+  const [confirmClear, setConfirmClear] = useState<"webdav" | "s3" | null>(
+    null,
+  );
+  const [pullConfirm, setPullConfirm] = useState(false);
+  const [wdUrl, setWdUrl] = useState("");
+  const [wdUser, setWdUser] = useState("");
+  const [wdPass, setWdPass] = useState("");
+  const [s3Endpoint, setS3Endpoint] = useState("");
+  const [s3Region, setS3Region] = useState("");
+  const [s3Bucket, setS3Bucket] = useState("");
+  const [s3Access, setS3Access] = useState("");
+  const [s3Secret, setS3Secret] = useState("");
+  const [s3Prefix, setS3Prefix] = useState("");
+
+  const refreshStorage = async () => {
+    try {
+      const list = await getStorageState();
+      setProviders(list);
+      const anyConfigured = list.some((entry) => entry.configured);
+      if (current?.root && anyConfigured) {
+        setStorageStatus(await getStorageStatus(current.root));
+      } else {
+        setStorageStatus(null);
+      }
+    } catch (err) {
+      toast("error", String(err));
+    }
+  };
+
+  const saveProvider = async (kind: "webdav" | "s3") => {
+    setStorageBusy(kind);
+    try {
+      if (kind === "webdav") {
+        await saveStorageWebdav(wdUrl.trim(), wdUser.trim(), wdPass);
+        setWdUrl("");
+        setWdUser("");
+        setWdPass("");
+      } else {
+        await saveStorageS3(
+          s3Endpoint.trim(),
+          s3Region.trim(),
+          s3Bucket.trim(),
+          s3Access.trim(),
+          s3Secret.trim(),
+          s3Prefix.trim() || undefined,
+        );
+        setS3Endpoint("");
+        setS3Region("");
+        setS3Bucket("");
+        setS3Access("");
+        setS3Secret("");
+        setS3Prefix("");
+      }
+      toast("success", t("storage.saved"));
+      setEditing(null);
+      await refreshStorage();
+    } catch (err) {
+      toast("error", String(err));
+    } finally {
+      setStorageBusy(null);
+    }
+  };
+
+  const clearProvider = async (kind: "webdav" | "s3") => {
+    setStorageBusy(kind);
+    try {
+      await clearStorage(kind);
+      toast("success", t("storage.cleared"));
+      setConfirmClear(null);
+      setEditing(null);
+      await refreshStorage();
+    } catch (err) {
+      toast("error", String(err));
+    } finally {
+      setStorageBusy(null);
+    }
+  };
+
+  const runBundle = async (direction: "push" | "pull") => {
+    if (!current) return;
+    setStorageBusy(direction);
+    try {
+      const report =
+        direction === "push"
+          ? await pushStorageBundle(current.root)
+          : await pullStorageBundle(current.root);
+      const headline =
+        direction === "push" ? t("storage.pushed") : t("storage.pulled");
+      toast(
+        "success",
+        `${headline} — ${report.files} · ${formatBytes(report.bytes)}`,
+      );
+      setPullConfirm(false);
+      await refreshStorage();
+    } catch (err) {
+      toast("error", String(err));
+    } finally {
+      setStorageBusy(null);
+    }
+  };
+
   useEffect(() => {
     if (!open) return;
     setConfirmDisconnect(false);
+    setEditing(null);
+    setConfirmClear(null);
+    setPullConfirm(false);
     void load(current?.root ?? null);
+    void refreshStorage();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, current?.root, load]);
 
   const configured = state?.configured ?? false;
@@ -108,6 +247,7 @@ export function SyncDialog({
             {t("sync.description")}
           </Dialog.Description>
 
+          <>
           {!isTauri() ? (
             <p className="mt-4 rounded border border-edge bg-layer-2 px-3 py-2 text-xs text-muted">
               {t("sync.desktopOnly")}
@@ -308,6 +448,367 @@ export function SyncDialog({
               </div>
             </div>
           )}
+          {isTauri() ? (
+            <div className="mt-4 space-y-3 border-t border-edge pt-3">
+              <div className="flex items-baseline justify-between gap-2">
+                <p className="label-caps text-faint">{t("storage.title")}</p>
+                <button
+                  type="button"
+                  className="btn-icon !h-6 !w-6 text-faint hover:text-ink"
+                  onClick={() => void refreshStorage()}
+                  title={t("storage.refresh")}
+                  aria-label={t("storage.refresh")}
+                >
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+                </button>
+              </div>
+              <p className="text-[10px] leading-4 text-faint">
+                {t("storage.hint")}
+              </p>
+
+              {(["webdav", "s3"] as const).map((kind) => {
+                const entry = providers?.find((item) => item.kind === kind);
+                const isConfigured = entry?.configured ?? false;
+                return (
+                  <div
+                    key={kind}
+                    className="rounded border border-edge bg-layer-2 px-3 py-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="flex min-w-0 items-center gap-1.5 truncate text-xs text-ink">
+                        <Cloud
+                          size={13}
+                          strokeWidth={1.75}
+                          className="shrink-0 text-faint"
+                          aria-hidden
+                        />
+                        {kind === "webdav"
+                          ? t("storage.webdav")
+                          : t("storage.s3")}
+                      </p>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <span
+                          className={
+                            "text-[10px] " +
+                            (isConfigured ? "text-accent" : "text-faint")
+                          }
+                        >
+                          {isConfigured
+                            ? t("storage.connected")
+                            : t("storage.notConnected")}
+                        </span>
+                        <button
+                          type="button"
+                          className="btn-ghost !px-2 !py-1 text-[11px]"
+                          onClick={() =>
+                            setEditing(editing === kind ? null : kind)
+                          }
+                        >
+                          {isConfigured
+                            ? t("storage.edit")
+                            : t("storage.configure")}
+                        </button>
+                        {isConfigured ? (
+                          <button
+                            type="button"
+                            className={
+                              "btn-icon !h-6 !w-6 " +
+                              (confirmClear === kind
+                                ? "!text-danger"
+                                : "text-faint hover:text-ink")
+                            }
+                            title={
+                              confirmClear === kind
+                                ? t("storage.clearConfirm")
+                                : t("storage.clear")
+                            }
+                            aria-label={t("storage.clear")}
+                            onClick={() => {
+                              if (confirmClear !== kind) {
+                                setConfirmClear(kind);
+                                return;
+                              }
+                              void clearProvider(kind);
+                            }}
+                            onBlur={() => setConfirmClear(null)}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                          </button>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    {editing === kind && kind === "webdav" ? (
+                      <div className="mt-2 space-y-2">
+                        <label className="block">
+                          <span className="label-caps">
+                            {t("storage.url")}
+                          </span>
+                          <input
+                            value={wdUrl}
+                            onChange={(e) => setWdUrl(e.target.value)}
+                            placeholder="https://cloud.example/remote.php/dav/files/me/Books"
+                            autoComplete="off"
+                            spellCheck={false}
+                            className="mt-1 w-full input px-2.5 py-1.5 font-mono text-xs text-ink"
+                          />
+                        </label>
+                        <div className="grid grid-cols-2 gap-2">
+                          <label className="block">
+                            <span className="label-caps">
+                              {t("storage.username")}
+                            </span>
+                            <input
+                              value={wdUser}
+                              onChange={(e) => setWdUser(e.target.value)}
+                              autoComplete="off"
+                              spellCheck={false}
+                              className="mt-1 w-full input px-2.5 py-1.5 font-mono text-xs text-ink"
+                            />
+                          </label>
+                          <label className="block">
+                            <span className="label-caps">
+                              {t("storage.password")}
+                            </span>
+                            <input
+                              type="password"
+                              value={wdPass}
+                              onChange={(e) => setWdPass(e.target.value)}
+                              autoComplete="new-password"
+                              className="mt-1 w-full input px-2.5 py-1.5 font-mono text-xs text-ink"
+                            />
+                          </label>
+                        </div>
+                        <div className="flex justify-end gap-2">
+                          <button
+                            type="button"
+                            className="btn-ghost !px-2.5 !py-1 text-xs"
+                            onClick={() => setEditing(null)}
+                          >
+                            {t("common.cancel")}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-primary !px-3 !py-1 text-xs disabled:opacity-50"
+                            disabled={
+                              storageBusy === "webdav" ||
+                              !wdUrl.trim() ||
+                              !wdUser.trim() ||
+                              !wdPass
+                            }
+                            onClick={() => void saveProvider("webdav")}
+                          >
+                            {storageBusy === "webdav" ? (
+                              <Loader
+                                className="h-3.5 w-3.5 animate-spin"
+                                aria-hidden
+                              />
+                            ) : null}
+                            <span className="ml-1">{t("sync.saveTest")}</span>
+                          </button>
+                        </div>
+                      </div>
+                    ) : null}
+
+                    {editing === kind && kind === "s3" ? (
+                      <div className="mt-2 space-y-2">
+                        <label className="block">
+                          <span className="label-caps">
+                            {t("storage.endpoint")}
+                          </span>
+                          <input
+                            value={s3Endpoint}
+                            onChange={(e) => setS3Endpoint(e.target.value)}
+                            placeholder="https://s3.us-east-1.amazonaws.com"
+                            autoComplete="off"
+                            spellCheck={false}
+                            className="mt-1 w-full input px-2.5 py-1.5 font-mono text-xs text-ink"
+                          />
+                        </label>
+                        <div className="grid grid-cols-2 gap-2">
+                          <label className="block">
+                            <span className="label-caps">
+                              {t("storage.region")}
+                            </span>
+                            <input
+                              value={s3Region}
+                              onChange={(e) => setS3Region(e.target.value)}
+                              placeholder="us-east-1"
+                              autoComplete="off"
+                              spellCheck={false}
+                              className="mt-1 w-full input px-2.5 py-1.5 font-mono text-xs text-ink"
+                            />
+                          </label>
+                          <label className="block">
+                            <span className="label-caps">
+                              {t("storage.bucket")}
+                            </span>
+                            <input
+                              value={s3Bucket}
+                              onChange={(e) => setS3Bucket(e.target.value)}
+                              autoComplete="off"
+                              spellCheck={false}
+                              className="mt-1 w-full input px-2.5 py-1.5 font-mono text-xs text-ink"
+                            />
+                          </label>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <label className="block">
+                            <span className="label-caps">
+                              {t("storage.accessKey")}
+                            </span>
+                            <input
+                              value={s3Access}
+                              onChange={(e) => setS3Access(e.target.value)}
+                              autoComplete="off"
+                              spellCheck={false}
+                              className="mt-1 w-full input px-2.5 py-1.5 font-mono text-xs text-ink"
+                            />
+                          </label>
+                          <label className="block">
+                            <span className="label-caps">
+                              {t("storage.secretKey")}
+                            </span>
+                            <input
+                              type="password"
+                              value={s3Secret}
+                              onChange={(e) => setS3Secret(e.target.value)}
+                              autoComplete="new-password"
+                              className="mt-1 w-full input px-2.5 py-1.5 font-mono text-xs text-ink"
+                            />
+                          </label>
+                        </div>
+                        <label className="block">
+                          <span className="label-caps">
+                            {t("storage.prefix")}
+                          </span>
+                          <input
+                            value={s3Prefix}
+                            onChange={(e) => setS3Prefix(e.target.value)}
+                            placeholder="skribsto"
+                            autoComplete="off"
+                            spellCheck={false}
+                            className="mt-1 w-full input px-2.5 py-1.5 font-mono text-xs text-ink"
+                          />
+                        </label>
+                        <div className="flex justify-end gap-2">
+                          <button
+                            type="button"
+                            className="btn-ghost !px-2.5 !py-1 text-xs"
+                            onClick={() => setEditing(null)}
+                          >
+                            {t("common.cancel")}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-primary !px-3 !py-1 text-xs disabled:opacity-50"
+                            disabled={
+                              storageBusy === "s3" ||
+                              !s3Endpoint.trim() ||
+                              !s3Bucket.trim() ||
+                              !s3Access.trim() ||
+                              !s3Secret.trim()
+                            }
+                            onClick={() => void saveProvider("s3")}
+                          >
+                            {storageBusy === "s3" ? (
+                              <Loader
+                                className="h-3.5 w-3.5 animate-spin"
+                                aria-hidden
+                              />
+                            ) : null}
+                            <span className="ml-1">{t("sync.saveTest")}</span>
+                          </button>
+                        </div>
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
+
+              {/* ---- bundle push/pull for the open book ---- */}
+              {providers?.some((entry) => entry.configured) ? (
+                current ? (
+                  <div className="space-y-2 rounded border border-edge px-3 py-2">
+                    <p className="label-caps text-faint">
+                      {t("storage.book")}
+                    </p>
+                    <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-[10px] text-faint">
+                      <span className="min-w-0 truncate">
+                        {t("storage.localAt")}:{" "}
+                        {formatMs(storageStatus?.localAt ?? null)}
+                      </span>
+                      <span className="min-w-0 truncate">
+                        {t("storage.cloudAt")}:{" "}
+                        {formatMs(storageStatus?.cloudAt ?? null)}
+                      </span>
+                    </div>
+                    {pullConfirm ? (
+                      <p className="text-[10px] leading-4 text-danger">
+                        {t("storage.pullConfirm")}
+                      </p>
+                    ) : null}
+                    <div className="flex justify-end gap-2">
+                      <button
+                        type="button"
+                        className="btn-ghost !px-3 !py-1.5 text-xs disabled:opacity-50"
+                        disabled={storageBusy !== null}
+                        onClick={() => {
+                          const local = storageStatus?.localAt ?? null;
+                          const cloud = storageStatus?.cloudAt ?? null;
+                          if (
+                            !pullConfirm &&
+                            local !== null &&
+                            cloud !== null &&
+                            local > cloud
+                          ) {
+                            setPullConfirm(true);
+                            return;
+                          }
+                          void runBundle("pull");
+                        }}
+                      >
+                        {storageBusy === "pull" ? (
+                          <Loader
+                            className="h-3.5 w-3.5 animate-spin"
+                            aria-hidden
+                          />
+                        ) : (
+                          <Download className="h-3.5 w-3.5" aria-hidden />
+                        )}
+                        <span className="ml-1">{t("storage.pull")}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-primary !px-3 !py-1.5 text-xs disabled:opacity-50"
+                        disabled={storageBusy !== null}
+                        onClick={() => void runBundle("push")}
+                      >
+                        {storageBusy === "push" ? (
+                          <Loader
+                            className="h-3.5 w-3.5 animate-spin"
+                            aria-hidden
+                          />
+                        ) : (
+                          <UploadCloud className="h-3.5 w-3.5" aria-hidden />
+                        )}
+                        <span className="ml-1">{t("storage.push")}</span>
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-xs italic text-faint">
+                    {t("storage.noProject")}
+                  </p>
+                )
+              ) : (
+                <p className="text-xs italic text-faint">
+                  {t("storage.noProvider")}
+                </p>
+              )}
+            </div>
+          ) : null}
+          </>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

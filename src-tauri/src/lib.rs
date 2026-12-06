@@ -184,6 +184,13 @@ pub fn run() {
             commands::sync::sync_project,
             commands::sync::list_cloud_projects,
             commands::sync::download_cloud_project,
+            commands::storage::get_storage_state,
+            commands::storage::save_storage_webdav,
+            commands::storage::save_storage_s3,
+            commands::storage::clear_storage,
+            commands::storage::get_storage_status,
+            commands::storage::push_storage_bundle,
+            commands::storage::pull_storage_bundle,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Skribsto");
