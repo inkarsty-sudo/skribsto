@@ -55,6 +55,9 @@ import { LanguagePicker } from "../ui/LanguagePicker";
 import { ExportDialog } from "./ExportDialog";
 import { ShortcutDialog } from "../layout/ShortcutDialog";
 import { ShortcutListener } from "../layout/ShortcutListener";
+import { InboxDialog } from "../ui/InboxDialog";
+import { CitationsDialog } from "../ui/CitationsDialog";
+import { AnthologyDialog } from "../ui/AnthologyDialog";
 
 const VIEWS: {
   id: ViewMode;
@@ -498,6 +501,9 @@ export function Workspace() {
         onOpenChange={setShortcutsOpen}
       />
       <ShortcutListener />
+      <InboxDialog />
+      <CitationsDialog />
+      <AnthologyDialog />
       <PluginsDialog
         open={pluginsOpen}
         onOpenChange={(next) => useUI.getState().setPluginsOpen(next)}

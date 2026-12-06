@@ -30,6 +30,8 @@ export const SHORTCUT_ACTIONS: ShortcutAction[] = [
   },
   { id: "focus", labelKey: "shortcuts.focus", defaultCombo: "mod+shift+f" },
   { id: "theme", labelKey: "shortcuts.theme", defaultCombo: "mod+shift+l" },
+  // Item 8 — idea capture; the OS-global twin is Ctrl/Cmd+Alt+I.
+  { id: "inbox", labelKey: "shortcuts.inbox", defaultCombo: "mod+shift+i" },
 ];
 
 const STORAGE_KEY = "skribsto.shortcuts";

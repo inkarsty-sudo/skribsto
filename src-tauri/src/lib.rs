@@ -56,9 +56,26 @@ pub fn run() {
             }
 
             app.manage(state);
+
+            // Item 8 — global capture hotkey: jot an idea from any app.
+            // Registration is best-effort: another program may own it.
+            use tauri_plugin_global_shortcut::GlobalShortcutExt;
+            if let Err(err) = app.global_shortcut().register("CommandOrControl+Alt+I") {
+                eprintln!("[skribsto] global capture hotkey unavailable: {err}");
+            }
             Ok(())
         })
         .plugin(tauri_plugin_dialog::init())
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, _shortcut, event| {
+                    if event.state == tauri_plugin_global_shortcut::ShortcutState::Pressed {
+                        use tauri::Emitter;
+                        let _ = app.emit("idea-capture", ());
+                    }
+                })
+                .build(),
+        )
         .invoke_handler(tauri::generate_handler![
             commands::system::app_info,
             commands::system::db_self_test,

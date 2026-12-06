@@ -8,11 +8,12 @@
  * with "this book" provenance; the backend only ever *reads* siblings.
  */
 import { useEffect, useMemo, useState } from "react";
-import { BookMarked, Globe, Plus, Search, Unlink } from "lucide-react";
+import { BookMarked, Globe, LibraryBig, Plus, Search, Unlink } from "lucide-react";
 import { useI18n } from "../../lib/i18n";
 import { useProject } from "../../stores/projectStore";
 import { useCodex } from "../../stores/codexStore";
 import { useUniverseStore } from "../../stores/universeStore";
+import { useUI } from "../../stores/uiStore";
 import type { CodexEntryType, UniverseCodexEntry } from "../../types";
 
 const TYPES: CodexEntryType[] = [
@@ -156,6 +157,18 @@ export function UniverseView() {
             </span>
           </span>
         </div>
+      </div>
+
+      {/* Item 17 — anthology builder across the linked books. */}
+      <div className="mt-2">
+        <button
+          type="button"
+          className="btn-ghost !px-2.5 !py-1.5 !text-xs"
+          onClick={() => useUI.getState().setAnthologyOpen(true)}
+        >
+          <LibraryBig size={13} strokeWidth={1.75} aria-hidden />
+          <span className="ml-1">{t("anthology.title")}</span>
+        </button>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">

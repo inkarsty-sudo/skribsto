@@ -39,7 +39,11 @@ import {
 } from "./ghostPlugin";
 import { AiBubbleMenu } from "./AiBubbleMenu";
 import { TransformCard, type TransformUi } from "./TransformCard";
-import { registerView, unregisterView } from "./viewRegistry";
+import {
+  registerView,
+  setActiveDoc,
+  unregisterView,
+} from "./viewRegistry";
 import { useDetectorStore } from "../../stores/detectorStore";
 import { CodexHoverCard } from "../codex/CodexHoverCard";
 import type { AiChunk, TransformAction } from "../../types";
@@ -610,6 +614,9 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
           .schedule(documentId, () => extractPlain(live.state.doc).text);
         if (timerRef.current !== null) window.clearTimeout(timerRef.current);
         timerRef.current = window.setTimeout(() => flush(live, documentId), AUTOSAVE_MS);
+      },
+      onFocus: () => {
+        setActiveDoc(documentId);
       },
       onSelectionUpdate: ({ editor: live }) => {
         if (!typewriterRef.current) return;

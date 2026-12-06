@@ -18,3 +18,20 @@ export function unregisterView(docId: string, view: EditorView): void {
 export function getView(docId: string): EditorView | undefined {
   return views.get(docId);
 }
+
+/** The document the writer last focused — insert-at-cursor target. */
+let activeDocId: string | null = null;
+
+export function setActiveDoc(docId: string): void {
+  activeDocId = docId;
+}
+
+/** The view to insert into: the active document, else any mounted one. */
+export function getActiveView(): EditorView | undefined {
+  if (activeDocId) {
+    const active = views.get(activeDocId);
+    if (active) return active;
+  }
+  const first = views.values().next();
+  return first.done ? undefined : first.value;
+}

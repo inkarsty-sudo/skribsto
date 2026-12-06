@@ -113,7 +113,19 @@ mod tests {
         // Real language codes are short (`es-MX`, `en-US`); the fixture must
         // fit the same budget the sanitizer allows.
         let lang = format!("test-{}", &ulid::Ulid::new().to_string()[..6]);
-        assert!(read_cached_dictionary(lang.clone()).unwrap().is_none());
+        let cached = read_cached_dictionary(lang.clone());
+        let dir = cache_subdir(&lang).unwrap_or_default();
+        let listing: Vec<String> = std::fs::read_dir(&dir)
+            .map(|entries| {
+                entries
+                    .filter_map(|entry| entry.ok().map(|e| e.file_name().to_string_lossy().to_string()))
+                    .collect()
+            })
+            .unwrap_or_default();
+        assert!(
+            matches!(&cached, Ok(None)),
+            "fresh lang {lang} should have no cache; dir={dir:?} listing={listing:?} value={cached:?}"
+        );
         save_cached_dictionary(
             lang.clone(),
             "SET UTF-8\n".to_string(),

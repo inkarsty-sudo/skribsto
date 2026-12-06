@@ -136,6 +136,25 @@ export function CommandPalette() {
         run: () => useUI.getState().setPluginsOpen(true),
       },
       {
+        id: "anthology",
+        label: t("anthology.title"),
+        group: "do",
+        run: () => useUI.getState().setAnthologyOpen(true),
+      },
+      {
+        id: "citations",
+        label: t("citations.title"),
+        group: "do",
+        run: () => useUI.getState().setCitationsOpen(true),
+      },
+      {
+        id: "inbox",
+        label: t("inbox.title"),
+        hint: displayCombo(comboFor("inbox")),
+        group: "do",
+        run: () => useUI.getState().setInboxOpen(true),
+      },
+      {
         id: "shortcuts",
         label: t("palette.shortcuts"),
         hint: displayCombo(comboFor("save")),

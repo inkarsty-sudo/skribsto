@@ -58,6 +58,12 @@ interface UIState {
   exportOpen: boolean;
   /** Keyboard-shortcuts dialog (command palette → Keyboard shortcuts). */
   shortcutsOpen: boolean;
+  /** Idea-inbox capture dialog (item 8). */
+  inboxOpen: boolean;
+  /** Citation manager dialog (item 14). */
+  citationsOpen: boolean;
+  /** Anthology builder dialog (item 17). */
+  anthologyOpen: boolean;
   rightOpen: boolean;
   panes: PaneSizes;
   /** Which center view the studio is showing. */
@@ -85,6 +91,9 @@ interface UIState {
   setSyncOpen: (open: boolean) => void;
   setExportOpen: (open: boolean) => void;
   setShortcutsOpen: (open: boolean) => void;
+  setInboxOpen: (open: boolean) => void;
+  setCitationsOpen: (open: boolean) => void;
+  setAnthologyOpen: (open: boolean) => void;
   toggleRight: () => void;
   setPaneWidth: (side: "left" | "right", width: number) => void;
 }
@@ -131,6 +140,9 @@ export const useUI = create<UIState>((set, get) => ({
   syncOpen: false,
   exportOpen: false,
   shortcutsOpen: false,
+  inboxOpen: false,
+  citationsOpen: false,
+  anthologyOpen: false,
   rightOpen: true,
   panes: loadPaneSizes(),
   viewMode: "editor",
@@ -189,6 +201,9 @@ export const useUI = create<UIState>((set, get) => ({
   setSyncOpen: (syncOpen) => set({ syncOpen }),
   setExportOpen: (exportOpen) => set({ exportOpen }),
   setShortcutsOpen: (shortcutsOpen) => set({ shortcutsOpen }),
+  setInboxOpen: (inboxOpen) => set({ inboxOpen }),
+  setCitationsOpen: (citationsOpen) => set({ citationsOpen }),
+  setAnthologyOpen: (anthologyOpen) => set({ anthologyOpen }),
   toggleRight: () => set((state) => ({ rightOpen: !state.rightOpen })),
 
   setPaneWidth: (side, width) => {
