@@ -346,6 +346,10 @@ export const fr: Record<string, string> = {
   // ---- AI profiles --------------------------------------------------------------------------
   "profiles.title": "Profils IA",
   "profiles.add": "Ajouter un profil",
+  "profiles.import": "Importer un profil",
+  "profiles.importOk": "{name} importé — ajoutez sa clé API pour l'utiliser",
+  "profiles.importFail": "Fichier de profil Skribsto invalide",
+  "profiles.export": "Exporter le profil (réglages seulement, jamais la clé)",
   "profiles.name": "Nom",
   "profiles.kind": "Fournisseur",
   "profiles.model": "Modèle",

@@ -229,7 +229,8 @@ add-to-dictionary) shipped first as the priority item — see PR #49.
 16. Serialization export (Substack / Wattpad packages)
 17. Anthology / comp builder across linked projects
 18. Voice-per-character AI check (extends the consistency audit)
-19. Prompt & AI-profile sharing (export/import, GitHub URL)
+19. ✅ Prompt & AI-profile sharing — export/import ships (PR #53);
+    GitHub-URL install still planned
 20. Tracked-changes line edit (accept/reject redlines)
 21. Mobile companion (read-only + quick notes via sync)
 22. Project passphrase lock (encrypt at rest)

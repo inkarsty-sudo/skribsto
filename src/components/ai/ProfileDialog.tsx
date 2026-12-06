@@ -4,19 +4,27 @@
  * local Ollama. This is the "insert your own provider" surface: any
  * OpenAI-compatible base URL works.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   Check,
+  Download,
   PlugZap,
   Plus,
   Radar,
   Star,
   Trash2,
+  Upload,
   X,
 } from "lucide-react";
 import { useAiStore, type ProfileInput } from "../../stores/aiStore";
 import { useI18n } from "../../lib/i18n";
+import {
+  parseProfileExport,
+  profileFileSlug,
+  profileToExport,
+} from "../../lib/profileShare";
+import { useUI } from "../../stores/uiStore";
 import type { AiProfile, ProfileKind } from "../../types";
 
 const FIELD =
@@ -97,6 +105,7 @@ export function ProfileDialog({ open, onOpenChange }: Props) {
   const [testing, setTesting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [detecting, setDetecting] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (open) {
@@ -168,6 +177,47 @@ export function ProfileDialog({ open, onOpenChange }: Props) {
     setTestResult(null);
   };
 
+  const exportDraft = () => {
+    if (!draft.name.trim()) return;
+    const text = JSON.stringify(profileToExport(draft), null, 2);
+    const blob = new Blob([text], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `skribsto-profile-${profileFileSlug(draft.name)}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const importFile = async (file: File | undefined) => {
+    if (!file) return;
+    let parsed: ReturnType<typeof parseProfileExport> = null;
+    try {
+      parsed = parseProfileExport(await file.text());
+    } catch {
+      parsed = null;
+    }
+    if (!parsed) {
+      useUI.getState().toast("error", t("profiles.importFail"));
+      return;
+    }
+    // Keep names unique so the list stays readable.
+    let name = parsed.name;
+    const taken = new Set(profiles.map((profile) => profile.name));
+    let suffix = 2;
+    while (taken.has(name)) {
+      name = `${parsed.name} (${suffix})`;
+      suffix += 1;
+    }
+    const saved = await saveProfile({ ...parsed, name });
+    if (saved) {
+      useUI
+        .getState()
+        .toast("success", t("profiles.importOk").replace("{name}", saved.name));
+      pick(saved);
+    }
+  };
+
   const keyState = draft.id ? keysPresent[draft.id] : false;
   const backend = draft.id ? backends[draft.id] : undefined;
 
@@ -201,6 +251,24 @@ export function ProfileDialog({ open, onOpenChange }: Props) {
                 <Plus className="h-3.5 w-3.5" aria-hidden />
                 {t("profiles.add")}
               </button>
+              <button
+                type="button"
+                className="btn-text !mt-1 !px-0 text-left text-xs"
+                onClick={() => fileRef.current?.click()}
+              >
+                <Upload className="h-3.5 w-3.5" aria-hidden />
+                {t("profiles.import")}
+              </button>
+              <input
+                ref={fileRef}
+                type="file"
+                accept="application/json,.json"
+                className="hidden"
+                onChange={(event) => {
+                  void importFile(event.target.files?.[0]);
+                  event.target.value = "";
+                }}
+              />
               <ul className="mt-2 min-h-0 flex-1 space-y-1 overflow-y-auto">
                 {profiles.map((profile) => (
                   <li key={profile.id}>
@@ -405,6 +473,16 @@ export function ProfileDialog({ open, onOpenChange }: Props) {
                     aria-label={draft.id ? t("profiles.saveChanges") : t("profiles.createProfile")}
                   >
                     <Check className="h-4 w-4" aria-hidden />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-ghost !px-2.5 !py-1.5"
+                    onClick={exportDraft}
+                    disabled={!draft.name.trim()}
+                    title={t("profiles.export")}
+                    aria-label={t("profiles.export")}
+                  >
+                    <Download className="h-4 w-4" aria-hidden />
                   </button>
                   {draft.id ? (
                     <button
