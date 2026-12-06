@@ -19,7 +19,7 @@
  * the click actually hit a misspelling.
  */
 import { Extension } from "@tiptap/core";
-import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import type { EditorState } from "@tiptap/pm/state";
 import type { Plugin as PMPlugin } from "@tiptap/pm/state";
@@ -33,7 +33,11 @@ import {
   spellContext,
   wordsIn,
 } from "../../lib/spellcheck";
-import { docIgnoresFor, useSpellStore } from "../../stores/spellStore";
+import {
+  docIgnoresFor,
+  onceIgnoresFor,
+  useSpellStore,
+} from "../../stores/spellStore";
 
 interface SpellState {
   set: DecorationSet;
@@ -73,6 +77,7 @@ function collect(doc: PMNode, ctx: SpellContext, docId: string): Flagged[] {
     if (node.marks.some((mark) => mark.type.name === "code")) return false;
 
     const text = node.text ?? "";
+    const once = onceIgnoresFor(docId);
     for (const span of wordsIn(text, pos, (word) => {
       const lower = word.toLowerCase();
       return (
@@ -82,6 +87,8 @@ function collect(doc: PMNode, ctx: SpellContext, docId: string): Flagged[] {
         !check(word)
       );
     })) {
+      // "Ignore once" drops this exact occurrence from the flagged set.
+      if (once.has(span.from)) continue;
       spans.push(span);
     }
     return true;
@@ -112,6 +119,54 @@ function publishIssues(docId: string, issues: ReturnType<typeof groupIssues>) {
   useSpellStore.getState().setIssues(docId, issues);
 }
 
+/** Open the popover for an already-located flagged span. */
+function openAt(
+  view: EditorView,
+  from: number,
+  to: number,
+  x: number,
+  y: number,
+): boolean {
+  const ctx = spellContext.current;
+  if (!ctx.typo) return false;
+  const word = view.state.doc.textBetween(from, to, " ");
+  const suggestions = ctx.typo
+    .suggest(word, 8)
+    .filter((s) => s !== word)
+    .slice(0, 6);
+  useSpellStore.getState().openPopover({ from, to, word, suggestions, x, y });
+  return true;
+}
+
+/**
+ * Open the suggestions popover for the FIRST flagged occurrence of `word`
+ * (the inspector's Spelling tab clicks): positions come from the live
+ * decoration set, so Replace and Ignore-once always hit a real span. Also
+ * scrolls the editor to that occurrence.
+ */
+export function openSuggestionsForWord(
+  view: EditorView,
+  word: string,
+  x: number,
+  y: number,
+): boolean {
+  const state = spellKey.getState(view.state);
+  if (!state) return false;
+  const target = word.toLowerCase();
+  for (const deco of state.set.find()) {
+    if (deco.spec.class !== "pm-spell-bad") continue;
+    const text = view.state.doc.textBetween(deco.from, deco.to, " ");
+    if (text.toLowerCase() !== target) continue;
+    view.dispatch(
+      view.state.tr.setSelection(
+        TextSelection.create(view.state.doc, deco.from),
+      ).scrollIntoView(),
+    );
+    return openAt(view, deco.from, deco.to, x, y);
+  }
+  return false;
+}
+
 /** Open the suggestions popover over a flagged word; false when clean. */
 function openSuggestions(view: EditorView, pos: number, x: number, y: number) {
   const state = spellKey.getState(view.state);
@@ -120,22 +175,7 @@ function openSuggestions(view: EditorView, pos: number, x: number, y: number) {
     .find(pos, pos + 1)
     .find((deco) => deco.spec.class === "pm-spell-bad");
   if (!bad) return false;
-  const ctx = spellContext.current;
-  if (!ctx.typo) return false;
-  const word = view.state.doc.textBetween(bad.from, bad.to, " ");
-  const suggestions = ctx.typo
-    .suggest(word, 8)
-    .filter((s) => s !== word)
-    .slice(0, 6);
-  useSpellStore.getState().openPopover({
-    from: bad.from,
-    to: bad.to,
-    word,
-    suggestions,
-    x,
-    y,
-  });
-  return true;
+  return openAt(view, bad.from, bad.to, x, y);
 }
 
 function makeSpellPlugin(docId: string): PMPlugin<SpellState> {

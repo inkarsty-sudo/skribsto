@@ -20,6 +20,7 @@ export function SpellPopover({ editor }: { editor: Editor | null }) {
   const closePopover = useSpellStore((s) => s.closePopover);
   const ignore = useSpellStore((s) => s.ignore);
   const ignoreHere = useSpellStore((s) => s.ignoreHere);
+  const ignoreOnce = useSpellStore((s) => s.ignoreOnce);
   const docId = useProject((s) => s.selectedId);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -97,6 +98,16 @@ export function SpellPopover({ editor }: { editor: Editor | null }) {
         </ul>
       )}
       <div className="mt-1 flex flex-col gap-0.5 border-t border-edge pt-1">
+        <button
+          type="button"
+          className="block w-full truncate rounded px-1.5 py-1 text-left text-[11px] text-muted hover:bg-layer-2 hover:text-ink"
+          onClick={() => {
+            if (docId) ignoreOnce(docId, popover.from);
+            closePopover();
+          }}
+        >
+          {t("spell.ignoreOnce")}
+        </button>
         <button
           type="button"
           className="block w-full truncate rounded px-1.5 py-1 text-left text-[11px] text-muted hover:bg-layer-2 hover:text-ink"

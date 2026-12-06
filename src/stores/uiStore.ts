@@ -3,7 +3,13 @@ import { scheduledTheme } from "../lib/themeSchedule";
 import type { ThemeName, ViewMode } from "../types";
 
 /** Right-pane tabs, mirroring InspectorPane's TAB_DEFS. */
-export type InspectorTab = "page" | "session" | "prose" | "history" | "chat";
+export type InspectorTab =
+  | "page"
+  | "session"
+  | "prose"
+  | "history"
+  | "chat"
+  | "spelling";
 
 export interface Toast {
   id: number;
