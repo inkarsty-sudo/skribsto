@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { scheduledTheme } from "../lib/themeSchedule";
 import type { ThemeName, ViewMode } from "../types";
 
 /** Right-pane tabs, mirroring InspectorPane's TAB_DEFS. */
@@ -39,6 +40,8 @@ function clamp(value: number, min: number, max: number): number {
 
 interface UIState {
   theme: ThemeName;
+  /** Auto light/dark by clock (07:00–18:59 light); manual picks turn it off. */
+  themeAuto: boolean;
   toasts: Toast[];
   /** Distraction-free mode: hides all chrome except the page. */
   zen: boolean;
@@ -64,6 +67,9 @@ interface UIState {
   setLeftTab: (tab: "binder" | "codex") => void;
   setInspectorTab: (tab: InspectorTab) => void;
   setTheme: (theme: ThemeName) => void;
+  /** Apply a theme without touching the schedule (the clock uses this). */
+  applyTheme: (theme: ThemeName) => void;
+  setThemeAuto: (on: boolean) => void;
   cycleTheme: () => void;
   toast: (kind: Toast["kind"], text: string) => void;
   dismiss: (id: number) => void;
@@ -81,8 +87,35 @@ const THEME_ORDER: ThemeName[] = ["dark", "light", "sepia", "nord", "eink"];
 
 let nextToastId = 1;
 
+const THEME_AUTO_KEY = "skribsto.themeAuto";
+
+function readThemeAuto(): boolean {
+  try {
+    return localStorage.getItem(THEME_AUTO_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeThemeAuto(on: boolean): void {
+  try {
+    localStorage.setItem(THEME_AUTO_KEY, on ? "1" : "0");
+  } catch {
+    /* storage unavailable — the schedule simply won't persist */
+  }
+}
+
+/** Apply the clock's theme while the schedule is on; a no-op otherwise. */
+function applyScheduledTheme(): void {
+  const state = useUI.getState();
+  if (!state.themeAuto) return;
+  const target = scheduledTheme(new Date().getHours());
+  if (state.theme !== target) state.applyTheme(target);
+}
+
 export const useUI = create<UIState>((set, get) => ({
   theme: (document.documentElement.dataset.theme as ThemeName) || "dark",
+  themeAuto: readThemeAuto(),
   toasts: [],
   zen: false,
   typewriter: false,
@@ -100,7 +133,7 @@ export const useUI = create<UIState>((set, get) => ({
   setLeftTab: (leftTab) => set({ leftTab }),
   setInspectorTab: (inspectorTab) => set({ inspectorTab }),
 
-  setTheme: (theme) => {
+  applyTheme: (theme) => {
     document.documentElement.dataset.theme = theme;
     try {
       localStorage.setItem("skribsto.theme", theme);
@@ -108,6 +141,19 @@ export const useUI = create<UIState>((set, get) => ({
       /* storage unavailable — theme simply won't persist */
     }
     set({ theme });
+  },
+
+  setTheme: (theme) => {
+    // A manual pick is an explicit choice: the schedule steps aside.
+    writeThemeAuto(false);
+    set({ themeAuto: false });
+    get().applyTheme(theme);
+  },
+
+  setThemeAuto: (on) => {
+    writeThemeAuto(on);
+    set({ themeAuto: on });
+    if (on) applyScheduledTheme();
   },
 
   cycleTheme: () => {
@@ -148,3 +194,10 @@ export const useUI = create<UIState>((set, get) => ({
     set({ panes });
   },
 }));
+
+// The schedule ticks quietly once a minute and once at startup; switching
+// the toggle on (setThemeAuto) also applies the current hour immediately.
+if (typeof window !== "undefined") {
+  applyScheduledTheme();
+  window.setInterval(applyScheduledTheme, 60_000);
+}
