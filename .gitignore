@@ -17,3 +17,6 @@ src-tauri/gen/schemas/
 
 # Local secrets (never commit)
 .secrets/
+
+# Local sandbox shims (fake cargo/java for `tauri android init`) — never commit.
+.shim/
