@@ -6,8 +6,9 @@
  * itself). The API they receive hands out no secrets; this dialog is
  * the one place to see and flip them.
  */
+import { useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Package, Plus, X } from "lucide-react";
+import { Loader, Package, Plus, Upload, X } from "lucide-react";
 import { useI18n } from "../../lib/i18n";
 import { usePluginStore } from "../../stores/pluginStore";
 import { useProject } from "../../stores/projectStore";
@@ -25,6 +26,9 @@ export function PluginsDialog({ open, onOpenChange }: Props) {
   const errors = usePluginStore((s) => s.errors);
   const toggle = usePluginStore((s) => s.toggle);
   const installExample = usePluginStore((s) => s.installExample);
+  const installFromUrl = usePluginStore((s) => s.installFromUrl);
+  const urlBusy = usePluginStore((s) => s.urlBusy);
+  const [githubUrl, setGithubUrl] = useState("");
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -113,6 +117,44 @@ export function PluginsDialog({ open, onOpenChange }: Props) {
               <span className="font-mono text-[10px] text-faint">
                 {t("plugins.apiVersion").replace("{n}", String(PLUGIN_API_VERSION))}
               </span>
+            </div>
+
+            {/* Install from a public GitHub repository (item 23). */}
+            <div className="space-y-1.5 rounded border border-edge bg-layer-2 px-3 py-2.5">
+              <p className="label-caps text-faint">{t("plugins.githubUrl")}</p>
+              <p className="text-[10px] leading-4 text-faint">
+                {t("plugins.githubHint")}
+              </p>
+              <div className="flex items-end gap-2">
+                <label className="block min-w-0 flex-1">
+                  <input
+                    value={githubUrl}
+                    onChange={(e) => setGithubUrl(e.target.value)}
+                    placeholder="https://github.com/owner/plugin"
+                    autoComplete="off"
+                    spellCheck={false}
+                    aria-label={t("plugins.githubUrl")}
+                    className="w-full input px-2.5 py-1.5 font-mono text-xs text-ink"
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="btn-primary shrink-0 !px-3 !py-1.5 text-xs disabled:opacity-50"
+                  disabled={urlBusy || !githubUrl.trim() || !root}
+                  onClick={() => {
+                    void installFromUrl(root, githubUrl.trim()).then((ok) => {
+                      if (ok) setGithubUrl("");
+                    });
+                  }}
+                >
+                  {urlBusy ? (
+                    <Loader className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                  ) : (
+                    <Upload className="h-3.5 w-3.5" aria-hidden />
+                  )}
+                  <span className="ml-1">{t("plugins.install")}</span>
+                </button>
+              </div>
             </div>
           </div>
         </Dialog.Content>

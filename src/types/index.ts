@@ -600,6 +600,8 @@ export interface UniverseBook {
   documents: number;
   words: number;
   codex: number;
+  /** ISO timestamp of the linked book's last manuscript edit (null if none). */
+  updatedAt: string | null;
 }
 
 /** A codex entry read from a linked book (read-only browse). */

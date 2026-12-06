@@ -224,10 +224,12 @@ add-to-dictionary) shipped first as the priority item — see PR #49.
     actions (save, export, sync, palette, zen, typewriter, focus,
     theme) with a capture dialog — PR #58
 11. Foreshadowing / knowledge map (extends Plot)
-12. Series arc dashboard (extends Universe)
+12. ✅ Series arc dashboard (extends Universe) — updated_at on
+    each linked book + totals strip + word-share bars — PR #59
 13. Bilingual side-by-side view
 14. Citation manager (BibTeX / Zotero import)
-15. Print PDF master (trim sizes, running heads)
+15. ✅ Print PDF master — trim-size @page CSS + running heads
+    (book title) in the PDF print flow — PR #59
 16. ✅ Serialization export — numbered .md files per outline
     document as a .zip (Substack/Wattpad) — PR #58
 17. Anthology / comp builder across linked projects
@@ -237,7 +239,8 @@ add-to-dictionary) shipped first as the priority item — see PR #49.
 20. Tracked-changes line edit (accept/reject redlines)
 21. Mobile companion (read-only + quick notes via sync)
 22. Project passphrase lock (encrypt at rest)
-23. Install plugins from a GitHub URL
+23. ✅ Install plugins from a GitHub URL — public repos only:
+    zipball download, safe extract, enable — PR #59
 24. ✅ Theme schedule (Auto light/dark by clock) — PR #50
 25. ✅ Live pace graph (session curve + rolling wpm) — PR #52
 26. ✅ Deadline countdown — per-project date field in the

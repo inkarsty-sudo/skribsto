@@ -46,6 +46,13 @@ export function UniverseView() {
     void load(root);
   }, [root, load]);
 
+  // Item 12 — series dashboard: totals across the universe + the book you
+  // are writing right now (with its last edit).
+  const totalWords = books.reduce((sum, book) => sum + book.words, 0);
+  const totalDocuments = books.reduce((sum, book) => sum + book.documents, 0);
+  const totalCodex = books.reduce((sum, book) => sum + book.codex, 0);
+  const currentBook = books.find((book) => book.root === root);
+
   const [pathDraft, setPathDraft] = useState("");
   const [query, setQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<CodexEntryType | "all">("all");
@@ -156,6 +163,33 @@ export function UniverseView() {
 
         {/* Linked books */}
         <h3 className="label-caps mb-2">{t("universe.books")}</h3>
+
+        {/* Series dashboard strip (item 12): totals + current book. */}
+        {books.length > 0 ? (
+          <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded border border-edge bg-layer-2 px-3 py-2 text-[11px] text-secondary">
+            <span className="font-medium text-ink">
+              {t("series.summary")
+                .replace("{books}", String(books.length))
+                .replace("{words}", totalWords.toLocaleString())
+                .replace("{documents}", String(totalDocuments))
+                .replace("{codex}", String(totalCodex))}
+            </span>
+            {currentBook ? (
+              <span className="min-w-0 text-accent">
+                {t("series.currentBook")}:{" "}
+                <span className="truncate">{currentBook.title}</span>
+                {currentBook.updatedAt ? (
+                  <span className="text-faint">
+                    {" · "}
+                    {t("series.updated")}{" "}
+                    {new Date(currentBook.updatedAt).toLocaleDateString()}
+                  </span>
+                ) : null}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+
         {books.length === 0 && !loading ? (
           <p className="mb-4 font-serif text-sm italic leading-6 text-faint">
             {t("universe.empty")}
@@ -191,6 +225,25 @@ export function UniverseView() {
                 ) : (
                   <p className="text-[11px] text-warning">{t("universe.unreachable")}</p>
                 )}
+                {/* Share of the series' words — the arc-at-a-glance bar. */}
+                <div className="h-1 w-full overflow-hidden rounded bg-layer-2">
+                  <div
+                    className="h-1 rounded bg-accent/70"
+                    style={{
+                      width: `${
+                        totalWords > 0
+                          ? Math.max(3, Math.round((book.words / totalWords) * 100))
+                          : 0
+                      }%`,
+                    }}
+                  />
+                </div>
+                {book.updatedAt ? (
+                  <p className="text-[10px] text-faint">
+                    {t("series.updated")}{" "}
+                    {new Date(book.updatedAt).toLocaleDateString()}
+                  </p>
+                ) : null}
               </li>
             ))}
           </ul>
