@@ -240,7 +240,9 @@ add-to-dictionary) shipped first as the priority item — see PR #49.
 19. ✅ Prompt & AI-profile sharing — export/import ships (PR #53);
     GitHub-URL install still planned
 20. Tracked-changes line edit (accept/reject redlines)
-21. Mobile companion (read-only + quick notes via sync)
+21. Android app — full Tauri v2 port (reopened by request; the
+    earlier companion-app framing is superseded). Scaffold + CI
+    APK build in progress — PR #62
 22. Project passphrase lock (encrypt at rest)
 23. ✅ Install plugins from a GitHub URL — public repos only:
     zipball download, safe extract, enable — PR #59
