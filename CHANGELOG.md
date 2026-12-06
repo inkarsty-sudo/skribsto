@@ -4,6 +4,47 @@ All notable changes to Skribsto are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); releases follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.6.0] - 2026-12-06
+
+### Added
+
+- **Right-click spellcheck** — suggestions in a context menu, "Ignore only
+  here" (per document) and "Add to dictionary"; the spell panel lists every
+  issue in the open book with one-click replace-all.
+- **Theme schedule** — auto light/dark by the clock (day 7:00–19:00) with a
+  quick toggle in the theme picker, plus **read-aloud** proofreading for
+  the selection or the whole scene.
+- **Word sprints** — a 25-minute timer with live word counts and personal
+  bests, surfaced as a status-bar chip.
+- **Offline thesaurus** — synonyms for the selected word in the AI bubble
+  (Moby Thesaurus, bundled, no network), and a **live pace graph** —
+  session curve plus rolling wpm in the inspector.
+- **AI profile export/import** — move provider profiles between machines as
+  JSON; API keys are structurally excluded and never leave the keyring.
+- **Cloud storage providers** — whole-book bundle sync to WebDAV
+  (Nextcloud, ownCloud, Box, …) and any S3-compatible service (Backblaze
+  B2, Cloudflare R2, Wasabi, DigitalOcean Spaces, MinIO). Connections are
+  tested before saving; credentials live in the keyring only.
+- **Encrypted device sharing over Wi-Fi** — send the book to another
+  device on the same network: ephemeral X25519 key exchange,
+  ChaCha20-Poly1305 payload, and a short security code compared on both
+  screens before anything transfers. The wire protocol is specified in
+  `docs/wifi-share.md` for the upcoming Android app.
+- **PDF export** through the system print dialog (choose "Save as PDF")
+  with a print stylesheet that breaks chapters onto new pages, and a
+  **project archive (.zip)** — a full backup of every file in the book,
+  not just the manuscript.
+- The ameliorations backlog (`docs/ROADMAP.md` §13) tracks the post-v0.5.0
+  feature list with shipped status.
+
+### Changed
+
+- The sync dialog now hosts all three ways to move a book: Supabase sync,
+  storage-provider bundles, and device-to-device sharing.
+- Bundle pulls never delete local files; they rebuild the search index
+  from disk. A received share always arrives as a fresh copy with its own
+  identity — never as a sync peer of the sender.
+
 ## [0.5.0] - 2026-12-03
 
 ### Added
