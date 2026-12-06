@@ -1,7 +1,16 @@
-import { Cloud, Command, Crosshair, Feather, Keyboard } from "lucide-react";
+import {
+  Cloud,
+  Command,
+  Crosshair,
+  Feather,
+  Hourglass,
+  Keyboard,
+} from "lucide-react";
+import { formatRemaining, sprintWords } from "../../lib/sprint";
 import { useEditorStore } from "../../stores/editorStore";
 import { useProject } from "../../stores/projectStore";
 import { useUI } from "../../stores/uiStore";
+import { useSprint } from "../../stores/sprintStore";
 import { useI18n } from "../../lib/i18n";
 
 const MODE = (active: boolean) =>
@@ -23,6 +32,12 @@ export function StatusBar() {
   const lastSavedAt = useEditorStore((s) => s.lastSavedAt);
   const liveWords = useEditorStore((s) => s.liveWords);
   const liveChars = useEditorStore((s) => s.liveChars);
+
+  const sprintRunning = useSprint((s) => s.running);
+  const sprintRemaining = useSprint((s) => s.remainingMs);
+  const sprintBanked = useSprint((s) => s.banked);
+  const sprintDocStart = useSprint((s) => s.docStart);
+  const sprintCount = sprintWords(sprintBanked, sprintDocStart, liveWords);
 
   const stats = useProject((s) => s.stats);
   const today = new Date().toLocaleDateString("en-CA");
@@ -82,6 +97,26 @@ export function StatusBar() {
       </button>
 
       <span className="ml-auto min-w-0" />
+      {sprintRunning ? (
+        <button
+          type="button"
+          className="shrink-0 rounded border border-accent bg-accent-soft px-1.5 py-0.5 font-mono text-accent"
+          title={t("sprint.finish")}
+          onClick={() => useSprint.getState().finish()}
+        >
+          {formatRemaining(sprintRemaining)} · +{sprintCount}
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="flex shrink-0 items-center gap-1 rounded border border-edge px-1.5 py-0.5 hover:text-muted"
+          title={t("sprint.start")}
+          onClick={() => useSprint.getState().start()}
+        >
+          <Hourglass size={10} strokeWidth={1.75} aria-hidden />
+          {t("sprint.start")}
+        </button>
+      )}
       {saveState === "dirty" && <span className="shrink-0">{t("status.unsaved")}</span>}
       {saveState === "saving" && <span className="shrink-0">{t("status.saving")}</span>}
       {saveState === "saved" && (
