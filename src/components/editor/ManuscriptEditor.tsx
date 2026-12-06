@@ -712,17 +712,12 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
     return () => clearEditorFlusher(documentId);
   }, [documentId, flush]);
 
-  // Ctrl/Cmd+S saves immediately. Cmd/Ctrl+K asks for a continuation; while
-  // a ghost is on the page, Tab accepts it and Escape dismisses it.
+  // Ctrl/Cmd+S is dispatched by the global ShortcutListener (rebindable).
+  // Cmd/Ctrl+K asks for a continuation; while a ghost is on the page, Tab
+  // accepts it and Escape dismisses it — those stay editor-local.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const key = event.key.toLowerCase();
-      if ((event.ctrlKey || event.metaKey) && key === "s") {
-        event.preventDefault();
-        const live = editorRef.current;
-        if (live) flush(live, documentId);
-        return;
-      }
       if ((event.ctrlKey || event.metaKey) && key === "k") {
         event.preventDefault();
         startContinue();
@@ -750,7 +745,6 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [
     documentId,
-    flush,
     startContinue,
     dismissGhost,
     acceptGhost,

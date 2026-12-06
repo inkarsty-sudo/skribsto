@@ -590,6 +590,29 @@ export const en: Record<string, string> = {
   "share.received": "Book received",
   "share.pickFolder": "Choose where to save the received copy",
 
+  // ---- keyboard shortcuts (item 10) --------------------------------------
+  "shortcuts.title": "Keyboard shortcuts",
+  "shortcuts.hint": "Click a shortcut, then press the new key combination. Mod means Ctrl — or ⌘ on macOS.",
+  "shortcuts.save": "Save now",
+  "shortcuts.export": "Export…",
+  "shortcuts.sync": "Cloud sync…",
+  "shortcuts.palette": "Command palette",
+  "shortcuts.zen": "Distraction-free mode",
+  "shortcuts.typewriter": "Typewriter mode",
+  "shortcuts.focus": "Focus mode",
+  "shortcuts.theme": "Next theme",
+  "shortcuts.press": "Press keys…",
+  "shortcuts.reset": "Reset to default",
+  "shortcuts.resetAll": "Reset all",
+  "shortcuts.fixed": "Tab, Escape and Ctrl+K stay with the editor (ghost suggestions, AI continue).",
+  "palette.shortcuts": "Keyboard shortcuts…",
+
+  // ---- deadline countdown (item 26) --------------------------------------
+  "inspector.deadline": "Deadline",
+  "deadline.days": "{n}d left",
+  "deadline.today": "due today",
+  "deadline.overdue": "overdue",
+
   // ---- prose detector toggle ----------------------------------------------------------------------------
   "prose.toggleOn": "Prose detector — {n} marks. Click to hide.",
   "prose.toggleOff": "Prose detector is hidden. Click to underline findings.",
@@ -931,6 +954,8 @@ export const en: Record<string, string> = {
   "export.hintPdf": "system print dialog — choose Save as PDF",
   "export.archive": "Project archive",
   "export.hintArchive": "every file of the book — full backup (.zip)",
+  "export.serialize": "Serialization package",
+  "export.hintSerialize": "numbered .md files for Substack/Wattpad (.zip)",
   "export.pdfHint": "Choose \u201cSave as PDF\u201d in the print dialog.",
   "export.rendering": "Rendering…",
   "export.saved": "Saved {path}",

@@ -46,6 +46,8 @@ interface ProjectState {
   stats: DailyStat[] | null;
   /** Daily word goal, stored in project settings. */
   goal: number | null;
+  /** Deadline (YYYY-MM-DD) for the countdown, stored in project settings. */
+  deadline: string | null;
 
   loadRecents: () => Promise<void>;
   forget: (root: string) => Promise<void>;
@@ -78,6 +80,7 @@ interface ProjectState {
   ) => Promise<boolean>;
   loadStats: () => Promise<void>;
   setGoal: (words: number | null) => Promise<void>;
+  setDeadline: (date: string | null) => Promise<void>;
   moveDoc: (
     id: string,
     parentId: string | null,
@@ -120,6 +123,7 @@ export const useProject = create<ProjectState>((set, get) => ({
   busy: false,
   stats: null,
   goal: null,
+  deadline: null,
 
   loadRecents: async () => {
     if (!isTauri()) {
@@ -162,6 +166,7 @@ export const useProject = create<ProjectState>((set, get) => ({
         query: "",
         stats: null,
         goal: null,
+  deadline: null,
       });
       void get().loadRecents();
       void get().loadStats();
@@ -197,6 +202,7 @@ export const useProject = create<ProjectState>((set, get) => ({
         query: "",
         stats: null,
         goal: null,
+  deadline: null,
       });
       void get().loadRecents();
       void get().loadStats();
@@ -222,6 +228,7 @@ export const useProject = create<ProjectState>((set, get) => ({
       query: "",
       stats: null,
       goal: null,
+  deadline: null,
     });
   },
 
@@ -355,9 +362,10 @@ export const useProject = create<ProjectState>((set, get) => ({
     if (!current) return;
     const root = current.root;
     try {
-      const [stats, goalRaw] = await Promise.all([
+      const [stats, goalRaw, deadlineRaw] = await Promise.all([
         statsProject(root, 90),
         getSetting(root, "dailyGoal"),
+        getSetting(root, "deadline"),
       ]);
       // Drop the result if the project changed while the query was in flight.
       if (get().current?.root !== root) return;
@@ -366,7 +374,18 @@ export const useProject = create<ProjectState>((set, get) => ({
         const parsed: unknown = JSON.parse(goalRaw);
         if (typeof parsed === "number" && parsed > 0) goal = parsed;
       }
-      set({ stats, goal });
+      let deadline: string | null = null;
+      if (deadlineRaw) {
+        try {
+          const parsed: unknown = JSON.parse(deadlineRaw);
+          if (typeof parsed === "string" && /^\d{4}-\d{2}-\d{2}$/.test(parsed)) {
+            deadline = parsed;
+          }
+        } catch {
+          /* corrupt value = no deadline */
+        }
+      }
+      set({ stats, goal, deadline });
     } catch (err) {
       fail(err);
     }
@@ -379,6 +398,18 @@ export const useProject = create<ProjectState>((set, get) => ({
     try {
       await setSetting(root, "dailyGoal", JSON.stringify(words));
       if (get().current?.root === root) set({ goal: words });
+    } catch (err) {
+      fail(err);
+    }
+  },
+
+  setDeadline: async (date) => {
+    const current = get().current;
+    if (!current) return;
+    const root = current.root;
+    try {
+      await setSetting(root, "deadline", JSON.stringify(date));
+      if (get().current?.root === root) set({ deadline: date });
     } catch (err) {
       fail(err);
     }

@@ -53,6 +53,8 @@ import { PluginsDialog } from "../ui/PluginsDialog";
 import { usePluginStore } from "../../stores/pluginStore";
 import { LanguagePicker } from "../ui/LanguagePicker";
 import { ExportDialog } from "./ExportDialog";
+import { ShortcutDialog } from "../layout/ShortcutDialog";
+import { ShortcutListener } from "../layout/ShortcutListener";
 
 const VIEWS: {
   id: ViewMode;
@@ -183,7 +185,10 @@ export function Workspace() {
 
   const [openResults, setOpenResults] = useState(false);
   const [zenCountVisible, setZenCountVisible] = useState(false);
-  const [exportOpen, setExportOpen] = useState(false);
+  const exportOpen = useUI((s) => s.exportOpen);
+  const setExportOpen = useUI((s) => s.setExportOpen);
+  const shortcutsOpen = useUI((s) => s.shortcutsOpen);
+  const setShortcutsOpen = useUI((s) => s.setShortcutsOpen);
 
   // Plugins belong to the open book: load them with the project and
   // drop every registration when the shelf closes.
@@ -488,6 +493,11 @@ export function Workspace() {
       <StatusBar />
       <CommandPalette />
       <ExportDialog open={exportOpen} onOpenChange={setExportOpen} />
+      <ShortcutDialog
+        open={shortcutsOpen}
+        onOpenChange={setShortcutsOpen}
+      />
+      <ShortcutListener />
       <PluginsDialog
         open={pluginsOpen}
         onOpenChange={(next) => useUI.getState().setPluginsOpen(next)}

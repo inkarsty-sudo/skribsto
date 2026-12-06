@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useProject } from "../../stores/projectStore";
 import { useUI } from "../../stores/uiStore";
+import { comboFor, displayCombo } from "../../lib/shortcuts";
 import { useI18n } from "../../lib/i18n";
 import { getPluginCommands } from "../../lib/pluginHost";
 import { usePluginStore } from "../../stores/pluginStore";
@@ -133,6 +134,13 @@ export function CommandPalette() {
         label: t("plugins.manage"),
         group: "do",
         run: () => useUI.getState().setPluginsOpen(true),
+      },
+      {
+        id: "shortcuts",
+        label: t("palette.shortcuts"),
+        hint: displayCombo(comboFor("save")),
+        group: "do",
+        run: () => useUI.getState().setShortcutsOpen(true),
       },
     );
 

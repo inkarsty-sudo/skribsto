@@ -54,6 +54,10 @@ interface UIState {
   pluginsOpen: boolean;
   /** Cloud sync dialog (status bar / launcher header). */
   syncOpen: boolean;
+  /** Export dialog — promoted from Workspace state so shortcuts can open it. */
+  exportOpen: boolean;
+  /** Keyboard-shortcuts dialog (command palette → Keyboard shortcuts). */
+  shortcutsOpen: boolean;
   rightOpen: boolean;
   panes: PaneSizes;
   /** Which center view the studio is showing. */
@@ -79,6 +83,8 @@ interface UIState {
   setPaletteOpen: (open: boolean) => void;
   setPluginsOpen: (open: boolean) => void;
   setSyncOpen: (open: boolean) => void;
+  setExportOpen: (open: boolean) => void;
+  setShortcutsOpen: (open: boolean) => void;
   toggleRight: () => void;
   setPaneWidth: (side: "left" | "right", width: number) => void;
 }
@@ -123,6 +129,8 @@ export const useUI = create<UIState>((set, get) => ({
   paletteOpen: false,
   pluginsOpen: false,
   syncOpen: false,
+  exportOpen: false,
+  shortcutsOpen: false,
   rightOpen: true,
   panes: loadPaneSizes(),
   viewMode: "editor",
@@ -179,6 +187,8 @@ export const useUI = create<UIState>((set, get) => ({
   setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
   setPluginsOpen: (pluginsOpen) => set({ pluginsOpen }),
   setSyncOpen: (syncOpen) => set({ syncOpen }),
+  setExportOpen: (exportOpen) => set({ exportOpen }),
+  setShortcutsOpen: (shortcutsOpen) => set({ shortcutsOpen }),
   toggleRight: () => set((state) => ({ rightOpen: !state.rightOpen })),
 
   setPaneWidth: (side, width) => {
