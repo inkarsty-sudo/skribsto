@@ -38,6 +38,7 @@ import {
   onceIgnoresFor,
   useSpellStore,
 } from "../../stores/spellStore";
+import { isSpellDecoration } from "./spellMarks";
 
 interface SpellState {
   set: DecorationSet;
@@ -154,7 +155,7 @@ export function openSuggestionsForWord(
   if (!state) return false;
   const target = word.toLowerCase();
   for (const deco of state.set.find()) {
-    if (deco.spec.class !== "pm-spell-bad") continue;
+    if (!isSpellDecoration(deco)) continue;
     const text = view.state.doc.textBetween(deco.from, deco.to, " ");
     if (text.toLowerCase() !== target) continue;
     view.dispatch(
@@ -171,11 +172,14 @@ export function openSuggestionsForWord(
 function openSuggestions(view: EditorView, pos: number, x: number, y: number) {
   const state = spellKey.getState(view.state);
   if (!state) return false;
-  const bad = state.set
-    .find(pos, pos + 1)
-    .find((deco) => deco.spec.class === "pm-spell-bad");
-  if (!bad) return false;
-  return openAt(view, bad.from, bad.to, x, y);
+  // A click ON the last letter of a word resolves to the position right
+  // after it (`pos === to`), which [pos, pos+1) misses — fall back one
+  // position before giving up.
+  const hit =
+    state.set.find(pos, pos + 1).find(isSpellDecoration) ??
+    (pos > 0 ? state.set.find(pos - 1, pos).find(isSpellDecoration) : undefined);
+  if (!hit) return false;
+  return openAt(view, hit.from, hit.to, x, y);
 }
 
 function makeSpellPlugin(docId: string): PMPlugin<SpellState> {
