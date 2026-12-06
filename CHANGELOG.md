@@ -4,6 +4,21 @@ All notable changes to Skribsto are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); releases follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.7.1] - 2026-12-06
+
+### Fixed
+- **Android: crash on launch (#68)** — app processes have no usable
+  `HOME`, so the XDG path resolution aborted startup. Mobile builds now
+  take the app-owned directories the platform provides, and directory
+  creation can no longer kill the launch (desktop keeps failing fast).
+- **Android launcher icon (#69)** — the launcher shows the Skribsto
+  mark at every density (plus the adaptive icon) instead of the default
+  Tauri icon.
+
+### Security
+- `SECURITY.md` no longer implies the project passphrase lock already
+  ships — roadmap item 22 is still in progress.
+
 ## [0.7.0] - 2026-12-06
 
 ### Added
