@@ -37,7 +37,7 @@ pub struct AppState {
 
 /// Entry point called by `main.rs`.
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .setup(|app| {
             let paths = db::xdg_paths().map_err(|e| e.to_string())?;
             db::init_dirs(&paths).map_err(|e| e.to_string())?;
@@ -58,24 +58,37 @@ pub fn run() {
             app.manage(state);
 
             // Item 8 — global capture hotkey: jot an idea from any app.
+            // Desktop only (the plugin has no mobile backend); Android
+            // still gets the in-app inbox via mod+shift+i and the palette.
             // Registration is best-effort: another program may own it.
-            use tauri_plugin_global_shortcut::GlobalShortcutExt;
-            if let Err(err) = app.global_shortcut().register("CommandOrControl+Alt+I") {
-                eprintln!("[skribsto] global capture hotkey unavailable: {err}");
+            #[cfg(desktop)]
+            {
+                use tauri_plugin_global_shortcut::GlobalShortcutExt;
+                if let Err(err) = app.global_shortcut().register("CommandOrControl+Alt+I") {
+                    eprintln!("[skribsto] global capture hotkey unavailable: {err}");
+                }
             }
             Ok(())
         })
-        .plugin(tauri_plugin_dialog::init())
-        .plugin(
-            tauri_plugin_global_shortcut::Builder::new()
-                .with_handler(|app, _shortcut, event| {
-                    if event.state == tauri_plugin_global_shortcut::ShortcutState::Pressed {
-                        use tauri::Emitter;
-                        let _ = app.emit("idea-capture", ());
-                    }
-                })
-                .build(),
-        )
+        .plugin(tauri_plugin_dialog::init());
+
+    // The OS-global capture shortcut (item 8) is a desktop affordance:
+    // Android has no global-shortcut backend, so mobile builds skip the
+    // plugin entirely — the in-app inbox stays on mod+shift+i and the
+    // palette.
+    #[cfg(desktop)]
+    let builder = builder.plugin(
+        tauri_plugin_global_shortcut::Builder::new()
+            .with_handler(|app, _shortcut, event| {
+                if event.state == tauri_plugin_global_shortcut::ShortcutState::Pressed {
+                    use tauri::Emitter;
+                    let _ = app.emit("idea-capture", ());
+                }
+            })
+            .build(),
+    );
+
+    builder
         .invoke_handler(tauri::generate_handler![
             commands::system::app_info,
             commands::system::db_self_test,
