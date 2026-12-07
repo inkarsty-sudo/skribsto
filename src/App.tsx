@@ -4,6 +4,7 @@ import { Workspace } from "./components/workspace/Workspace";
 import { FolderPicker } from "./components/ui/FolderPicker";
 import { Toasts } from "./components/ui/Toasts";
 import { UpdateNotice } from "./components/ui/UpdateNotice";
+import { ErrorBoundary } from "./components/ui/ErrorBoundary";
 import { useProject } from "./stores/projectStore";
 import { useUI } from "./stores/uiStore";
 
@@ -32,12 +33,14 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [setPaletteOpen, setZen]);
 
+  // One boundary around everything: a render crash anywhere (issue #82's
+  // white screen) degrades to a recovery card instead of a blank app.
   return (
-    <>
+    <ErrorBoundary>
       {current ? <Workspace /> : <ProjectLauncher />}
       <Toasts />
       <FolderPicker />
       <UpdateNotice />
-    </>
+    </ErrorBoundary>
   );
 }
