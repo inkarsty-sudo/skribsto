@@ -2,6 +2,7 @@
 //! `AppResult<T>` so failures reach the frontend as `{ code, message }`.
 
 pub mod ai;
+pub mod bookmarks;
 pub mod branches;
 pub mod browse;
 pub mod codex;

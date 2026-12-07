@@ -57,6 +57,7 @@ import { ShortcutDialog } from "../layout/ShortcutDialog";
 import { ShortcutListener } from "../layout/ShortcutListener";
 import { InboxDialog } from "../ui/InboxDialog";
 import { CitationsDialog } from "../ui/CitationsDialog";
+import { BookmarksDialog } from "../ui/BookmarksDialog";
 import { AnthologyDialog } from "../ui/AnthologyDialog";
 
 const VIEWS: {
@@ -389,7 +390,9 @@ export function Workspace() {
                         <p className="label-caps px-2.5 pb-1 pt-2 text-faint">
                           {t(`search.group.${kind}`)}
                           <span className="ml-1.5 font-mono normal-case">
-                            {hits.length}
+                            {kind === "manuscript"
+                              ? hits.reduce((n, hit) => n + hit.matches, 0)
+                              : hits.length}
                           </span>
                         </p>
                         {hits.map((hit) => (
@@ -406,6 +409,15 @@ export function Workspace() {
                               <span className="shrink-0 text-[10px] uppercase tracking-wider text-faint">
                                 {badgeLabel(hit)}
                               </span>
+                              {hit.kind === "manuscript" && hit.matches > 0 && (
+                                <span
+                                  className="shrink-0 rounded-full bg-layer-2 px-1.5 font-mono text-[10px] text-muted"
+                                  title={t("search.matches")}
+                                  aria-label={t("search.matches")}
+                                >
+                                  {hit.matches}
+                                </span>
+                              )}
                             </span>
                             {hit.snippet.trim() && (
                               <span className="mt-0.5 block truncate text-xs text-muted">
@@ -503,6 +515,7 @@ export function Workspace() {
       <ShortcutListener />
       <InboxDialog />
       <CitationsDialog />
+      <BookmarksDialog />
       <AnthologyDialog />
       <PluginsDialog
         open={pluginsOpen}

@@ -654,6 +654,18 @@ export const en: Record<string, string> = {
   "palette.navBack": "Back to previous document",
   "palette.navForward": "Forward to next document",
 
+  // ---- go-to-document / bookmarks (roadmap 99, 102) ------------------------
+  "shortcuts.goto": "Go to document",
+  "shortcuts.bookmarks": "Bookmark list",
+  "palette.gotoPlaceholder": "Jump to a document…",
+  "palette.bookmarks": "Bookmarks",
+  "bookmarks.title": "Bookmarks",
+  "bookmarks.hint": "Alt+click a paragraph in the manuscript to bookmark it. Click a row to jump there.",
+  "bookmarks.empty": "No bookmarks yet — Alt+click a paragraph to add one.",
+  "bookmarks.remove": "Remove bookmark",
+  "bookmarks.count": "{n} bookmarks",
+  "search.matches": "Matches in this document",
+
   "inbox.title": "Idea inbox",
   "inbox.hint": "{n} open — jot it now, triage later.",
   "inbox.placeholder": "A thought, a scene idea, a title…",

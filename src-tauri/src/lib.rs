@@ -148,6 +148,8 @@ pub fn run() {
             commands::document::purge_document,
             commands::search::search_project,
             commands::search::search_everything,
+            commands::bookmarks::toggle_bookmark,
+            commands::bookmarks::list_bookmarks,
             commands::knowledge::list_knowledge,
             commands::knowledge::create_knowledge_item,
             commands::knowledge::update_knowledge_item,

@@ -18,6 +18,7 @@ interface Command {
 export function CommandPalette() {
   const { t } = useI18n();
   const open = useUI((s) => s.paletteOpen);
+  const docsOnly = useUI((s) => s.paletteDocsOnly);
   const pluginsVersion = usePluginStore((s) => s.commandsVersion);
   const setOpen = useUI((s) => s.setPaletteOpen);
   const zen = useUI((s) => s.zen);
@@ -186,6 +187,13 @@ export function CommandPalette() {
         group: "do",
         run: () => useUI.getState().setShortcutsOpen(true),
       },
+      {
+        id: "bookmarks",
+        label: t("palette.bookmarks"),
+        hint: displayCombo(comboFor("bookmarks")),
+        group: "do",
+        run: () => useUI.getState().setBookmarksOpen(true),
+      },
     );
 
     // Commands registered by enabled plugins (id'd by plugin so one
@@ -199,8 +207,10 @@ export function CommandPalette() {
         run: command.run,
       });
     }
-    return list;
+    // Item 99 — go-to-document mode keeps only the page jumps.
+    return docsOnly ? list.filter((command) => command.group === "pages") : list;
   }, [
+    docsOnly,
     current,
     selectedId,
     zen,
@@ -279,7 +289,9 @@ export function CommandPalette() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={onKeyDown}
-          placeholder={t("palette.placeholder")}
+          placeholder={
+            docsOnly ? t("palette.gotoPlaceholder") : t("palette.placeholder")
+          }
           aria-label={t("palette.aria")}
           className="w-full input-underline px-4 py-3 text-sm placeholder:text-faint focus:outline-none"
         />

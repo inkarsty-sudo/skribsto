@@ -7,6 +7,19 @@ All notable changes to Skribsto are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Find across the book** (§7 item 98): every manuscript hit in the
+  search sidebar now carries its per-document match count — a pill on
+  each row and the group header totals them (FTS-backed, computed in
+  the search command).
+- **Go to document** (item 99): `Ctrl/Cmd+G` opens the command palette
+  restricted to document titles — type, Enter, you are there. Rebindable
+  like every other shortcut.
+- **Paragraph bookmarks** (item 102): `Alt+click` a paragraph to mark it
+  (an accent bar appears in the margin); `Ctrl/Cmd+Shift+B` — or the
+  bookmark button beside the breadcrumb — opens the jump list for the
+  whole project. Rows jump to the block; × removes. Bookmarks persist in
+  the project database and resolve against the paragraph's opening text,
+  so they survive edits above them.
 - **Find & replace in the manuscript** (§7 item 97): Ctrl/Cmd+F opens a
   find bar over the editor with live match count, previous/next
   navigation, case sensitivity, and an optional Replace row —

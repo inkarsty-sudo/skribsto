@@ -15,6 +15,8 @@ import {
   reorderDocument,
   restoreDocument,
   searchEverything,
+  toggleBookmark as ipcToggleBookmark,
+  listBookmarks as ipcListBookmarks,
   setSetting,
   getSetting,
   statsProject,
@@ -25,6 +27,7 @@ import { formatTauriError } from "../lib/tauri";
 import { midpoint } from "../lib/ordering";
 import { goBack, goForward, recordVisit } from "../lib/navHistory";
 import type {
+  Bookmark,
   DailyStat,
   DocumentNode,
   DocType,
@@ -42,6 +45,8 @@ interface ProjectState {
   body: string | null;
   results: SearchEverythingHit[] | null;
   query: string;
+  /** Every bookmark in the project (item 102); loaded with the project. */
+  bookmarks: Bookmark[];
   busy: boolean;
   /** Daily writing aggregates for the heatmap (last 90 days). */
   stats: DailyStat[] | null;
@@ -98,6 +103,14 @@ interface ProjectState {
   restoreDoc: (id: string) => Promise<void>;
   purgeDoc: (id: string) => Promise<void>;
   search: (query: string) => Promise<void>;
+  /** Toggle a block's bookmark; refreshes the project-wide list. */
+  toggleBookmark: (
+    docId: string,
+    paraIndex: number,
+    preview: string,
+  ) => Promise<void>;
+  /** Re-read the bookmark list (after external edits / reindex). */
+  loadBookmarks: () => Promise<void>;
   clearSearch: () => void;
 }
 
@@ -129,6 +142,7 @@ export const useProject = create<ProjectState>((set, get) => ({
   body: null,
   results: null,
   query: "",
+  bookmarks: [],
   busy: false,
   stats: null,
   goal: null,
@@ -174,12 +188,14 @@ export const useProject = create<ProjectState>((set, get) => ({
         body: null,
         results: null,
         query: "",
+        bookmarks: [],
         stats: null,
         goal: null,
   deadline: null,
       });
       void get().loadRecents();
       void get().loadStats();
+      void get().loadBookmarks();
       return true;
     } catch (err) {
       if (epoch === projectEpoch) {
@@ -211,12 +227,14 @@ export const useProject = create<ProjectState>((set, get) => ({
         body: null,
         results: null,
         query: "",
+        bookmarks: [],
         stats: null,
         goal: null,
   deadline: null,
       });
       void get().loadRecents();
       void get().loadStats();
+      void get().loadBookmarks();
       return true;
     } catch (err) {
       if (epoch === projectEpoch) {
@@ -238,6 +256,7 @@ export const useProject = create<ProjectState>((set, get) => ({
       body: null,
       results: null,
       query: "",
+      bookmarks: [],
       stats: null,
       goal: null,
   deadline: null,
@@ -574,5 +593,33 @@ export const useProject = create<ProjectState>((set, get) => ({
     // being cleared cannot repopulate results after the clear.
     searchSeq += 1;
     set({ results: null, query: "" });
+  },
+
+  toggleBookmark: async (docId, paraIndex, preview) => {
+    const current = get().current;
+    if (!current) return;
+    try {
+      const bookmarks = await ipcToggleBookmark(
+        current.root,
+        docId,
+        paraIndex,
+        preview,
+      );
+      set({ bookmarks });
+    } catch (err) {
+      fail(err);
+    }
+  },
+
+  loadBookmarks: async () => {
+    const current = get().current;
+    if (!current) return;
+    const epoch = projectEpoch;
+    try {
+      const bookmarks = await ipcListBookmarks(current.root);
+      if (epoch === projectEpoch) set({ bookmarks });
+    } catch (err) {
+      if (epoch === projectEpoch) fail(err);
+    }
   },
 }));

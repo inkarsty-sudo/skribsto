@@ -125,11 +125,11 @@ within each group.
 95. ✅ Command palette (fuzzy, keyboard-first)
 96. 🚧 Palette shows recent documents & commands (recents ring)
 97. ✅ Find & replace inside the open scene (replace-all confirms the hit count first) — #76
-98. Find across the book with per-document match counts (FTS group by)
-99. Go-to-document hotkey (type a title, Enter opens it)
+98. ✅ Find across the book with per-document match counts — #78
+99. ✅ Go-to-document hotkey (type a title, Enter opens it) — #78
 100. ✅ Breadcrumb trail above the editor (Part › Chapter › Scene), every hop clickable — #76
 101. ✅ "Back" navigation stack (alt+left/right through visited documents) — #76
-102. Bookmark paragraphs (shift-click) with a jump list
+102. ✅ Bookmark paragraphs (alt+click — shift-click stays range-select —) with a jump list — #78
 103. Search filters: by status, type, POV, date range
 
 ## 8. Polish, data & platform

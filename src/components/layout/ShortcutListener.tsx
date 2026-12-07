@@ -34,6 +34,13 @@ function runAction(id: string): void {
     case "find":
       ui.setFindOpen(!ui.findOpen);
       break;
+    case "goto":
+      // Item 99 — palette restricted to document titles.
+      ui.setPaletteOpen(true, { docsOnly: true });
+      break;
+    case "bookmarks":
+      ui.setBookmarksOpen(!ui.bookmarksOpen);
+      break;
     case "zen":
       ui.setZen(!ui.zen);
       break;

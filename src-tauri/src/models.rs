@@ -422,6 +422,23 @@ pub struct SearchEverythingHit {
     pub snippet: String,
     /// Conversation to open when `kind` is "message".
     pub conversation_id: Option<String>,
+    /// Per-document occurrence count of the query (item 98): manuscript
+    /// rows count term hits across title + content; codex/message rows
+    /// are already per-entry and report 0.
+    pub matches: u32,
+}
+
+/// A bookmarked top-level block in a document (item 102). `para_index`
+/// is the block position when the bookmark was taken and can drift as
+/// the text is edited; `preview` (the block's opening) is the stable
+/// half of the pair the frontend resolves against.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Bookmark {
+    pub doc_id: String,
+    pub para_index: i64,
+    pub preview: String,
+    pub created_at: String,
 }
 
 // ---------------------------------------------------------------------------
