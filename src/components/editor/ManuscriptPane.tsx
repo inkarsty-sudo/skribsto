@@ -1,25 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { SpellCheck } from "lucide-react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, SpellCheck } from "lucide-react";
 import { useProject } from "../../stores/projectStore";
 import { useDetectorStore } from "../../stores/detectorStore";
 import { useEditorStore } from "../../stores/editorStore";
+import { breadcrumbChain } from "../../lib/breadcrumb";
 import { useI18n } from "../../lib/i18n";
-import type { DocumentNode } from "../../types";
 import { ManuscriptEditor } from "./ManuscriptEditor";
 import { ReadAloudButton } from "./ReadAloudButton";
 import { SpellcheckControl } from "./SpellcheckControl";
 import { TrackToggle } from "./TrackToggle";
-
-function breadcrumb(nodes: DocumentNode[], node: DocumentNode): string {
-  const byId = new Map(nodes.map((n) => [n.id, n]));
-  const chain: string[] = [];
-  let cursor: DocumentNode | undefined = node;
-  while (cursor) {
-    chain.unshift(cursor.title);
-    cursor = cursor.parentId ? byId.get(cursor.parentId) : undefined;
-  }
-  return chain.join("  ·  ");
-}
 
 /** Quiet on/off for the detector underlines; lives beside the breadcrumb. */
 function DetectorToggle() {
@@ -69,11 +58,21 @@ export function ManuscriptPane({ zen = false }: { zen?: boolean }) {
   const epoch = useEditorStore((s) => s.epoch);
   const patchMeta = useProject((s) => s.patchMeta);
   const createDoc = useProject((s) => s.createDoc);
+  const select = useProject((s) => s.select);
+  const navPast = useProject((s) => s.navPast);
+  const navFuture = useProject((s) => s.navFuture);
+  const navBack = useProject((s) => s.navBack);
+  const navForward = useProject((s) => s.navForward);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const node = useMemo(
     () => current.nodes.find((n) => n.id === selectedId) ?? null,
     [current.nodes, selectedId],
+  );
+  // Item 100 — Part › Chapter › Scene, every ancestor one click away.
+  const crumbs = useMemo(
+    () => (node ? breadcrumbChain(current.nodes, node) : []),
+    [current.nodes, node],
   );
 
   const [titleDraft, setTitleDraft] = useState("");
@@ -111,10 +110,61 @@ export function ManuscriptPane({ zen = false }: { zen?: boolean }) {
           }
         >
           {!zen && (
-            <div className="flex items-baseline justify-between gap-3">
-              <p className="truncate text-[11px] tracking-wide text-faint">
-                {breadcrumb(current.nodes, node)}
-              </p>
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-1">
+                {/* Item 101 — back/forward through visited documents. */}
+                <div className="flex shrink-0 items-center">
+                  <button
+                    type="button"
+                    className="btn-icon !h-5 !w-5 text-faint hover:text-ink disabled:opacity-40"
+                    disabled={navPast.length === 0}
+                    onClick={navBack}
+                    title={t("nav.back")}
+                    aria-label={t("nav.back")}
+                  >
+                    <ChevronLeft size={13} strokeWidth={1.75} aria-hidden />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-icon !h-5 !w-5 text-faint hover:text-ink disabled:opacity-40"
+                    disabled={navFuture.length === 0}
+                    onClick={navForward}
+                    title={t("nav.forward")}
+                    aria-label={t("nav.forward")}
+                  >
+                    <ChevronRight size={13} strokeWidth={1.75} aria-hidden />
+                  </button>
+                </div>
+                {/* Item 100 — the trail itself; ancestors jump. */}
+                <nav
+                  aria-label={t("nav.trail")}
+                  className="flex min-w-0 items-center gap-1 truncate text-[11px] tracking-wide text-faint"
+                >
+                  {crumbs.map((crumb, index) => (
+                    <Fragment key={crumb.id}>
+                      {index > 0 && (
+                        <span aria-hidden="true" className="shrink-0">
+                          ›
+                        </span>
+                      )}
+                      {index === crumbs.length - 1 ? (
+                        <span className="truncate text-muted">
+                          {crumb.title}
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="max-w-[9rem] truncate hover:text-ink"
+                          title={crumb.title}
+                          onClick={() => void select(crumb.id)}
+                        >
+                          {crumb.title}
+                        </button>
+                      )}
+                    </Fragment>
+                  ))}
+                </nav>
+              </div>
               <div className="flex shrink-0 items-center gap-1">
                 <ReadAloudButton />
                 <SpellcheckControl />

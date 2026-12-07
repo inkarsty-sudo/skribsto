@@ -57,6 +57,8 @@ interface UIState {
   /** Dims everything but the current paragraph. */
   focus: boolean;
   paletteOpen: boolean;
+  /** Find & replace bar over the open scene (mod+f, item 97). */
+  findOpen: boolean;
   /** Plugin manager dialog (command palette → Manage plugins). */
   pluginsOpen: boolean;
   /** Cloud sync dialog (status bar / launcher header). */
@@ -96,6 +98,7 @@ interface UIState {
   setTypewriter: (typewriter: boolean) => void;
   setFocus: (focus: boolean) => void;
   setPaletteOpen: (open: boolean) => void;
+  setFindOpen: (open: boolean) => void;
   setPluginsOpen: (open: boolean) => void;
   setSyncOpen: (open: boolean) => void;
   setExportOpen: (open: boolean) => void;
@@ -146,6 +149,7 @@ export const useUI = create<UIState>((set, get) => ({
   typewriter: false,
   focus: false,
   paletteOpen: false,
+  findOpen: false,
   pluginsOpen: false,
   syncOpen: false,
   exportOpen: false,
@@ -208,6 +212,7 @@ export const useUI = create<UIState>((set, get) => ({
   setTypewriter: (typewriter) => set({ typewriter }),
   setFocus: (focus) => set({ focus }),
   setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
+  setFindOpen: (findOpen) => set({ findOpen }),
   setPluginsOpen: (pluginsOpen) => set({ pluginsOpen }),
   setSyncOpen: (syncOpen) => set({ syncOpen }),
   setExportOpen: (exportOpen) => set({ exportOpen }),

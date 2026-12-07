@@ -27,6 +27,8 @@ import { acceptedText, writeTrackSidecar } from "../../lib/track";
 import { useTrackStore } from "../../stores/trackStore";
 import { clearEditorFlusher, setEditorFlusher } from "../../lib/editorFlush";
 import { SpellPopover } from "./SpellPopover";
+import { FindBar } from "./FindBar";
+import { findExtension } from "./findExtension";
 import { useSpellStore } from "../../stores/spellStore";
 import {
   createProseExtension,
@@ -175,6 +177,9 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
   const markSaved = useEditorStore((s) => s.markSaved);
   const markIdle = useEditorStore((s) => s.markIdle);
   const setLiveCounts = useEditorStore((s) => s.setLiveCounts);
+  // Scrivenings/split mount several editors; only the active one owns the
+  // Find bar (and the shared z-50 overlay slot).
+  const activeDocId = useEditorStore((s) => s.activeDocId);
   const focus = useUI((s) => s.focus);
   const typewriter = useUI((s) => s.typewriter);
   const entries = useCodex((s) => s.entries);
@@ -600,6 +605,8 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
         // Tracked changes: redline marks + the sidecar re-apply on open.
         TrackMark,
         trackPlugin(documentId),
+        // Find & replace (item 97): query state + match decorations.
+        findExtension,
         ghostExt,
       ],
       content: mdToHtml(body),
@@ -628,6 +635,7 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
       },
       onFocus: () => {
         setActiveDoc(documentId);
+        useEditorStore.getState().setActiveDocId(documentId);
       },
       onSelectionUpdate: ({ editor: live }) => {
         if (!typewriterRef.current) return;
@@ -667,6 +675,7 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
     if (!editor) return;
     const view = editor.view;
     registerView(documentId, view);
+    useEditorStore.getState().setActiveDocId(documentId);
     useDetectorStore
       .getState()
       .schedule(documentId, () => extractPlain(view.state.doc).text);
@@ -904,6 +913,8 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
       <EditorContent editor={editor} />
 
       <SpellPopover editor={editor} />
+
+      {activeDocId === documentId && <FindBar editor={editor} />}
 
       <AiBubbleMenu
         editor={editor}

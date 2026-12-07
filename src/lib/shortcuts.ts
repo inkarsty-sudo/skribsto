@@ -22,6 +22,8 @@ export const SHORTCUT_ACTIONS: ShortcutAction[] = [
   { id: "export", labelKey: "shortcuts.export", defaultCombo: "mod+e" },
   { id: "sync", labelKey: "shortcuts.sync", defaultCombo: "mod+shift+s" },
   { id: "palette", labelKey: "shortcuts.palette", defaultCombo: "mod+p" },
+  // Item 97 — find & replace in the open scene.
+  { id: "find", labelKey: "shortcuts.find", defaultCombo: "mod+f" },
   { id: "zen", labelKey: "shortcuts.zen", defaultCombo: "mod+shift+z" },
   {
     id: "typewriter",

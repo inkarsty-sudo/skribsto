@@ -13,7 +13,12 @@ interface EditorState {
    *  restore). The manuscript pane keys the editor with it, so a restored
    *  page remounts instead of being clobbered by the next autosave. */
   epoch: number;
+  /** The manuscript pane whose editor currently owns the Find bar (and the
+   *  insertion caret): scrivenings/split mount several editors at once, and
+   *  only one may render the overlay at z-50. */
+  activeDocId: string | null;
 
+  setActiveDocId: (id: string) => void;
   markDirty: () => void;
   markSaving: () => void;
   markSaved: () => void;
@@ -28,6 +33,9 @@ export const useEditorStore = create<EditorState>((set) => ({
   liveWords: 0,
   liveChars: 0,
   epoch: 0,
+  activeDocId: null,
+
+  setActiveDocId: (id) => set({ activeDocId: id }),
 
   bumpEpoch: () => set((s) => ({ epoch: s.epoch + 1 })),
 
