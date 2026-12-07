@@ -35,6 +35,10 @@ export function CommandPalette() {
   const select = useProject((s) => s.select);
   const close = useProject((s) => s.close);
   const reindex = useProject((s) => s.reindex);
+  const navPast = useProject((s) => s.navPast);
+  const navFuture = useProject((s) => s.navFuture);
+  const navBack = useProject((s) => s.navBack);
+  const navForward = useProject((s) => s.navForward);
 
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -116,6 +120,27 @@ export function CommandPalette() {
         run: () => setFocus(!focusMode),
       },
       { id: "theme", label: t("palette.nextTheme"), group: "do", run: cycleTheme },
+      // Item 101 — history steps only appear when they can act.
+      ...(navPast.length > 0
+        ? [
+            {
+              id: "nav-back",
+              label: t("palette.navBack"),
+              group: "do" as const,
+              run: navBack,
+            },
+          ]
+        : []),
+      ...(navFuture.length > 0
+        ? [
+            {
+              id: "nav-forward",
+              label: t("palette.navForward"),
+              group: "do" as const,
+              run: navForward,
+            },
+          ]
+        : []),
       {
         id: "inspector",
         label: t("palette.toggleInspector"),
@@ -190,6 +215,10 @@ export function CommandPalette() {
     toggleRight,
     reindex,
     close,
+    navPast,
+    navFuture,
+    navBack,
+    navForward,
     t,
     pluginsVersion,
   ]);

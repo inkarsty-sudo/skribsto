@@ -31,6 +31,9 @@ function runAction(id: string): void {
     case "palette":
       ui.setPaletteOpen(!ui.paletteOpen);
       break;
+    case "find":
+      ui.setFindOpen(!ui.findOpen);
+      break;
     case "zen":
       ui.setZen(!ui.zen);
       break;
@@ -79,6 +82,34 @@ export function ShortcutListener() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  // Alt+←/→ walks the document history (item 101). Not a rebindable
+  // action — it mirrors the browser's own back/forward muscle memory —
+  // and it stands down inside fields so caret keys keep their meaning.
+  useEffect(() => {
+    const onNavKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+        return;
+      }
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      const target = event.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      const project = useProject.getState();
+      if (event.key === "ArrowLeft") {
+        if (project.navPast.length === 0) return;
+        event.preventDefault(); // keep the browser from leaving the app
+        project.navBack();
+      } else {
+        if (project.navFuture.length === 0) return;
+        event.preventDefault();
+        project.navForward();
+      }
+    };
+    window.addEventListener("keydown", onNavKey);
+    return () => window.removeEventListener("keydown", onNavKey);
   }, []);
 
   return null;

@@ -238,6 +238,17 @@ mark {
   cursor: pointer;
 }
 
+/* Find & replace (item 97): every hit tints, the current one fills. */
+.pm-find-hit {
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+  border-radius: 2px;
+}
+
+.pm-find-current {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
 /* Tracked changes: proposed insertions underlined in accent, deletions
    struck through in danger — both theme-aware. */
 .pm-track-insert {

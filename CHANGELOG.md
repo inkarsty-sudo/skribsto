@@ -6,6 +6,22 @@ All notable changes to Skribsto are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Find & replace in the manuscript** (§7 item 97): Ctrl/Cmd+F opens a
+  find bar over the editor with live match count, previous/next
+  navigation, case sensitivity, and an optional Replace row —
+  replace-one or confirm-to-replace-all, decorated in-document by a
+  ProseMirror extension (current match filled, other hits tinted).
+  Enter / Shift+Enter step matches; Escape closes.
+- **Click-to-jump breadcrumbs** (item 100): the scene breadcrumb trail is
+  now navigation — every ancestor hop jumps straight to that document.
+  Previous/next buttons flank the trail.
+- **Document back/forward history** (item 101): every document jump
+  (tree, search, breadcrumbs, palette, AI insert, scene links…) is
+  recorded like a browser session. Alt+← / Alt+→ — and the new
+  command-palette entries — walk back and forward, with the stacks
+  capped at 50 entries and reset on close/create.
+
 ### Fixed
 - **Update dialog release notes** — the in-app "What's new" dialog now
   renders headings, bullets, and bold from the GitHub release body

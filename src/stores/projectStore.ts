@@ -23,6 +23,7 @@ import {
 } from "../lib/tauri";
 import { formatTauriError } from "../lib/tauri";
 import { midpoint } from "../lib/ordering";
+import { goBack, goForward, recordVisit } from "../lib/navHistory";
 import type {
   DailyStat,
   DocumentNode,
@@ -54,7 +55,13 @@ interface ProjectState {
   open: (root: string) => Promise<boolean>;
   createAndOpen: (root: string, title: string, author: string) => Promise<boolean>;
   close: () => void;
-  select: (id: string | null) => Promise<void>;
+  /** `history: false` skips the back/forward recording (navBack/Forward). */
+  select: (id: string | null, opts?: { history?: boolean }) => Promise<void>;
+  /** Back/forward stacks for document navigation (item 101). */
+  navPast: string[];
+  navFuture: string[];
+  navBack: () => void;
+  navForward: () => void;
   refreshTree: () => Promise<void>;
   reindex: () => Promise<void>;
   createDoc: (
@@ -117,6 +124,8 @@ export const useProject = create<ProjectState>((set, get) => ({
   recents: null,
   current: null,
   selectedId: null,
+  navPast: [],
+  navFuture: [],
   body: null,
   results: null,
   query: "",
@@ -161,6 +170,7 @@ export const useProject = create<ProjectState>((set, get) => ({
       set({
         current: { root: summary.root, meta: summary.meta, nodes },
         selectedId: null,
+        navPast: [], navFuture: [],
         body: null,
         results: null,
         query: "",
@@ -197,6 +207,7 @@ export const useProject = create<ProjectState>((set, get) => ({
       set({
         current: { root: summary.root, meta: summary.meta, nodes },
         selectedId: null,
+        navPast: [], navFuture: [],
         body: null,
         results: null,
         query: "",
@@ -223,6 +234,7 @@ export const useProject = create<ProjectState>((set, get) => ({
     set({
       current: null,
       selectedId: null,
+      navPast: [], navFuture: [],
       body: null,
       results: null,
       query: "",
@@ -232,7 +244,7 @@ export const useProject = create<ProjectState>((set, get) => ({
     });
   },
 
-  select: async (id) => {
+  select: async (id, opts) => {
     // Bump on every call — including `null` — so an in-flight fetch for a
     // previous document can never commit after the selection moved on.
     const epoch = ++docEpoch;
@@ -242,6 +254,18 @@ export const useProject = create<ProjectState>((set, get) => ({
     }
     const current = get().current;
     if (!current) return;
+    // Back/forward (item 101): remember where we came from — unless this
+    // hop IS a history step, which would ping-pong the stacks.
+    if (opts?.history !== false) {
+      const nav = recordVisit(
+        { past: get().navPast, future: get().navFuture },
+        get().selectedId,
+        id,
+      );
+      if (nav.past !== get().navPast || nav.future !== get().navFuture) {
+        set({ navPast: nav.past, navFuture: nav.future });
+      }
+    }
     // Clear the body synchronously so the pane shows its "reading"
     // placeholder: the editor is keyed on the document id and TipTap only
     // applies `content` at mount, so a leftover body would render the
@@ -257,6 +281,22 @@ export const useProject = create<ProjectState>((set, get) => ({
       set({ body: "" });
       fail(err);
     }
+  },
+
+  navBack: () => {
+    const { navPast, navFuture, selectedId } = get();
+    const step = goBack({ past: navPast, future: navFuture }, selectedId);
+    if (!step.target) return;
+    set({ navPast: step.nav.past, navFuture: step.nav.future });
+    void get().select(step.target, { history: false });
+  },
+
+  navForward: () => {
+    const { navPast, navFuture, selectedId } = get();
+    const step = goForward({ past: navPast, future: navFuture }, selectedId);
+    if (!step.target) return;
+    set({ navPast: step.nav.past, navFuture: step.nav.future });
+    void get().select(step.target, { history: false });
   },
 
   refreshTree: async () => {
