@@ -4,6 +4,13 @@ All notable changes to Skribsto are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); releases follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- **Update dialog release notes** — the in-app "What's new" dialog now
+  renders headings, bullets, and bold from the GitHub release body
+  instead of raw markdown.
+
 ## [0.7.2] - 2026-12-06
 
 ### Added
