@@ -7,8 +7,9 @@
  * shows the release notes straight from GitHub. Dismissal is remembered
  * per version, so the notice returns only when there is something new.
  */
-import { useEffect } from "react";
+import { Fragment, useEffect } from "react";
 import { translate, useI18n } from "../../lib/i18n";
+import { parseReleaseNotes } from "../../lib/releaseNotes";
 import { checkForUpdate, formatTauriError, isTauri } from "../../lib/tauri";
 import { useUI } from "../../stores/uiStore";
 
@@ -76,6 +77,8 @@ export function UpdateNotice() {
 
   if (!info) return null;
 
+  const notes = parseReleaseNotes(info.notes);
+
   const close = () => {
     dismissVersion(info.version);
     setUpdateInfo(null);
@@ -96,10 +99,34 @@ export function UpdateNotice() {
         <p className="mb-3 text-xs text-muted">{t("update.available")}</p>
 
         <div className="min-h-0 flex-1 overflow-y-auto rounded border border-edge/60 bg-layer-2 px-3 py-2">
-          {info.notes.trim() ? (
-            <p className="whitespace-pre-wrap break-words text-xs leading-5 text-ink">
-              {info.notes}
-            </p>
+          {notes.length > 0 ? (
+            notes.map((line, index) => (
+              <p
+                key={index}
+                className={
+                  line.kind === "heading"
+                    ? "label-caps mb-1 mt-2 text-faint first:mt-0"
+                    : line.kind === "bullet"
+                      ? "flex gap-1.5 text-xs leading-5 text-ink"
+                      : "mb-1 text-xs leading-5 text-ink"
+                }
+              >
+                {line.kind === "bullet" ? (
+                  <span aria-hidden="true" className="shrink-0 text-faint">
+                    •
+                  </span>
+                ) : null}
+                <span className="min-w-0 break-words">
+                  {line.spans.map((span, i) =>
+                    span.bold ? (
+                      <strong key={i}>{span.text}</strong>
+                    ) : (
+                      <Fragment key={i}>{span.text}</Fragment>
+                    ),
+                  )}
+                </span>
+              </p>
+            ))
           ) : (
             <p className="text-xs text-faint">{t("update.noNotes")}</p>
           )}
