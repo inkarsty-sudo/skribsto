@@ -6,6 +6,8 @@ All notable changes to Skribsto are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-07
+
 ### Added
 - **Find across the book** (§7 item 98): every manuscript hit in the
   search sidebar now carries its per-document match count — a pill on
