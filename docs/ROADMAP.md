@@ -137,12 +137,14 @@ within each group.
 104. ✅ EN + FR interface, user-switchable, dependency-free i18n
 105. ✅ Linux one-command install (deb/rpm/AppImage) + CI release pipeline
 106. ✅ IPC contract checker in CI (frontend↔Rust payload drift guard)
-107. macOS + Windows packaging (same Tauri codebase)
+107. ✅ macOS + Windows packaging (same Tauri codebase) — v0.9.0
+     ships `.dmg` (universal) + `.msi`/`.nsis` with PR-time CI jobs
 108. Auto-update channel (tauri updater, signed) — ✅ update
     *notifications* shipped (GitHub release check + release-notes
     dialog + manual check); signed auto-install still open
 109. Project file corruption self-heal (✅ frontmatter repair shipped)
-110. Per-project "health check" command: orphaned files, FTS drift, index rebuild
+110. ✅ Per-project "health check" command: orphaned files, FTS drift,
+     index rebuild — palette → Project health check
 111. Optional end-to-end encrypted cloud sync (user's own S3/WebDAV)
 112. ✅ Plugin surface: user scripts that post-process exports
 113. Accessibility pass: full keyboard audit, screen-reader labels, contrast
@@ -222,11 +224,12 @@ add-to-dictionary) shipped first as the priority item — see PR #49.
 7. ✅ Word sprints (25-min timer, personal best) — PR #51
 8. ✅ Idea inbox + global capture hotkey — per-project list,
     mod+shift+i + OS-global Ctrl/Cmd+Alt+I (tray deferred) — PR #60
-9. Offline thesaurus in the selection bubble — PR #52
+9. ✅ Offline thesaurus in the selection bubble — PR #52
 10. ✅ Customizable keyboard shortcuts — rebindable global
     actions (save, export, sync, palette, zen, typewriter, focus,
     theme) with a capture dialog — PR #58
-11. Foreshadowing / knowledge map (extends Plot)
+11. ✅ Foreshadowing / knowledge map (extends Plot) — the Knowledge
+   matrix + Guardian integration, Batch 9; `KnowledgeView`
 12. ✅ Series arc dashboard (extends Universe) — updated_at on
     each linked book + totals strip + word-share bars — PR #59
 13. ✅ Bilingual side-by-side view — split view opens any document
@@ -250,11 +253,13 @@ add-to-dictionary) shipped first as the priority item — see PR #49.
     (delete-marked text strips on save; a per-document localStorage
     sidecar re-applies pending redlines on load), so exports stay
     clean with zero backend changes — PR #71
-21. Android app — full Tauri v2 port (reopened by request; the
+21. ✅ Android app — full Tauri v2 port (reopened by request; the
     earlier companion-app framing is superseded). Scaffold, CI APK
     build, and the release asset (v0.7.0+) — PR #64; mobile-compat
     batch (in-app folder picker, scoped-storage export/image paths,
-    typed share code, release-notes update machine) — PR #73
+    typed share code, release-notes update machine) — PR #73; touch
+    parity (palette find + bookmark toggle, print-ready HTML PDF,
+    hardware back button) — PR #85
 22. Project passphrase lock (encrypt at rest)
 23. ✅ Install plugins from a GitHub URL — public repos only:
     zipball download, safe extract, enable — PR #59

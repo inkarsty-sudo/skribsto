@@ -156,6 +156,12 @@ export function CommandPalette() {
         group: "do",
         run: () => void reindex(),
       },
+      {
+        id: "health",
+        label: t("palette.health"),
+        group: "do",
+        run: () => useUI.getState().setHealthOpen(true),
+      },
       { id: "shelf", label: t("palette.shelf"), group: "do", run: close },
       {
         id: "plugins",

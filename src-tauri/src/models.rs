@@ -377,6 +377,26 @@ pub struct ReindexReport {
     pub words: u32,
 }
 
+/// Per-project integrity report (item 110): what is on disk, what the
+/// index believes, and where the two disagree. Read-only — the fix is
+/// always `reindex_project`.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HealthReport {
+    /// `.md` files currently under `manuscript/`.
+    pub manuscript_files: u32,
+    /// Live (non-trashed) rows in `documents`.
+    pub documents: u32,
+    /// On disk but no row: external edits waiting for a reindex import.
+    pub orphaned_files: Vec<String>,
+    /// A live row whose file vanished: index drift a rebuild clears.
+    pub missing_files: Vec<String>,
+    /// Rows in the FTS index (should equal `documents`).
+    pub fts_documents: u32,
+    pub fts_drift: bool,
+    pub index_bytes: u64,
+}
+
 /// A document row plus its prose body (read from the `.md` file).
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]

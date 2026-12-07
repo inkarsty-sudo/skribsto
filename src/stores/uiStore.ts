@@ -63,6 +63,7 @@ interface UIState {
   paletteDocsOnly: boolean;
   /** Bookmark jump list dialog (mod+shift+b, item 102). */
   bookmarksOpen: boolean;
+  healthOpen: boolean;
   /** Set by the jump list: the editor resolves this block, selects it,
    *  scrolls it into view, then clears the marker. */
   bookmarkJump: { docId: string; paraIndex: number; preview: string } | null;
@@ -107,6 +108,7 @@ interface UIState {
   setPaletteOpen: (open: boolean, opts?: { docsOnly?: boolean }) => void;
   setFindOpen: (open: boolean) => void;
   setBookmarksOpen: (open: boolean) => void;
+  setHealthOpen: (open: boolean) => void;
   setBookmarkJump: (
     jump: { docId: string; paraIndex: number; preview: string } | null,
   ) => void;
@@ -163,6 +165,7 @@ export const useUI = create<UIState>((set, get) => ({
   paletteDocsOnly: false,
   findOpen: false,
   bookmarksOpen: false,
+  healthOpen: false,
   bookmarkJump: null,
   pluginsOpen: false,
   syncOpen: false,
@@ -229,6 +232,7 @@ export const useUI = create<UIState>((set, get) => ({
     set({ paletteOpen, paletteDocsOnly: opts?.docsOnly ?? false }),
   setFindOpen: (findOpen) => set({ findOpen }),
   setBookmarksOpen: (bookmarksOpen) => set({ bookmarksOpen }),
+  setHealthOpen: (healthOpen) => set({ healthOpen }),
   setBookmarkJump: (bookmarkJump) => set({ bookmarkJump }),
   setPluginsOpen: (pluginsOpen) => set({ pluginsOpen }),
   setSyncOpen: (syncOpen) => set({ syncOpen }),

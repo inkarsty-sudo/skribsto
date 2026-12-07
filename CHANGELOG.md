@@ -4,6 +4,16 @@ All notable changes to Skribsto are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); releases follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Project health check** (ROADMAP §8 item 110) — palette command that
+  scans the open book read-only: Markdown files on disk vs index rows
+  (flags files the binder has never seen and rows whose file vanished),
+  FTS drift, and index size; one **Rebuild index** action repairs
+  everything it can flag.
+
 ## [0.9.0] - 2026-12-07
 
 ### Added

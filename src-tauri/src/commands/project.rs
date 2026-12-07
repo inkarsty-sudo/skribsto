@@ -12,7 +12,7 @@ use tauri::State;
 use crate::db;
 use crate::error::{AppError, AppResult};
 use crate::fs::markdown;
-use crate::models::{ProjectMeta, ProjectSummary, RecentProject, ReindexReport};
+use crate::models::{HealthReport, ProjectMeta, ProjectSummary, RecentProject, ReindexReport};
 use crate::AppState;
 
 const STATUSES: [&str; 5] = ["idea", "outline", "draft", "revised", "final"];
@@ -443,4 +443,166 @@ pub fn forget_project(state: State<AppState>, root: String) -> AppResult<()> {
 #[tauri::command]
 pub fn reindex_project(root: String) -> AppResult<ReindexReport> {
     reindex_internal(&expand_tilde(&root))
+}
+
+/// Per-project integrity report (item 110): compare `manuscript/*.md` on
+/// disk with what `.codex/index.db` believes, and flag FTS drift.
+/// Read-only — the fix for every finding is `reindex_project`, which
+/// imports orphans and drops rows whose files vanished.
+#[tauri::command]
+pub fn project_health_check(root: String) -> AppResult<HealthReport> {
+    let root = expand_tilde(&root);
+    let _meta = read_meta(&root)?; // validates project.json
+    let conn = open_project_conn(&root)?;
+
+    // Same file filter as reindex_internal.
+    let manuscript = root.join("manuscript");
+    let mut disk: Vec<String> = Vec::new();
+    if manuscript.is_dir() {
+        for entry in std::fs::read_dir(&manuscript)?
+            .filter_map(|entry| entry.ok())
+        {
+            let path = entry.path();
+            if path.is_file()
+                && path
+                    .extension()
+                    .map(|ext| ext == "md" || ext == "markdown")
+                    .unwrap_or(false)
+            {
+                disk.push(format!(
+                    "manuscript/{}",
+                    path.file_name().unwrap_or_default().to_string_lossy()
+                ));
+            }
+        }
+    }
+    disk.sort();
+
+    // Every row that claims a manuscript file (trashed rows included:
+    // their files stay on disk until purge, so they are not orphans).
+    let mut indexed: Vec<String> = Vec::new();
+    {
+        let mut stmt =
+            conn.prepare("SELECT file_path FROM documents WHERE file_path LIKE 'manuscript/%'")?;
+        let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
+        for row in rows {
+            indexed.push(row?);
+        }
+    }
+
+    let orphaned: Vec<String> = disk
+        .iter()
+        .filter(|file| !indexed.contains(file))
+        .cloned()
+        .collect();
+    // Only live rows: a trashed document legitimately has no file after
+    // an external cleanup, and the Trash view owns that state.
+    let mut live_paths: Vec<String> = Vec::new();
+    {
+        let mut stmt = conn.prepare(
+            "SELECT file_path FROM documents
+             WHERE deleted_at IS NULL AND file_path LIKE 'manuscript/%'",
+        )?;
+        let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
+        for row in rows {
+            live_paths.push(row?);
+        }
+    }
+    let missing: Vec<String> = live_paths
+        .iter()
+        .filter(|file| !disk.contains(file))
+        .cloned()
+        .collect();
+
+    let documents: u32 = conn.query_row(
+        "SELECT COUNT(*) FROM documents WHERE deleted_at IS NULL",
+        [],
+        |row| row.get(0),
+    )?;
+    let fts_documents: u32 =
+        conn.query_row("SELECT COUNT(*) FROM documents_fts", [], |row| row.get(0))?;
+    let index_bytes = std::fs::metadata(project_db_path(&root))
+        .map(|meta| meta.len())
+        .unwrap_or(0);
+
+    Ok(HealthReport {
+        manuscript_files: disk.len() as u32,
+        documents,
+        orphaned_files: orphaned,
+        missing_files: missing,
+        fts_documents,
+        fts_drift: fts_documents != documents,
+        index_bytes,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_project() -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("skribsto-health-{}", ulid::Ulid::new()));
+        std::fs::create_dir_all(dir.join("manuscript")).unwrap();
+        std::fs::write(
+            dir.join("project.json"),
+            r#"{"title":"Test Novel","author":"CI","createdAt":"2024-01-01T00:00:00.000Z","updatedAt":"2024-01-01T00:00:00.000Z"}"#,
+        )
+        .unwrap();
+        dir
+    }
+
+    fn write_scene(root: &Path, name: &str, title: &str) {
+        std::fs::write(
+            root.join("manuscript").join(name),
+            format!("---\ntitle: {title}\ntype: scene\nstatus: draft\norder: 0\n---\n\nHello words here.\n"),
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn health_flags_orphans_missing_and_fts_drift() {
+        let root = temp_project();
+        write_scene(&root, "scene-one.md", "One");
+        write_scene(&root, "scene-two.md", "Two");
+        reindex_internal(&root).unwrap();
+
+        // Clean baseline: two files, two rows, FTS in sync.
+        let clean = project_health_check(root.display().to_string()).unwrap();
+        assert_eq!(clean.manuscript_files, 2);
+        assert_eq!(clean.documents, 2);
+        assert!(clean.orphaned_files.is_empty());
+        assert!(clean.missing_files.is_empty());
+        assert!(!clean.fts_drift);
+
+        // An external edit adds a file the index has never seen…
+        write_scene(&root, "scene-three.md", "Three");
+        // …and another file disappears from under a live row.
+        std::fs::remove_file(root.join("manuscript/scene-two.md")).unwrap();
+
+        let dirty = project_health_check(root.display().to_string()).unwrap();
+        assert_eq!(dirty.manuscript_files, 2);
+        assert_eq!(dirty.documents, 2);
+        assert_eq!(dirty.orphaned_files, vec!["manuscript/scene-three.md"]);
+        assert_eq!(dirty.missing_files, vec!["manuscript/scene-two.md"]);
+        assert!(dirty.index_bytes > 0);
+
+        // Rebuild reconciles both sides: the orphan is imported, the
+        // stale row is dropped, FTS is regenerated.
+        reindex_internal(&root).unwrap();
+        let fixed = project_health_check(root.display().to_string()).unwrap();
+        assert!(fixed.orphaned_files.is_empty());
+        assert!(fixed.missing_files.is_empty());
+        assert!(!fixed.fts_drift);
+        assert_eq!(fixed.documents, 2);
+
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn health_rejects_non_projects() {
+        let dir = std::env::temp_dir().join(format!("skribsto-health-x-{}", ulid::Ulid::new()));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert!(project_health_check(dir.display().to_string()).is_err());
+        std::fs::remove_dir_all(&dir).ok();
+    }
 }
