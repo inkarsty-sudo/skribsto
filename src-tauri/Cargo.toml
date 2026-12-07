@@ -47,7 +47,10 @@ x25519-dalek = "2"
 chacha20poly1305 = "0.10"
 rand = "0.8"
 # Plugin install from a GitHub URL (item 23): unzip the zipball.
-zip = "2"
+# 9.0.5 floors the three open advisories: GHSA-m665-v7pm-7grj (critical,
+# zip cloaking), GHSA-q7v9-x93c-xqv3 (high, symlink exhaustion) and
+# GHSA-8hxf-qr8p-62x4 (moderate, AES HMAC bypass) — all fixed by 9.0.5.
+zip = "9.0.5"
 tokio = { version = "1", features = ["net", "time", "io-util", "rt", "macros"] }
 
 [profile.release]
