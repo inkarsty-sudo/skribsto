@@ -7,6 +7,11 @@ All notable changes to Skribsto are documented here. The format follows
 ## [Unreleased]
 
 ### Fixed
+- **zip crate security (plugin installer)** — `zip` 2 → 9.0.5 clears
+  the three Dependabot alerts on main: zip-cloaking arbitrary overwrite
+  (critical), unbounded symlink-target extraction (high), and the AES
+  entry HMAC bypass on premature EOF (moderate). The plugin zipball
+  round-trip tests cover the extraction path.
 - **Dependabot visibility for the BouncyCastle floors** — the Android
   build's critical/high advisories were pinned with Gradle
   `constraints`, which the alert evaluator does not read as manifest
