@@ -6,6 +6,13 @@ All notable changes to Skribsto are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- **Dependabot visibility for the BouncyCastle floors** — the Android
+  build's critical/high advisories were pinned with Gradle
+  `constraints`, which the alert evaluator does not read as manifest
+  entries; they are now direct `buildscript` classpath declarations at
+  the same fixed version (1.85).
+
 ## [0.8.0] - 2026-12-07
 
 ### Added
