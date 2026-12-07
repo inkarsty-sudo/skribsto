@@ -1,6 +1,12 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, SpellCheck } from "lucide-react";
+import {
+  Bookmark as BookmarkIcon,
+  ChevronLeft,
+  ChevronRight,
+  SpellCheck,
+} from "lucide-react";
 import { useProject } from "../../stores/projectStore";
+import { useUI } from "../../stores/uiStore";
 import { useDetectorStore } from "../../stores/detectorStore";
 import { useEditorStore } from "../../stores/editorStore";
 import { breadcrumbChain } from "../../lib/breadcrumb";
@@ -59,6 +65,7 @@ export function ManuscriptPane({ zen = false }: { zen?: boolean }) {
   const patchMeta = useProject((s) => s.patchMeta);
   const createDoc = useProject((s) => s.createDoc);
   const select = useProject((s) => s.select);
+  const bookmarkCount = useProject((s) => s.bookmarks.length);
   const navPast = useProject((s) => s.navPast);
   const navFuture = useProject((s) => s.navFuture);
   const navBack = useProject((s) => s.navBack);
@@ -166,6 +173,20 @@ export function ManuscriptPane({ zen = false }: { zen?: boolean }) {
                 </nav>
               </div>
               <div className="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  className="btn-icon relative"
+                  title={t("bookmarks.title")}
+                  aria-label={t("bookmarks.title")}
+                  onClick={() => useUI.getState().setBookmarksOpen(true)}
+                >
+                  <BookmarkIcon size={13} strokeWidth={1.75} aria-hidden />
+                  {bookmarkCount > 0 && (
+                    <span className="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-accent px-0.5 font-mono text-[8px] font-bold text-accent-fg">
+                      {bookmarkCount > 9 ? "9+" : bookmarkCount}
+                    </span>
+                  )}
+                </button>
                 <ReadAloudButton />
                 <SpellcheckControl />
                 <TrackToggle />

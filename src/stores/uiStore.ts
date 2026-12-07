@@ -59,6 +59,13 @@ interface UIState {
   paletteOpen: boolean;
   /** Find & replace bar over the open scene (mod+f, item 97). */
   findOpen: boolean;
+  /** Command palette opened documents-only (mod+g, item 99). */
+  paletteDocsOnly: boolean;
+  /** Bookmark jump list dialog (mod+shift+b, item 102). */
+  bookmarksOpen: boolean;
+  /** Set by the jump list: the editor resolves this block, selects it,
+   *  scrolls it into view, then clears the marker. */
+  bookmarkJump: { docId: string; paraIndex: number; preview: string } | null;
   /** Plugin manager dialog (command palette → Manage plugins). */
   pluginsOpen: boolean;
   /** Cloud sync dialog (status bar / launcher header). */
@@ -97,8 +104,12 @@ interface UIState {
   setZen: (zen: boolean) => void;
   setTypewriter: (typewriter: boolean) => void;
   setFocus: (focus: boolean) => void;
-  setPaletteOpen: (open: boolean) => void;
+  setPaletteOpen: (open: boolean, opts?: { docsOnly?: boolean }) => void;
   setFindOpen: (open: boolean) => void;
+  setBookmarksOpen: (open: boolean) => void;
+  setBookmarkJump: (
+    jump: { docId: string; paraIndex: number; preview: string } | null,
+  ) => void;
   setPluginsOpen: (open: boolean) => void;
   setSyncOpen: (open: boolean) => void;
   setExportOpen: (open: boolean) => void;
@@ -149,7 +160,10 @@ export const useUI = create<UIState>((set, get) => ({
   typewriter: false,
   focus: false,
   paletteOpen: false,
+  paletteDocsOnly: false,
   findOpen: false,
+  bookmarksOpen: false,
+  bookmarkJump: null,
   pluginsOpen: false,
   syncOpen: false,
   exportOpen: false,
@@ -211,8 +225,11 @@ export const useUI = create<UIState>((set, get) => ({
   setZen: (zen) => set({ zen }),
   setTypewriter: (typewriter) => set({ typewriter }),
   setFocus: (focus) => set({ focus }),
-  setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
+  setPaletteOpen: (paletteOpen, opts) =>
+    set({ paletteOpen, paletteDocsOnly: opts?.docsOnly ?? false }),
   setFindOpen: (findOpen) => set({ findOpen }),
+  setBookmarksOpen: (bookmarksOpen) => set({ bookmarksOpen }),
+  setBookmarkJump: (bookmarkJump) => set({ bookmarkJump }),
   setPluginsOpen: (pluginsOpen) => set({ pluginsOpen }),
   setSyncOpen: (syncOpen) => set({ syncOpen }),
   setExportOpen: (exportOpen) => set({ exportOpen }),

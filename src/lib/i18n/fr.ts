@@ -652,6 +652,18 @@ export const fr: Record<string, string> = {
   "palette.navBack": "Revenir au document précédent",
   "palette.navForward": "Revenir au document suivant",
 
+  // ---- go-to-document / bookmarks (roadmap 99, 102) ------------------------
+  "shortcuts.goto": "Aller au document",
+  "shortcuts.bookmarks": "Liste des signets",
+  "palette.gotoPlaceholder": "Aller à un document…",
+  "palette.bookmarks": "Signets",
+  "bookmarks.title": "Signets",
+  "bookmarks.hint": "Alt+clic sur un paragraphe du manuscrit pour le signer. Cliquez sur une ligne pour y aller.",
+  "bookmarks.empty": "Aucun signet pour l'instant — Alt+clic sur un paragraphe pour en ajouter un.",
+  "bookmarks.remove": "Retirer le signet",
+  "bookmarks.count": "{n} signets",
+  "search.matches": "Occurrences dans ce document",
+
   "inbox.title": "Boîte à idées",
   "inbox.hint": "{n} en attente — notez maintenant, triez plus tard.",
   "inbox.placeholder": "Une pensée, une idée de scène, un titre…",

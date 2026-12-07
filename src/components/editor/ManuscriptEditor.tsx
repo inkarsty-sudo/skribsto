@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Editor } from "@tiptap/core";
+import { TextSelection } from "@tiptap/pm/state";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
@@ -29,6 +30,12 @@ import { clearEditorFlusher, setEditorFlusher } from "../../lib/editorFlush";
 import { SpellPopover } from "./SpellPopover";
 import { FindBar } from "./FindBar";
 import { findExtension } from "./findExtension";
+import { bookmarkExtension } from "./bookmarkExtension";
+import {
+  blockPreview,
+  bookmarkAt,
+  resolveBookmark,
+} from "../../lib/bookmarks";
 import { useSpellStore } from "../../stores/spellStore";
 import {
   createProseExtension,
@@ -607,6 +614,8 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
         trackPlugin(documentId),
         // Find & replace (item 97): query state + match decorations.
         findExtension,
+        // Paragraph bookmark markers (item 102).
+        bookmarkExtension,
         ghostExt,
       ],
       content: mdToHtml(body),
@@ -668,6 +677,36 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
   useEffect(() => {
     if (spellRoot) void useTrackStore.getState().load(spellRoot);
   }, [spellRoot]);
+
+  // Paragraph bookmarks (item 102): mirror this document's marks into the
+  // decoration plugin, and carry out any jump the jump list requested.
+  const bookmarks = useProject((s) => s.bookmarks);
+  const bookmarkJump = useUI((s) => s.bookmarkJump);
+  useEffect(() => {
+    if (!editor) return;
+    const marks = bookmarks
+      .filter((b) => b.docId === documentId)
+      .map((b) => ({ paraIndex: b.paraIndex, preview: b.preview }));
+    editor.commands.setBookmarkMarks(marks);
+  }, [editor, bookmarks, documentId]);
+
+  useEffect(() => {
+    if (!editor || !bookmarkJump || bookmarkJump.docId !== documentId) return;
+    const blocks: string[] = [];
+    editor.state.doc.forEach((node) => blocks.push(node.textContent));
+    const index = resolveBookmark(blocks, bookmarkJump);
+    if (index !== null) {
+      let pos = 0;
+      for (let i = 0; i < index; i++) pos += editor.state.doc.child(i).nodeSize;
+      editor.view.dispatch(
+        editor.state.tr
+          .setSelection(TextSelection.near(editor.state.doc.resolve(pos + 1)))
+          .scrollIntoView(),
+      );
+      editor.view.focus();
+    }
+    useUI.getState().setBookmarkJump(null);
+  }, [bookmarkJump, editor, documentId]);
 
   // Register this editor for detector jumps, run the first analysis of the
   // page, and clean up when we leave (only our own findings and audit).
@@ -821,6 +860,44 @@ export function ManuscriptEditor({ documentId, body, scrollParent }: Props) {
         if (target?.dataset.codexId) {
           event.preventDefault();
           openEntry(target.dataset.codexId);
+          return;
+        }
+        // Item 102 — alt+click toggles a bookmark on the top-level block
+        // under the pointer. (Shift+click stays the range-selection
+        // gesture ProseMirror gives every editor; the roadmap's
+        // shift-click would have stolen it.)
+        if (event.altKey && editor) {
+          event.preventDefault();
+          const hit = editor.view.posAtCoords({
+            left: event.clientX,
+            top: event.clientY,
+          });
+          if (hit === null) return;
+          const doc = editor.view.state.doc;
+          let index = -1;
+          let offset = 0;
+          for (let i = 0; i < doc.childCount; i++) {
+            const size = doc.child(i).nodeSize;
+            if (hit.pos < offset + size) {
+              index = i;
+              break;
+            }
+            offset += size;
+          }
+          if (index < 0) return;
+          const blocks: string[] = [];
+          doc.forEach((node) => blocks.push(node.textContent));
+          const existing = bookmarkAt(
+            blocks,
+            bookmarks,
+            documentId,
+            index,
+          );
+          const preview = existing?.preview ?? blockPreview(blocks[index]);
+          const key = existing?.paraIndex ?? index;
+          void useProject
+            .getState()
+            .toggleBookmark(documentId, key, preview);
         }
       }}
     >

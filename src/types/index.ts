@@ -349,6 +349,19 @@ export interface SearchEverythingHit {
   snippet: string;
   /** Conversation to open when kind is "message". */
   conversationId: string | null;
+  /** Per-document occurrence count of the query (item 98): manuscript
+   *  rows count term hits across title + content; codex/message rows
+   *  are per-entry already and report 0. */
+  matches: number;
+}
+
+/** A bookmarked top-level block (item 102). `paraIndex` drifts as the
+ *  text is edited; `preview` (the block's opening) is the stable half. */
+export interface Bookmark {
+  docId: string;
+  paraIndex: number;
+  preview: string;
+  createdAt: string;
 }
 
 /** What the frontend holds after opening a novel. */

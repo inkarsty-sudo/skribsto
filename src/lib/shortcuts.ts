@@ -24,6 +24,10 @@ export const SHORTCUT_ACTIONS: ShortcutAction[] = [
   { id: "palette", labelKey: "shortcuts.palette", defaultCombo: "mod+p" },
   // Item 97 — find & replace in the open scene.
   { id: "find", labelKey: "shortcuts.find", defaultCombo: "mod+f" },
+  // Item 99 — go to document (titles only, Enter opens).
+  { id: "goto", labelKey: "shortcuts.goto", defaultCombo: "mod+g" },
+  // Item 102 — paragraph bookmark jump list.
+  { id: "bookmarks", labelKey: "shortcuts.bookmarks", defaultCombo: "mod+shift+b" },
   { id: "zen", labelKey: "shortcuts.zen", defaultCombo: "mod+shift+z" },
   {
     id: "typewriter",

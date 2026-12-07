@@ -123,6 +123,15 @@ fn like_tokens(query: &str) -> Vec<String> {
         .collect()
 }
 
+/// Occurrences of `needle` in `hay` (both lowercased by the caller) for
+/// the per-document match counts (item 98). Empty needles never count.
+fn count_in(hay: &str, needle: &str) -> u32 {
+    if needle.is_empty() {
+        return 0;
+    }
+    hay.matches(needle).count() as u32
+}
+
 /// Search the whole book in one pass: manuscript (FTS5), Story Bible
 /// entries (name/aliases/summary), and chat messages (content). Groups are
 /// concatenated manuscript → codex → messages; the UI renders them under
@@ -145,7 +154,8 @@ pub fn search_everything(
     // 1. Manuscript — the FTS5 index, ranked.
     let mut stmt = conn.prepare(
         "SELECT d.id, d.title, d.doc_type,
-                snippet(documents_fts, 3, '', '', ' … ', 16)
+                snippet(documents_fts, 3, '', '', ' … ', 16),
+                documents_fts.content
          FROM documents_fts
          JOIN documents d ON d.id = documents_fts.doc_id
          WHERE documents_fts MATCH ?1 AND d.deleted_at IS NULL
@@ -153,13 +163,29 @@ pub fn search_everything(
          LIMIT ?2",
     )?;
     let rows = stmt.query_map(params![match_expr, limit], |row| {
+        let title: String = row.get(1)?;
+        let snippet: String = row.get(3)?;
+        let content: String = row.get(4)?;
+        // Item 98 — per-document match count: every query token's
+        // occurrences across title + content, summed. Prefix matches
+        // (the FTS `token*` form) fall out naturally because counting
+        // is plain substring occurrence on the lowercased text.
+        let lower_title = title.to_lowercase();
+        let lower_content = content.to_lowercase();
+        let matches: u32 = tokens
+            .iter()
+            .map(|token| {
+                count_in(&lower_title, token) + count_in(&lower_content, token)
+            })
+            .sum();
         Ok(SearchEverythingHit {
             kind: "manuscript",
             id: row.get(0)?,
-            title: row.get(1)?,
+            title,
             subtitle: row.get::<_, String>(2)?,
-            snippet: row.get(3)?,
+            snippet,
             conversation_id: None,
+            matches,
         })
     })?;
     out.extend(rows.filter_map(Result::ok));
@@ -205,6 +231,7 @@ pub fn search_everything(
                 summary.chars().take(140).collect()
             },
             conversation_id: None,
+            matches: 0,
         })
     })?;
     out.extend(rows.filter_map(Result::ok));
@@ -242,6 +269,7 @@ pub fn search_everything(
             subtitle: row.get::<_, String>(2)?,
             snippet: excerpt(&content, &token),
             conversation_id: Some(row.get(3)?),
+            matches: 0,
         })
     })?;
     out.extend(rows.filter_map(Result::ok));
@@ -284,6 +312,16 @@ mod tests {
         assert!(toks.contains(&"keeper".to_string()));
         let many = like_tokens("alpha beta gamma delta epsilon zeta eta theta");
         assert_eq!(many.len(), 6);
+    }
+
+    #[test]
+    fn count_in_counts_occurrences() {
+        assert_eq!(count_in("the cat and the hat", "the"), 2);
+        assert_eq!(count_in("bridge bridge", "brid"), 2); // prefix form
+        assert_eq!(count_in("anything", ""), 0);
+        assert_eq!(count_in("nothing here", "zzz"), 0);
+        // Non-overlapping: "aaa" contains "aa" once.
+        assert_eq!(count_in("aaa", "aa"), 1);
     }
 
     #[test]

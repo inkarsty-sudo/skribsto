@@ -59,6 +59,7 @@ import type {
   ShareStatus,
   SearchEverythingHit,
   SearchHit,
+  Bookmark,
   SnapshotDetail,
   SnapshotMeta,
   StorageProviderState,
@@ -403,6 +404,31 @@ export async function searchEverything(
     query,
     limit: limit ?? null,
   });
+}
+
+// ---------------------------------------------------------------------------
+// Paragraph bookmarks (item 102)
+// ---------------------------------------------------------------------------
+
+/** Toggle the bookmark on one top-level block; returns the refreshed
+ *  project-wide list. */
+export async function toggleBookmark(
+  root: string,
+  docId: string,
+  paraIndex: number,
+  preview: string,
+): Promise<Bookmark[]> {
+  return invoke<Bookmark[]>("toggle_bookmark", {
+    root,
+    docId,
+    paraIndex,
+    preview,
+  });
+}
+
+/** Every bookmark in the project (the jump list's data source). */
+export async function listBookmarks(root: string): Promise<Bookmark[]> {
+  return invoke<Bookmark[]>("list_bookmarks", { root });
 }
 
 // ---------------------------------------------------------------------------
