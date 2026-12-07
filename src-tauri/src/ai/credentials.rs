@@ -65,15 +65,20 @@ fn file_load() -> AppResult<BTreeMap<String, String>> {
 }
 
 fn file_store(map: &BTreeMap<String, String>) -> AppResult<()> {
-    use std::os::unix::fs::PermissionsExt;
     let path = fallback_path()?;
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
     let rendered = serde_json::to_string_pretty(map)?;
     std::fs::write(&path, format!("{rendered}\n"))?;
-    // Best effort: never world-readable, even briefly.
-    let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
+    // Best effort: never world-readable, even briefly. POSIX mode bits
+    // don't exist on Windows, where the profile directory's ACLs already
+    // scope the file to the current user.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
+    }
     Ok(())
 }
 

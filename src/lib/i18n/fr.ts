@@ -657,6 +657,8 @@ export const fr: Record<string, string> = {
   "shortcuts.bookmarks": "Liste des signets",
   "palette.gotoPlaceholder": "Aller à un document…",
   "palette.bookmarks": "Signets",
+  "palette.find": "Rechercher et remplacer",
+  "palette.toggleBookmark": "Signer ce paragraphe",
   "bookmarks.title": "Signets",
   "bookmarks.hint": "Alt+clic sur un paragraphe du manuscrit pour le signer. Cliquez sur une ligne pour y aller.",
   "bookmarks.empty": "Aucun signet pour l'instant — Alt+clic sur un paragraphe pour en ajouter un.",
@@ -1068,6 +1070,7 @@ export const fr: Record<string, string> = {
   "export.serialize": "Paquet de s\u00e9rialisation",
   "export.hintSerialize": "fichiers .md num\u00e9rot\u00e9s pour Substack/Wattpad (.zip)",
   "export.pdfHint": "Choisissez \u00ab\u00a0Enregistrer en PDF\u00a0\u00bb dans le dialogue d'impression.",
+  "export.pdfSaved": "Page HTML pr\u00eate \u00e0 imprimer enregistr\u00e9e dans {path} \u2014 ouvrez-la dans un navigateur et choisissez \u00ab Enregistrer en PDF\u00bb.",
   "export.rendering": "Génération…",
   "export.saved": "Enregistré {path}",
 

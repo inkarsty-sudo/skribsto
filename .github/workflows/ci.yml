@@ -154,3 +154,47 @@ jobs:
           name: skribsto-android-debug-apk
           path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
           if-no-files-found: error
+
+  # Windows and macOS bundlers (item: ship .msi/.nsis/.dmg). Without
+  # these, the first signal that icons/targets/manifest broke on win or
+  # mac is release.yml failing on a tag. Native-arch builds only —
+  # release.yml does the universal macOS binary.
+  windows-build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build Windows bundles (nsis + msi)
+        run: npx tauri build
+
+  macos-build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build macOS bundles (app + dmg)
+        run: npx tauri build

@@ -659,6 +659,8 @@ export const en: Record<string, string> = {
   "shortcuts.bookmarks": "Bookmark list",
   "palette.gotoPlaceholder": "Jump to a document…",
   "palette.bookmarks": "Bookmarks",
+  "palette.find": "Find & replace",
+  "palette.toggleBookmark": "Bookmark this paragraph",
   "bookmarks.title": "Bookmarks",
   "bookmarks.hint": "Alt+click a paragraph in the manuscript to bookmark it. Click a row to jump there.",
   "bookmarks.empty": "No bookmarks yet — Alt+click a paragraph to add one.",
@@ -1071,6 +1073,7 @@ export const en: Record<string, string> = {
   "export.serialize": "Serialization package",
   "export.hintSerialize": "numbered .md files for Substack/Wattpad (.zip)",
   "export.pdfHint": "Choose \u201cSave as PDF\u201d in the print dialog.",
+  "export.pdfSaved": "Print-ready HTML saved to {path} \u2014 open it in a browser and choose \u201cSave as PDF\u201d.",
   "export.rendering": "Rendering…",
   "export.saved": "Saved {path}",
 

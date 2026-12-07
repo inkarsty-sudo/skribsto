@@ -66,7 +66,7 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: "Skribsto ${{ github.ref_name }}"
-          releaseBody: "**Beta.** Linux bundles: .deb, .rpm, .AppImage (install whichever your distro prefers — or run install.sh from the repo root) plus an Android APK (aarch64, debug-signed)."
+          releaseBody: "**Beta.** Every platform: Linux .deb/.rpm/.AppImage (or install.sh), Windows .msi/.nsis, macOS .dmg (universal: Apple Silicon + Intel), and an Android APK (aarch64, debug-signed). All desktop bundles are unsigned — Windows SmartScreen / macOS Gatekeeper will ask for confirmation on first launch."
           releaseDraft: false
           prerelease: false
 
@@ -145,3 +145,106 @@ jobs:
           sha256sum "skribsto-${{ github.ref_name }}-android-aarch64.apk"
           gh release upload "${{ github.ref_name }}" \
             "skribsto-${{ github.ref_name }}-android-aarch64.apk" --clobber
+
+  # Windows (msi + nsis) and macOS (dmg, universal) bundles. Both need
+  # linux-bundles only so the release already exists to upload into —
+  # concurrent uploads of different asset names are safe.
+  windows-bundles:
+    name: Windows bundles (nsis + msi)
+    needs: linux-bundles
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: "Skribsto ${{ github.ref_name }}"
+          releaseBody: "see the release description"
+          releaseDraft: false
+          prerelease: false
+          args: --target x86_64-pc-windows-msvc
+
+  macos-bundles:
+    name: macOS bundles (dmg, universal)
+    needs: linux-bundles
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-apple-darwin,aarch64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      # One fat binary: Intel + Apple Silicon in the same .app/.dmg.
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: "Skribsto ${{ github.ref_name }}"
+          releaseBody: "see the release description"
+          releaseDraft: false
+          prerelease: false
+          args: --target universal-apple-darwin
+
+  # The linux job writes a deb/rpm/appimage-only SHA256SUMS (install.sh
+  # verifies against it); this job replaces it with every asset on the
+  # release — Windows and macOS installers and the APK included. Superset
+  # only: the verifier looks up its own filename, so extra lines are
+  # harmless. Always --clobber: the linux step already uploaded one.
+  checksums:
+    name: SHA256SUMS for every bundle
+    needs: [linux-bundles, windows-bundles, macos-bundles, android-apk]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Regenerate SHA256SUMS over all release assets
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release download "${{ github.ref_name }}" --dir assets --clobber
+          cd assets
+          find . -maxdepth 1 -type f ! -name 'SHA256SUMS*' -printf '%f\n' \
+            | LC_ALL=C sort \
+            | xargs sha256sum > SHA256SUMS
+          echo "Checksums over $(wc -l < SHA256SUMS) assets:"
+          cat SHA256SUMS
+          test "$(wc -l < SHA256SUMS)" -ge 5
+          gh release upload "${{ github.ref_name }}" SHA256SUMS --clobber

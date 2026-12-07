@@ -6,6 +6,22 @@ All notable changes to Skribsto are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Windows and macOS apps** — the release pipeline now publishes
+  `.msi`/`.nsis` installers (Windows x86_64) and a universal `.dmg`
+  (Apple Silicon + Intel) next to the Linux bundles and the APK, with a
+  combined `SHA256SUMS` over every asset. CI builds both platforms on
+  every PR so bundler regressions surface before a tag. Bundles are
+  unsigned (SmartScreen/Gatekeeper will ask for confirmation).
+- **Android touch parity** — the palette gains **Find & replace** (mod+F
+  previously had no on-screen twin) and **Bookmark this paragraph** (the
+  touch twin of alt+click); **PDF export on phones** saves the same
+  print-ready page into Exports (WebView has no print dialog) instead of
+  failing; the **hardware/gesture back button** now dismisses the topmost
+  overlay — folder picker, find bar, palette, dialogs, spell popover —
+  and otherwise keeps the system default (background the app).
+
 ### Fixed
 - **No more white screens** (issue #82) — the app had no error boundary,
   so any render crash (reported as: clicking a spell error) blanked the
