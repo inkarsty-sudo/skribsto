@@ -665,6 +665,9 @@ export const en: Record<string, string> = {
   "bookmarks.remove": "Remove bookmark",
   "bookmarks.count": "{n} bookmarks",
   "search.matches": "Matches in this document",
+  "errorBoundary.title": "Something went wrong",
+  "errorBoundary.hint": "The screen hit an unexpected error. Your writing is safe on disk — reload to keep going.",
+  "errorBoundary.reload": "Reload",
 
   "inbox.title": "Idea inbox",
   "inbox.hint": "{n} open — jot it now, triage later.",

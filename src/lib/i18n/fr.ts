@@ -663,6 +663,9 @@ export const fr: Record<string, string> = {
   "bookmarks.remove": "Retirer le signet",
   "bookmarks.count": "{n} signets",
   "search.matches": "Occurrences dans ce document",
+  "errorBoundary.title": "Une erreur est survenue",
+  "errorBoundary.hint": "L'écran a rencontré une erreur inattendue. Votre écriture est en sécurité sur le disque — rechargez pour continuer.",
+  "errorBoundary.reload": "Recharger",
 
   "inbox.title": "Boîte à idées",
   "inbox.hint": "{n} en attente — notez maintenant, triez plus tard.",

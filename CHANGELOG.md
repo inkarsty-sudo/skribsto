@@ -7,6 +7,10 @@ All notable changes to Skribsto are documented here. The format follows
 ## [Unreleased]
 
 ### Fixed
+- **No more white screens** (issue #82) — the app had no error boundary,
+  so any render crash (reported as: clicking a spell error) blanked the
+  whole window with no hint. A top-level boundary now catches it, shows
+  the error and a Reload button, and logs the stack for bug reports.
 - **zip crate security (plugin installer)** — `zip` 2 → 9.0.5 clears
   the three Dependabot alerts on main: zip-cloaking arbitrary overwrite
   (critical), unbounded symlink-target extraction (high), and the AES
