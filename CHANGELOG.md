@@ -23,6 +23,11 @@ All notable changes to Skribsto are documented here. The format follows
   capped at 50 entries and reset on close/create.
 
 ### Fixed
+- **Android build toolchain security** — Gradle wrapper 9.9.2 → 9.9.3,
+  Android Gradle plugin 9.5.2 → 9.5.3, Kotlin Gradle plugin 2.2.10 →
+  2.4.21 (CVE-2026-53914), plus build-classpath floors for the
+  BouncyCastle advisories AGP pulls in transitively (build-time only —
+  nothing here ships in the APK). `actions/setup-java` moves to v5.
 - **Update dialog release notes** — the in-app "What's new" dialog now
   renders headings, bullets, and bold from the GitHub release body
   instead of raw markdown.
