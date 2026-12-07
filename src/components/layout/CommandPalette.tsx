@@ -5,6 +5,8 @@ import { comboFor, displayCombo } from "../../lib/shortcuts";
 import { useI18n } from "../../lib/i18n";
 import { getPluginCommands } from "../../lib/pluginHost";
 import { usePluginStore } from "../../stores/pluginStore";
+import { getActiveView } from "../editor/viewRegistry";
+import { blockPreview, bookmarkAt } from "../../lib/bookmarks";
 
 interface Command {
   id: string;
@@ -193,6 +195,51 @@ export function CommandPalette() {
         hint: displayCombo(comboFor("bookmarks")),
         group: "do",
         run: () => useUI.getState().setBookmarksOpen(true),
+      },
+      // Touch parity (Android): mod+F has no on-screen twin, so the
+      // palette is how a phone reaches find & replace.
+      {
+        id: "find",
+        label: t("palette.find"),
+        hint: displayCombo(comboFor("find")),
+        group: "do",
+        run: () => useUI.getState().setFindOpen(true),
+      },
+      // Same story for alt+click bookmarks: toggle on the caret's block.
+      {
+        id: "toggle-bookmark",
+        label: t("palette.toggleBookmark"),
+        group: "do",
+        run: () => {
+          const view = getActiveView();
+          const docId = useProject.getState().selectedId;
+          if (!view || !docId) return;
+          const doc = view.state.doc;
+          const pos = view.state.selection.head;
+          let index = -1;
+          let offset = 0;
+          for (let i = 0; i < doc.childCount; i++) {
+            const size = doc.child(i).nodeSize;
+            if (pos < offset + size) {
+              index = i;
+              break;
+            }
+            offset += size;
+          }
+          if (index < 0) return;
+          const blocks: string[] = [];
+          doc.forEach((node) => blocks.push(node.textContent));
+          const existing = bookmarkAt(
+            blocks,
+            useProject.getState().bookmarks,
+            docId,
+            index,
+          );
+          const preview = existing?.preview ?? blockPreview(blocks[index]);
+          void useProject
+            .getState()
+            .toggleBookmark(docId, existing?.paraIndex ?? index, preview);
+        },
       },
     );
 

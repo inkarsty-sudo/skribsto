@@ -58,12 +58,15 @@ const FORMATS: {
  * print dialog — "Save as PDF" lives there. Print CSS forces chapter
  * page breaks; the file name comes from the document title.
  */
-function printAsPdf(
+/** The print-ready page: title, print CSS (chapter breaks + trim size),
+ *  and the running-heads extras. Shared by the print-dialog path and the
+ *  mobile save-to-file path — Android WebView has no print dialog. */
+function printReadyHtml(
   html: string,
   fileName: string,
   extraCss = "",
   extraBody = "",
-): void {
+): string {
   const title = fileName.replace(/[\\/:*?"<>|]/g, "-");
   const withPrintCss = html
     .replace(
@@ -81,10 +84,18 @@ function printAsPdf(
         (extraCss ? `<style>${extraCss}</style>` : "") +
         "</head>",
     );
-  const withExtras =
-    extraBody && withPrintCss.includes("</body>")
-      ? withPrintCss.replace("</body>", `${extraBody}</body>`)
-      : withPrintCss;
+  return extraBody && withPrintCss.includes("</body>")
+    ? withPrintCss.replace("</body>", `${extraBody}</body>`)
+    : withPrintCss;
+}
+
+function printAsPdf(
+  html: string,
+  fileName: string,
+  extraCss = "",
+  extraBody = "",
+): void {
+  const withExtras = printReadyHtml(html, fileName, extraCss, extraBody);
   const iframe = document.createElement("iframe");
   iframe.setAttribute("aria-hidden", "true");
   iframe.style.cssText =
@@ -253,6 +264,28 @@ export function ExportDialog({ open, onOpenChange }: Props) {
             current.root.split(/[\\/]/).filter(Boolean).pop() ||
             "Manuscript",
         );
+        if (isTauri() && isMobilePlatform()) {
+          // Android WebView has no print dialog: save the same
+          // print-ready page into the app's Exports folder so the
+          // author can open it in a browser and print to PDF there.
+          const path = await resolveSavePath(
+            html.fileName,
+            t("export.dialogTitle"),
+          );
+          if (!path) {
+            setBusy(false);
+            return;
+          }
+          await saveExport(
+            path,
+            printReadyHtml(html.content, html.fileName, extras.css, extras.body),
+          );
+          useUI
+            .getState()
+            .toast("success", t("export.pdfSaved").replace("{path}", path));
+          onOpenChange(false);
+          return;
+        }
         printAsPdf(
           html.content,
           html.fileName.replace(/\.html$/, ".pdf"),
