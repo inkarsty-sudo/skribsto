@@ -58,6 +58,7 @@ import { ShortcutListener } from "../layout/ShortcutListener";
 import { InboxDialog } from "../ui/InboxDialog";
 import { CitationsDialog } from "../ui/CitationsDialog";
 import { BookmarksDialog } from "../ui/BookmarksDialog";
+import { HealthDialog } from "../ui/HealthDialog";
 import { AnthologyDialog } from "../ui/AnthologyDialog";
 
 const VIEWS: {
@@ -516,6 +517,7 @@ export function Workspace() {
       <InboxDialog />
       <CitationsDialog />
       <BookmarksDialog />
+      <HealthDialog />
       <AnthologyDialog />
       <PluginsDialog
         open={pluginsOpen}

@@ -315,6 +315,17 @@ export interface ReindexReport {
   words: number;
 }
 
+/** Per-project integrity report (ROADMAP §8 item 110). */
+export interface HealthReport {
+  manuscriptFiles: number;
+  documents: number;
+  orphanedFiles: string[];
+  missingFiles: string[];
+  ftsDocuments: number;
+  ftsDrift: boolean;
+  indexBytes: number;
+}
+
 export interface DocumentContent {
   node: DocumentNode;
   body: string;

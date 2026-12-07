@@ -136,6 +136,7 @@ pub fn run() {
             commands::project::list_recents,
             commands::project::forget_project,
             commands::project::reindex_project,
+            commands::project::project_health_check,
             commands::document::list_documents,
             commands::document::get_document,
             commands::document::create_document,

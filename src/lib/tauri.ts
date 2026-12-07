@@ -52,6 +52,7 @@ import type {
   ProjectSummary,
   ProjectSyncInfo,
   RecentProject,
+  HealthReport,
   ReindexReport,
   SaveOutcome,
   ShareConnectResult,
@@ -125,6 +126,11 @@ export async function forgetProject(root: string): Promise<void> {
 
 export async function reindexProject(root: string): Promise<ReindexReport> {
   return invoke<ReindexReport>("reindex_project", { root });
+}
+
+/** Read-only integrity scan: disk vs index vs FTS (item 110). */
+export async function projectHealthCheck(root: string): Promise<HealthReport> {
+  return invoke<HealthReport>("project_health_check", { root });
 }
 
 // ---------------------------------------------------------------------------

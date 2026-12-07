@@ -9,7 +9,7 @@
 [![Latest release](https://img.shields.io/github/v/release/inkarsty-sudo/skribsto)](https://github.com/inkarsty-sudo/skribsto/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-**Local-first, open-architecture novel-writing studio for Linux.**
+**Local-first, open-architecture novel-writing studio for Linux, Windows, macOS, and Android.**
 
 > **⚠️ This software is beta.** Skribsto is pre-1.0. Features move fast,
 > labels may change, and a rough edge here and there is expected. Your
@@ -17,7 +17,8 @@
 > safe — but until 1.0, keep ordinary backups of that folder anyway.
 
 CI runs the typechecker, the frontend unit tests (Web Worker detector,
-i18n contract), the production build, and the Rust suite on every push.
+i18n contract), the production build, the Rust suite, and full
+Windows/macOS bundle builds on every push.
 
 <p align="center">
   <img src="docs/demo.gif" alt="Skribsto demo — launcher, writing view, corkboard, story graph, health, split view" width="900" />
@@ -32,15 +33,21 @@ Skribsto aims to rival Scrivener / Novelcrafter / Ulysses / Sudowrite with:
    Detector* runs in a Web Worker and never touches the network.
 3. Deep AI features for **local LLMs (Ollama / llama.cpp / LM Studio)**
    *and* **cloud APIs (OpenAI, Anthropic, Gemini, OpenRouter)** — you plug
-   in your own provider and API key; keys live in the Linux keyring, never
-   in your novel folder, and **Inspect prompt** shows exactly what is sent.
-4. Native Linux performance and full data ownership: manuscripts are plain
+   in your own provider and API key; keys live in the OS keyring (macOS
+   Keychain, Windows Credential Manager, Linux Secret Service — with a
+   0600 file fallback), never in your novel folder, and **Inspect prompt**
+   shows exactly what is sent.
+4. Native performance and full data ownership on every platform: manuscripts are plain
    **Markdown + YAML frontmatter**; metadata/search live in a rebuildable
    **SQLite (FTS5)** index. See the [data format reference](docs/data-format.md).
 5. Story intelligence: Story Bible with auto-linking, story graph, health
    dashboard, continuity guardian, plot blueprints, what-if simulator,
    cross-book universe — and a **plugin system** for your own commands and
    export hooks.
+
+Every release ships **Linux** (.deb / .rpm / .AppImage + `install.sh`),
+**Windows** (.msi / NSIS setup), **macOS** (universal .dmg — Apple
+Silicon and Intel), and an **Android** APK (aarch64).
 
 ---
 
@@ -98,9 +105,21 @@ Skribsto aims to rival Scrivener / Novelcrafter / Ulysses / Sudowrite with:
 
 ## Install
 
-Nothing to compile. Every release ships `.deb`, `.rpm`, and a portable
-`.AppImage` **with a `SHA256SUMS` file**; the installer downloads the
-checksum and verifies the bundle before installing:
+Nothing to compile. Every release publishes Linux, Windows, macOS, and
+Android bundles **with a `SHA256SUMS` file** covering all of them —
+grab yours from the [latest release](https://github.com/inkarsty-sudo/skribsto/releases/latest):
+
+| Platform | Get |
+|---|---|
+| **Windows** | `Skribsto_<ver>_x64_en-US.msi` or `Skribsto_<ver>_x64-setup.exe` — both unsigned; SmartScreen asks once on first launch |
+| **macOS** | `Skribsto_<ver>_universal.dmg` (Apple Silicon + Intel) — unsigned; right-click → Open the first time (Gatekeeper) |
+| **Android** | `skribsto-<tag>-android-aarch64.apk` (debug-signed) — enable *install unknown apps* for your installer, then open it |
+| **Linux** | the one-liner below, or any bundle from the release page |
+
+### Linux
+
+The installer downloads the checksum and verifies the bundle before
+installing:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/inkarsty-sudo/skribsto/main/install.sh | bash
@@ -111,7 +130,7 @@ Or run it from a clone, with options:
 ```bash
 bash install.sh                 # newest release, native package when possible
 bash install.sh --appimage      # portable, no sudo, lands in ~/.local/bin
-bash install.sh --version v0.6.0
+bash install.sh --version v0.9.0
 ```
 
 What the script does per distro:
@@ -130,32 +149,32 @@ is missing. On a private repo, `export GITHUB_TOKEN=…` before running it.
 publish it to the AUR with your own account, or build it locally with
 `makepkg -si`.
 
-Building from source instead: see [Linux build dependencies](#linux-build-dependencies)
+Building from source instead: see [build dependencies](#build-dependencies)
 below — that path is for contributors, not readers.
 
 ---
 
 ## Alternatives and comparison
 
-Honest version: Skribsto is pre-1.0 and Linux-native; the commercial
-tools are more polished in places. Here is where each one actually wins.
+Honest version: Skribsto is pre-1.0; the commercial tools are more
+polished in places. Here is where each one actually wins.
 
 | | **Skribsto** | Scrivener | Novelcrafter | Manuskripter | Sudowrite |
 |---|---|---|---|---|---|
 | **Price** | free, MIT | one-time ≈ $59 | subscription | free, GPL | subscription |
-| **Platform** | Linux (deb/rpm/AppImage) | macOS, Windows | any OS (web) | Win/mac/Linux | any OS (web) |
+| **Platform** | Linux, Windows, macOS, Android | macOS, Windows | any OS (web) | Win/mac/Linux | any OS (web) |
 | **Your data** | plain Markdown + YAML folder you own | proprietary package (exports well) | cloud-first, exports | plain-ish folder | cloud only |
 | **AI** | *bring your own*: Ollama local or any API key; **Inspect prompt** shows every token sent | none built in | BYOK with the richest AI toolbox | none built in | built-in cloud AI, metered |
 | **Offline writing** | fully (AI optional) | fully | editor works offline-ish | fully | no — needs the web |
 | **Open source** | yes (MIT) | no | no | yes (GPL) | no |
-| **Standouts** | local-first, plugins, story graph/health/what-if, Linux-native | mature outlining & Compile | best-in-class AI brainstorming UI | free & private | polished prose rewrites |
+| **Standouts** | local-first, plugins, story graph/health/what-if, native on every platform | mature outlining & Compile | best-in-class AI brainstorming UI | free & private | polished prose rewrites |
 
 Pick Scrivener if you need battle-tested outlining on macOS/Windows today.
 Pick Novelcrafter if you live in the browser and want managed AI features.
 Pick Manuskripter if you want free + offline and don't mind an older UI.
 Pick Sudowrite if you want AI prose in your browser and don't mind the
 cloud. Pick Skribsto if you want **your files, your keys, your machine** —
-and you're happy driving pre-1.0 software on Linux.
+and you're happy driving pre-1.0 software natively.
 
 ---
 
@@ -167,7 +186,8 @@ on disk, and — only when *you* press an AI button — the provider *you*
 configured. The prose detector, spellcheck, search and all planning views
 run entirely locally.
 
-**API keys** live in the Linux keyring (0600 file fallback). They are sent
+**API keys** live in the OS keyring — macOS Keychain, Windows
+Credential Manager, Linux Secret Service — with a 0600 file fallback.
 only as the `Authorization` header to your configured provider — never
 into a prompt, never into the novel folder, never into logs, never read
 back out by the app.
@@ -197,7 +217,8 @@ Supabase project — not ours. There is no Skribsto server.
 
 | Layer | Choice |
 |---|---|
-| Desktop shell | Tauri v2 (Rust) |
+| Desktop shell | Tauri v2 (Rust) — Linux, Windows, macOS |
+| Mobile | Tauri v2 Android (aarch64 APK, minSdk 24) |
 | Frontend | React 18 + TypeScript + Vite + Tailwind CSS |
 | Editor engine | TipTap v2 (ProseMirror) with custom decorations |
 | State | Zustand (sliced stores) |
@@ -205,7 +226,7 @@ Supabase project — not ours. There is no Skribsto server.
 | Drag & drop | @dnd-kit |
 | Storage | Markdown files (source of truth) + SQLite/FTS5 via `rusqlite` (bundled, FTS5 compiled in) |
 | AI streaming | Rust `reqwest` + SSE/NDJSON → Tauri Channel |
-| Secrets | Linux Secret Service via `keyring`, 0600 XDG-file fallback |
+| Secrets | OS keyring via `keyring` (Keychain / Credential Manager / Secret Service), 0600 file fallback |
 | Tests | vitest (detector, i18n) + `cargo test` (db, export, errors) |
 
 ## Documentation
@@ -219,9 +240,11 @@ Supabase project — not ours. There is no Skribsto server.
 | [Contributing](CONTRIBUTING.md) | dev setup, house rules, PR checklist |
 | [Changelog](CHANGELOG.md) | what changed in each release |
 
-## Linux build dependencies
+## Build dependencies
 
-Run the checker (prints what's missing plus the exact install command for your distro):
+Windows and macOS need only **Rust + Node** — `npm run tauri build`
+produces the native bundles with no extra system libraries. On Linux,
+run the checker (prints what's missing plus the exact install command for your distro):
 
 ```bash
 npm run check:deps        # or: bash scripts/check-deps.sh
@@ -277,7 +300,7 @@ npm run icons        # regenerate the icon set from src-tauri/app-icon.png
 python3 scripts/check-ipc-contracts.py   # Rust commands vs TS payloads
 cd src-tauri && cargo check    # Rust type-check
 cd src-tauri && cargo test     # run Rust unit tests
-npm run tauri build            # bundle .deb / .rpm / .AppImage
+npm run tauri build            # bundle for this platform (deb/rpm/AppImage · msi/nsis · dmg)
 ```
 
 ## Project layout
@@ -294,7 +317,8 @@ skribsto/
 │   ├── styles/               # globals.css (design system) + themes.css (5 themes)
 │   └── types/index.ts        # TS contracts mirroring src-tauri/src/models.rs
 ├── src-tauri/                # Rust backend
-│   ├── tauri.conf.json       # window, bundle targets (deb/rpm/AppImage), icons
+│   ├── tauri.conf.json       # window, bundle targets (all platforms), icons
+│   ├── gen/android/          # Gradle project behind the release APK
 │   ├── capabilities/         # Tauri v2 permission capabilities
 │   └── src/
 │       ├── main.rs / lib.rs  # entry + Tauri wiring (XDG init, AppState, commands)
@@ -329,15 +353,18 @@ properties; nothing is hardcoded per theme.
 The icon pipeline is `src-tauri/app-icon.png` (1024×1024, the pen-and-S
 mark) → `npm run icons` → the full set in `src-tauri/icons/`.
 
-Linux bundles are configured in `src-tauri/tauri.conf.json` (`.deb`,
-`.rpm`, `.AppImage`). Cutting a release:
+Bundles are configured in `src-tauri/tauri.conf.json`
+(`targets: "all"` → `.deb`/`.rpm`/`.AppImage` on Linux, `.msi`/NSIS on
+Windows, `.app`/`.dmg` on macOS). Cutting a release:
 
 ```bash
-git tag v0.6.0 && git push origin v0.6.0
+git tag v0.9.0 && git push origin v0.9.0
 ```
 
-The `release` workflow builds all three bundles on `ubuntu-22.04`,
-generates **`SHA256SUMS`** over them, and publishes everything on the
+The `release` workflow builds the Linux bundles on `ubuntu-22.04`, the
+Windows bundles on `windows-latest`, a universal macOS binary on
+`macos-latest`, and the Android APK — then a final job regenerates
+**`SHA256SUMS`** over *every* asset and publishes everything on the
 tag — publishing (rather than drafting) is what makes `install.sh`, the
 `releases/latest` API, and checksum verification work. Locally,
 `npm run tauri build` produces the same bundles under
