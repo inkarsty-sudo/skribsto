@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { haptic } from "../lib/haptics";
 import { scheduledTheme } from "../lib/themeSchedule";
 import type { ThemeName, UpdateInfo, ViewMode } from "../types";
 
@@ -216,6 +217,10 @@ export const useUI = create<UIState>((set, get) => ({
 
   toast: (kind, text) => {
     const id = nextToastId++;
+    // Micro-interaction: the phone buzzes with the toast (no-op off
+    // mobile / when the OEM disables vibration).
+    if (kind === "error") haptic("error");
+    else if (kind === "success") haptic("light");
     set((state) => ({ toasts: [...state.toasts, { id, kind, text }] }));
     setTimeout(() => {
       set((state) => ({ toasts: state.toasts.filter((t) => t.id !== id) }));

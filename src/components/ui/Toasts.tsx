@@ -20,6 +20,9 @@ export function Toasts() {
           key={toast.id}
           role="status"
           className={`panel pointer-events-auto flex items-start gap-2 p-3 text-sm ${BORDER[toast.kind]}`}
+          // The whole toast is the dismiss target — a 14px × is a
+          // hostile touch goal on a phone.
+          onClick={() => dismiss(toast.id)}
         >
           <span className="flex-1 text-muted">{toast.text}</span>
           <button
