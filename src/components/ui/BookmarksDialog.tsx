@@ -66,7 +66,7 @@ export function BookmarksDialog() {
                 {bookmarks.map((bookmark) => (
                   <li
                     key={`${bookmark.docId}:${bookmark.paraIndex}:${bookmark.preview}`}
-                    className="flex items-stretch gap-1"
+                    className="virt-row flex items-stretch gap-1"
                   >
                     <button
                       type="button"

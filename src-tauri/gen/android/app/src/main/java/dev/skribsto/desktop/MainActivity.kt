@@ -1,12 +1,18 @@
 package dev.skribsto.desktop
 
+import android.app.Activity
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.view.View
+import android.webkit.JavascriptInterface
+import android.webkit.WebView
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat.Type.displayCutout
 import androidx.core.view.WindowInsetsCompat.Type.ime
 import androidx.core.view.WindowInsetsCompat.Type.systemBars
+import androidx.core.view.WindowInsetsControllerCompat
 
 class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -42,5 +48,45 @@ class MainActivity : TauriActivity() {
     // The first dispatch may have already happened before the listener
     // attached — ask for a fresh one with the current state.
     ViewCompat.requestApplyInsets(content)
+  }
+
+  // Injected before the first byte of page JS runs, so the app can drive
+  // the system bars whenever its own theme changes (five themes span
+  // light and dark; the bars must follow the app, not the system).
+  override fun onWebViewCreate(webView: WebView) {
+    webView.addJavascriptInterface(StatusBarBridge(this), "SkribstoAndroid")
+  }
+}
+
+/**
+ * Mirrors the web theme onto the status/navigation bars: the window
+ * background becomes the theme's surface (the strip behind the
+ * transparent system bars), and icon polarity flips so contrast holds
+ * for the light themes (Light, Sepia, E-ink) and the dark ones (Night,
+ * Nord). Runs on the UI thread — JavascriptInterface calls arrive on a
+ * bridge thread.
+ */
+class StatusBarBridge(private val activity: Activity) {
+  @JavascriptInterface
+  fun setStatusBarStyle(light: Boolean, background: String) {
+    activity.runOnUiThread {
+      val window = activity.window
+      if (background.isNotEmpty()) {
+        try {
+          val color = Color.parseColor(background)
+          window.setBackgroundDrawable(ColorDrawable(color))
+          @Suppress("DEPRECATION")
+          window.statusBarColor = color
+          @Suppress("DEPRECATION")
+          window.navigationBarColor = color
+        } catch (_: IllegalArgumentException) {
+          // Unknown colour format: keep the theme default rather than crash.
+        }
+      }
+      WindowInsetsControllerCompat(window, window.decorView).apply {
+        isAppearanceLightStatusBars = light
+        isAppearanceLightNavigationBars = light
+      }
+    }
   }
 }

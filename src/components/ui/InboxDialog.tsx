@@ -125,7 +125,7 @@ export function InboxDialog() {
               items.map((item) => (
                 <div
                   key={item.id}
-                  className="flex items-start gap-2 rounded border border-edge bg-layer-2 px-2.5 py-2"
+                  className="virt-row flex items-start gap-2 rounded border border-edge bg-layer-2 px-2.5 py-2"
                 >
                   <input
                     type="checkbox"

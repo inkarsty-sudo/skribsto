@@ -369,7 +369,7 @@ export function CommandPalette() {
                   type="button"
                   onMouseEnter={() => setActive(index)}
                   onClick={() => runCommand(command)}
-                  className={`flex w-full items-baseline gap-2 rounded px-3 py-1.5 text-left text-sm ${
+                  className={`virt-row flex w-full items-baseline gap-2 rounded px-3 py-1.5 text-left text-sm ${
                     index === active ? "bg-layer-2 text-ink" : "text-muted"
                   }`}
                 >

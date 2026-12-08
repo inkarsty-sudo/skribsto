@@ -526,3 +526,13 @@ a,
     color: var(--ink-muted) !important;
   }
 }
+
+/* Long lists: skip layout/paint for rows scrolled far out of view
+   (Chromium's content-visibility). contain-intrinsic-size: auto keeps
+   the scrollbar honest by remembering the last rendered height. Not
+   for the Outliner's table rows or dnd-kit cards — table layout and
+   drag previews need every row materialized. */
+.virt-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 44px;
+}
