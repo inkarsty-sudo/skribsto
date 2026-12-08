@@ -66,7 +66,7 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: "Skribsto ${{ github.ref_name }}"
-          releaseBody: "**Beta.** Every platform: Linux .deb/.rpm/.AppImage (or install.sh), Windows .msi/.nsis, macOS .dmg (universal: Apple Silicon + Intel), and an Android APK (aarch64, debug-signed). All desktop bundles are unsigned — Windows SmartScreen / macOS Gatekeeper will ask for confirmation on first launch."
+          releaseBody: "**Beta.** Every platform: Linux .deb/.rpm/.AppImage (or install.sh), Windows .msi/.nsis, macOS .dmg (universal: Apple Silicon + Intel), and an Android APK (aarch64, release build, signed with the project key so every version updates the last — if you installed \u22640.9.0, uninstall that build once first, its throwaway key is gone). All desktop bundles are unsigned — Windows SmartScreen / macOS Gatekeeper will ask for confirmation on first launch."
           releaseDraft: false
           prerelease: false
 
@@ -131,8 +131,25 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
-      - name: Build Android debug APK (aarch64)
-        run: npx tauri android build --debug --target aarch64 --apk
+      # The APK must update the previously installed version, so it is
+      # signed with the project keystore kept as a secret — never the
+      # runner's throwaway debug key, which changes every run.
+      - name: Restore release keystore
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "$ANDROID_KEYSTORE_B64" ]; then
+            echo "::error title=signing::ANDROID_KEYSTORE_B64 secret is missing — an unsigned APK cannot be installed"
+            exit 1
+          fi
+          printf '%s' "$ANDROID_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/skribsto.p12"
+          echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/skribsto.p12" >> "$GITHUB_ENV"
+
+      - name: Build Android release APK (aarch64)
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: npx tauri android build --target aarch64 --apk
 
       - name: Upload APK to the release
         env:

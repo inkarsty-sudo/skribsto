@@ -136,12 +136,15 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
-      - name: Build Android debug APK (aarch64)
-        # Log tail is mirrored into annotations: the raw log host is not
-        # reachable from every environment, the checks API is.
+      - name: Build Android release APK (aarch64)
+        # Release profile — the exact configuration that ships. No
+        # keystore here, so the APK is unsigned; that still compiles the
+        # Kotlin/R8 path release.yml runs. Log tail is mirrored into
+        # annotations: the raw log host is not reachable from every
+        # environment, the checks API is.
         run: |
           set -o pipefail
-          if ! npx tauri android build --debug --target aarch64 --apk 2>&1 | tee android-build.log; then
+          if ! npx tauri android build --target aarch64 --apk 2>&1 | tee android-build.log; then
             echo "::error::Android build failed — tail of android-build.log:"
             tail -n 30 android-build.log | while IFS= read -r line; do
               echo "::error::$line"
@@ -151,7 +154,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: skribsto-android-debug-apk
+          name: skribsto-android-release-apk
           path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
           if-no-files-found: error
 
