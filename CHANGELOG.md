@@ -8,10 +8,27 @@ All notable changes to Skribsto are documented here. The format follows
 
 ### Added
 
+- **System bars follow the app theme** — a new native bridge
+  (`SkribstoAndroid`) mirrors the theme's surface onto the status and
+  navigation bars and flips icon polarity by luminance, so Light, Sepia
+  and E-ink get dark icons and Night, Nord get light ones — regardless
+  of the system theme. Applied at startup and on every theme change.
+
 - **Haptic feedback** — the phone buzzes with success/error toasts
   (light tick / stronger buzz), feature-detected and mobile-only.
 - **Tap-to-dismiss toasts** — the whole toast is the target instead of
   a 14px ✕.
+
+### Performance
+
+- **Cold start ships 66% less JavaScript** — the workspace (TipTap
+  editor and every view, 803KB) is now a lazy chunk pulled in only when
+  a project opens; the launcher screen boots from a 410KB entry chunk
+  instead of a single 1.21MB file.
+- **Long lists render offscreen rows on demand** — Inbox, Bookmarks
+  and Command Palette rows use `content-visibility: auto` with a stable
+  intrinsic size, skipping layout/paint for what is scrolled out of
+  view.
 
 ### Fixed
 

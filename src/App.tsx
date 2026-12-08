@@ -1,7 +1,12 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { onBackButtonPress } from "@tauri-apps/api/app";
 import { ProjectLauncher } from "./components/launcher/ProjectLauncher";
-import { Workspace } from "./components/workspace/Workspace";
+// The workspace (TipTap editor + every view) is the bulk of the bundle;
+// the launcher is what a cold start shows, so ship that first and pull
+// the editor chunk in only when a project actually opens.
+const Workspace = lazy(() =>
+  import("./components/workspace/Workspace").then((m) => ({ default: m.Workspace })),
+);
 import { FolderPicker } from "./components/ui/FolderPicker";
 import { Toasts } from "./components/ui/Toasts";
 import { UpdateNotice } from "./components/ui/UpdateNotice";
@@ -11,6 +16,7 @@ import { useUI } from "./stores/uiStore";
 import { useSpellStore } from "./stores/spellStore";
 import { isMobilePlatform, resolveFolderPick, useFolderPick } from "./lib/folderPick";
 import { isTauri } from "./lib/tauri";
+import { syncStatusBar } from "./lib/statusBar";
 
 /** Topmost Android overlay, in the order back should dismiss them. */
 function closeTopOverlay(): boolean {
@@ -62,6 +68,8 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
+    // System bars follow the app theme (Android only; no-op elsewhere).
+    syncStatusBar();
   }, [theme]);
 
   // Global keyboard habits: Ctrl/Cmd+K palette, F11 zen.
@@ -122,7 +130,23 @@ export default function App() {
   // white screen) degrades to a recovery card instead of a blank app.
   return (
     <ErrorBoundary>
-      {current ? <Workspace /> : <ProjectLauncher />}
+      {current ? (
+        <Suspense
+          fallback={
+            <div
+              role="status"
+              aria-busy
+              className="flex min-h-screen items-center justify-center bg-surface"
+            >
+              <div className="h-6 w-6 animate-spin rounded-full border-2 border-edge border-t-accent" />
+            </div>
+          }
+        >
+          <Workspace />
+        </Suspense>
+      ) : (
+        <ProjectLauncher />
+      )}
       <Toasts />
       <FolderPicker />
       <UpdateNotice />
