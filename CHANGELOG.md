@@ -8,6 +8,27 @@ All notable changes to Skribsto are documented here. The format follows
 
 ### Added
 
+- **Haptic feedback** — the phone buzzes with success/error toasts
+  (light tick / stronger buzz), feature-detected and mobile-only.
+- **Tap-to-dismiss toasts** — the whole toast is the target instead of
+  a 14px ✕.
+
+### Fixed
+
+- **Android edge-to-edge** — `enableEdgeToEdge()` (mandatory at
+  targetSdk 35+) painted the WebView under the status bar and gesture
+  bar, and Android's WebView never reports system bars through
+  `env(safe-area-inset-*)`. MainActivity now owns the insets: the
+  activity content is padded by system bars + cutout, and by the
+  keyboard only when the platform reports an IME height (Android 15+
+  stops resizing edge-to-edge windows; older devices keep their native
+  pan/resize without a double gap).
+- **Touch ergonomics** — icon buttons grow to 40px on coarse pointers,
+  `touch-action: manipulation` removes the 300ms double-tap-zoom tax on
+  UI chrome (pinch-zoom on the manuscript is preserved), hover states
+  no longer latch after a tap on touch-only devices, and page-level
+  overscroll glow/pull is contained.
+
 - **Update download & install** (issue #90) — the update dialog now
   fetches this platform's bundle from the release: Windows runs the
   installer, macOS opens the DMG, Linux parks an executable AppImage in

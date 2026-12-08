@@ -463,3 +463,66 @@ mark {
 .pm-focus .ProseMirror > .pm-focus-active {
   opacity: 1;
 }
+
+/* --------------------------------------------------------------------------
+   Android / touch polish.
+   -------------------------------------------------------------------------- */
+
+/* No rubber-band chaining out of the page: the WebView's overscroll
+   glow and pull gestures must not move the whole document. Desktop is
+   unaffected (no overscroll there). */
+html,
+body {
+  overscroll-behavior: none;
+}
+
+/* Double-tap zoom delay is a 300ms tax on every tap of UI chrome;
+   `manipulation` removes it while keeping pinch-zoom (an accessibility
+   requirement) alive in the manuscript. */
+button,
+a,
+[role="button"] {
+  touch-action: manipulation;
+}
+
+/* Coarse pointers (fingers, not cursors): grow icon-only buttons from
+   28px to a sane target. min-* wins over width/height regardless of
+   the utilities' !important, so dense rows that force h-5 w-5 still
+   reach the floor. */
+@media (pointer: coarse) {
+  .btn-icon {
+    min-width: 40px;
+    min-height: 40px;
+  }
+
+  .btn,
+  .btn-ghost,
+  .btn-primary,
+  .btn-text {
+    min-height: 40px;
+  }
+}
+
+/* Chromium latches :hover after a tap until the next touch elsewhere,
+   so every hover affordance would stay lit on a phone. Where there is
+   no real cursor, let :active provide the feedback instead. */
+@media (hover: none) {
+  .btn-primary:hover {
+    opacity: 1 !important;
+  }
+
+  .btn:hover,
+  .btn-ghost:hover,
+  .btn-icon:hover {
+    background-color: transparent !important;
+  }
+
+  .btn-ghost:hover {
+    border-color: var(--edge) !important;
+  }
+
+  .btn-text:hover {
+    text-decoration-color: var(--edge) !important;
+    color: var(--ink-muted) !important;
+  }
+}
