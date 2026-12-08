@@ -128,6 +128,37 @@ export async function reindexProject(root: string): Promise<ReindexReport> {
   return invoke<ReindexReport>("reindex_project", { root });
 }
 
+/** One staged folder from the system file manager (Android import). */
+export interface StagedFolder {
+  path: string;
+  hasProject: boolean;
+}
+
+/** Copy a webview-picked folder into the app's storage (issue #87). */
+export async function stageFolder(
+  dirName: string,
+  entries: Array<{ relativePath: string; dataBase64: string }>,
+): Promise<StagedFolder> {
+  return invoke<StagedFolder>("stage_folder", { dirName, entries });
+}
+
+/** Result of fetching this platform's update bundle (issue #90). */
+export interface DownloadedUpdate {
+  path: string;
+  /** "launch" — installer opened for us; "file" — run/open it manually. */
+  action: string;
+}
+
+/** Download the newest release's bundle for this platform (issue #90). */
+export async function downloadUpdate(): Promise<DownloadedUpdate> {
+  return invoke<DownloadedUpdate>("download_update");
+}
+
+/** Does this folder already hold a novel (project.json present)? */
+export async function projectExists(root: string): Promise<boolean> {
+  return invoke<boolean>("project_exists", { root });
+}
+
 /** Read-only integrity scan: disk vs index vs FTS (item 110). */
 export async function projectHealthCheck(root: string): Promise<HealthReport> {
   return invoke<HealthReport>("project_health_check", { root });

@@ -8,11 +8,29 @@ All notable changes to Skribsto are documented here. The format follows
 
 ### Added
 
+- **Update download & install** (issue #90) — the update dialog now
+  fetches this platform's bundle from the release: Windows runs the
+  installer, macOS opens the DMG, Linux parks an executable AppImage in
+  Downloads, Android drops the APK where a file manager can reach it.
+- **Browse device… in the folder picker** (issue #87) — Android's own
+  file manager via the webview directory chooser; the chosen folder is
+  staged as a writable copy inside the app, and New project opens it
+  directly when it already holds a novel.
 - **Project health check** (ROADMAP §8 item 110) — palette command that
   scans the open book read-only: Markdown files on disk vs index rows
   (flags files the binder has never seen and rows whose file vanished),
   FTS drift, and index size; one **Rebuild index** action repairs
   everything it can flag.
+
+### Fixed
+
+- **Wi-Fi sharing addresses** (issue #88) — the connection code was
+  derived from a single UDP probe toward the public internet, so a VPN
+  or phone with mobile data up handed the receiver an unreachable
+  address (worst case `127.0.0.1`). The sender now probes every private
+  range, ranks LAN-reachable addresses first, and lists the alternates
+  for the receiver to try; a failed connect also explains the
+  same-Wi-Fi requirement.
 
 ## [0.9.0] - 2026-12-07
 

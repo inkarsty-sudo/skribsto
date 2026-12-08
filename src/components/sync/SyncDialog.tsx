@@ -258,13 +258,17 @@ export function SyncDialog({
         receiverActive: true,
         phase: null,
         address: result.address,
+        addresses: [result.address],
         sas: result.sas,
         error: null,
         files: 0,
         bytes: 0,
       });
     } catch (err) {
-      toast("error", formatTauriError(err));
+      toast(
+        "error",
+        `${formatTauriError(err)} — ${t("share.connectFailedHint")}`,
+      );
     } finally {
       setShareBusy(null);
     }
@@ -989,6 +993,29 @@ export function SyncDialog({
                     <p className="text-[10px] text-faint">
                       {t("share.addressHint")}
                     </p>
+                    {(share.addresses?.length ?? 0) > 1 ? (
+                      <div className="rounded border border-edge bg-layer px-2.5 py-1.5">
+                        <p className="label-caps text-faint">
+                          {t("share.otherAddresses")}
+                        </p>
+                        <ul className="mt-1 space-y-1">
+                          {share.addresses
+                            .filter((candidate) => candidate !== share.address)
+                            .map((candidate) => (
+                              <li
+                                key={candidate}
+                                className="select-all break-all font-mono text-[11px] text-muted"
+                                dir="ltr"
+                              >
+                                {candidate}
+                              </li>
+                            ))}
+                        </ul>
+                        <p className="mt-1 text-[10px] text-faint">
+                          {t("share.otherAddressesHint")}
+                        </p>
+                      </div>
+                    ) : null}
                     {share.sas ? (
                       <div className="rounded border border-edge bg-layer px-2.5 py-1.5 text-center">
                         <p className="label-caps text-faint">

@@ -2,7 +2,7 @@ import { useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { ArrowRight, FolderOpen, X } from "lucide-react";
 import { pickFolder } from "../../lib/folderPick";
-import { formatTauriError, isTauri } from "../../lib/tauri";
+import { formatTauriError, isTauri, projectExists } from "../../lib/tauri";
 import { useI18n } from "../../lib/i18n";
 import { useProject } from "../../stores/projectStore";
 import { useUI } from "../../stores/uiStore";
@@ -28,6 +28,7 @@ function slugify(title: string): string {
 export function NewProjectDialog({ open, onOpenChange }: Props) {
   const { t } = useI18n();
   const createAndOpen = useProject((s) => s.createAndOpen);
+  const openProject = useProject((s) => s.open);
   const busy = useProject((s) => s.busy);
   const toast = useUI((s) => s.toast);
   const [title, setTitle] = useState("");
@@ -35,12 +36,24 @@ export function NewProjectDialog({ open, onOpenChange }: Props) {
   const [folder, setFolder] = useState("");
 
   const submit = async () => {
-    if (!title.trim()) {
-      toast("error", t("np.errorTitle"));
-      return;
-    }
     if (!folder.trim()) {
       toast("error", t("np.errorFolder"));
+      return;
+    }
+    // A folder the user browsed to may already be a novel (Android
+    // import, or an existing book picked by hand): open it instead of
+    // failing with "already holds a novel".
+    if (await projectExists(folder.trim())) {
+      toast("success", t("np.openedExisting"));
+      await openProject(folder.trim());
+      onOpenChange(false);
+      setTitle("");
+      setAuthor("");
+      setFolder("");
+      return;
+    }
+    if (!title.trim()) {
+      toast("error", t("np.errorTitle"));
       return;
     }
     const ok = await createAndOpen(folder.trim(), title.trim(), author.trim());

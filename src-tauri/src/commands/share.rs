@@ -65,8 +65,12 @@ pub struct ShareStatus {
     pub receiver_active: bool,
     /// listening | waitingConfirm | sending | done | error (sender side).
     pub phase: Option<String>,
-    /// "host:port" the receiver must dial.
+    /// "host:port" the receiver must dial — the best candidate.
     pub address: Option<String>,
+    /// Every reachable "host:port" on this device, best first. The
+    /// primary can be wrong (VPN, cellular+Wi-Fi) — the receiver can
+    /// try the next one instead of giving up.
+    pub addresses: Vec<String>,
     /// Short authentication string shown on both devices.
     pub sas: Option<String>,
     pub error: Option<String>,
@@ -98,6 +102,7 @@ pub struct ShareReport {
 struct SenderSlot {
     port: u16,
     address: String,
+    addresses: Vec<String>,
     phase: String,
     sas: Option<String>,
     error: Option<String>,
@@ -341,21 +346,69 @@ fn apply_payload(raw: &[u8], parent_dir: &str) -> AppResult<ShareReport> {
 // Sender
 // ---------------------------------------------------------------------------
 
-fn lan_address(port: u16) -> String {
-    let socket = std::net::UdpSocket::bind("0.0.0.0:0").ok();
-    let ip = socket
-        .as_ref()
-        .and_then(|sock| {
-            sock.connect("8.8.8.8:80").ok()?;
-            sock.local_addr().ok()
-        })
-        .map(|addr| addr.ip());
-    match ip {
-        Some(std::net::IpAddr::V4(v4)) if !v4.is_loopback() && !v4.is_unspecified() => {
-            format!("{v4}:{port}")
-        }
-        _ => format!("127.0.0.1:{port}"),
+/// Rank candidate source IPs: the address a LAN peer can actually dial
+/// first (private ranges), then everything else. Link-local and
+/// loopback never qualify.
+fn rank_ip(ip: std::net::Ipv4Addr) -> Option<u8> {
+    let o = ip.octets();
+    if ip.is_loopback() || ip.is_unspecified() || ip.is_link_local() {
+        return None;
     }
+    Some(match o {
+        [192, 168, ..] => 0,
+        [10, ..] => 1,
+        [172, b, ..] if (16..=31).contains(&b) => 2,
+        [100, b, ..] if (64..=127).contains(&b) => 3, // CGNAT (mobile data)
+        _ => 4,
+    })
+}
+
+/// Every "host:port" this device could be dialled on, best first.
+///
+/// A single UDP probe toward 8.8.8.8 answers with whatever interface the
+/// DEFAULT route uses — on a VPN that is the tunnel, on a phone with
+/// mobile data up it can be the cellular interface — so the receiver
+/// gets an address it cannot reach. Instead, connect (no packets leave)
+/// toward a probe per private range plus the public fallback: each
+/// success reveals the source IP the kernel picks for that kind of
+/// network, and the ranking prefers the ones a LAN peer can dial.
+fn lan_candidates(port: u16) -> Vec<String> {
+    const PROBES: [&str; 7] = [
+        "192.168.1.1:80",
+        "192.168.0.1:80",
+        "10.0.0.1:80",
+        "172.16.0.1:80",
+        "100.100.100.100:80",
+        "8.8.8.8:53",
+        "1.1.1.1:53",
+    ];
+    let mut found: Vec<std::net::Ipv4Addr> = Vec::new();
+    for target in PROBES {
+        let Ok(sock) = std::net::UdpSocket::bind("0.0.0.0:0") else {
+            continue;
+        };
+        if sock.connect(target).is_err() {
+            continue;
+        }
+        let Ok(addr) = sock.local_addr() else {
+            continue;
+        };
+        let std::net::SocketAddr::V4(v4) = addr else {
+            continue;
+        };
+        let ip = *v4.ip();
+        if rank_ip(ip).is_some() && !found.contains(&ip) {
+            found.push(ip);
+        }
+    }
+    found.sort_by_key(|ip| rank_ip(*ip).unwrap_or(u8::MAX));
+    if found.is_empty() {
+        return vec![format!("127.0.0.1:{port}")];
+    }
+    found
+        .iter()
+        .map(|ip| format!("{ip}:{port}"))
+        .collect()
 }
 
 async fn sender_loop(root: PathBuf, listener: TcpListener) {
@@ -510,11 +563,16 @@ pub async fn share_start(root: String) -> AppResult<ShareStatus> {
         .local_addr()
         .map_err(|err| AppError::sync(err.to_string()))?
         .port();
-    let address = lan_address(port);
+    let addresses = lan_candidates(port);
+    let address = addresses
+        .first()
+        .cloned()
+        .unwrap_or_else(|| format!("127.0.0.1:{port}"));
 
     *lock(&SENDER) = Some(SenderSlot {
         port,
         address: address.clone(),
+        addresses: addresses.clone(),
         phase: "listening".to_string(),
         sas: None,
         error: None,
@@ -547,6 +605,7 @@ pub fn share_status() -> ShareStatus {
             (
                 slot.phase.clone(),
                 slot.address.clone(),
+                slot.addresses.clone(),
                 slot.sas.clone(),
                 slot.error.clone(),
                 slot.files,
@@ -565,14 +624,26 @@ pub fn share_status() -> ShareStatus {
             .as_ref()
             .map(|(_, address, ..)| address.clone())
             .or_else(|| receiver.as_ref().map(|(_, addr)| addr.clone())),
+        addresses: sender
+            .as_ref()
+            .map(|(_, _, addresses, ..)| addresses.clone())
+            .unwrap_or_default(),
         sas: sender
             .as_ref()
-            .map(|(_, _, sas, ..)| sas.clone())
+            .map(|(_, _, _, sas, ..)| sas.clone())
             .flatten()
             .or_else(|| receiver.as_ref().map(|(sas, _)| sas.clone())),
-        error: sender.as_ref().and_then(|(_, _, _, error, ..)| error.clone()),
-        files: sender.as_ref().map(|(_, _, _, _, files, _)| *files).unwrap_or(0),
-        bytes: sender.as_ref().map(|(_, _, _, _, _, bytes)| *bytes).unwrap_or(0),
+        error: sender
+            .as_ref()
+            .and_then(|(_, _, _, _, error, ..)| error.clone()),
+        files: sender
+            .as_ref()
+            .map(|(_, _, _, _, _, files, _)| *files)
+            .unwrap_or(0),
+        bytes: sender
+            .as_ref()
+            .map(|(_, _, _, _, _, _, bytes)| *bytes)
+            .unwrap_or(0),
     }
 }
 
@@ -664,6 +735,38 @@ pub fn share_cancel() -> AppResult<ShareStatus> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rank_prefers_lan_reachable_addresses() {
+        // Private LAN beats VPN-tunnel beats CGNAT beats public;
+        // link-local and loopback never qualify.
+        let lan: std::net::Ipv4Addr = "192.168.1.7".parse().unwrap();
+        let vpn: std::net::Ipv4Addr = "10.8.0.2".parse().unwrap();
+        let cgnat: std::net::Ipv4Addr = "100.64.11.9".parse().unwrap();
+        let public: std::net::Ipv4Addr = "203.0.113.5".parse().unwrap();
+        let link: std::net::Ipv4Addr = "169.254.3.4".parse().unwrap();
+        let loopback: std::net::Ipv4Addr = "127.0.0.1".parse().unwrap();
+
+        assert_eq!(rank_ip(lan), Some(0));
+        assert_eq!(rank_ip(vpn), Some(1));
+        assert_eq!(rank_ip(cgnat), Some(3));
+        assert_eq!(rank_ip(public), Some(4));
+        assert_eq!(rank_ip(link), None);
+        assert_eq!(rank_ip(loopback), None);
+
+        let mut ips = vec![public, cgnat, lan, vpn];
+        ips.sort_by_key(|ip| rank_ip(*ip).unwrap_or(u8::MAX));
+        assert_eq!(ips, vec![lan, vpn, cgnat, public]);
+    }
+
+    #[test]
+    fn candidates_always_produce_something_to_dial() {
+        // Even with no route at all the UI must get a dialable string,
+        // not an empty list it would render as "…".
+        let candidates = lan_candidates(52123);
+        assert!(!candidates.is_empty());
+        assert!(candidates[0].ends_with(":52123"));
+    }
 
     #[test]
     fn key_derivation_is_deterministic_and_context_scoped() {
