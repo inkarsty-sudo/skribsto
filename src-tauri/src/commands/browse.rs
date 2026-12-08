@@ -206,8 +206,10 @@ pub fn stage_image_bytes(app: tauri::AppHandle, data_base64: String) -> Result<S
     Ok(path.to_string_lossy().into_owned())
 }
 
-/// One file from the webview's directory picker.
+/// One file from the webview's directory picker. camelCase on the wire:
+/// nested struct fields do NOT get Tauri's top-level argument conversion.
 #[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct StagedEntry {
     /// Path inside the picked folder, e.g. `MyNovel/manuscript/a.md`.
     pub relative_path: String,

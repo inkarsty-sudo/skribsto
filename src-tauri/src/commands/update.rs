@@ -182,7 +182,9 @@ pub async fn download_update(app: tauri::AppHandle) -> AppResult<DownloadedUpdat
         if media.is_dir() {
             media
         } else {
-            app.path().app_data_dir().map_err(|err| err.to_string())?
+            app.path()
+                .app_data_dir()
+                .map_err(|err| AppError::config(err.to_string()))?
         }
     };
     #[cfg(not(target_os = "android"))]
@@ -191,7 +193,7 @@ pub async fn download_update(app: tauri::AppHandle) -> AppResult<DownloadedUpdat
             .app_data_dir()
             .expect("app data dir")
     });
-    std::fs::create_dir_all(&dir).map_err(|err| err.to_string())?;
+    std::fs::create_dir_all(&dir)?;
     let dest = dir.join(&asset.name);
 
     let mut response = client
@@ -202,13 +204,13 @@ pub async fn download_update(app: tauri::AppHandle) -> AppResult<DownloadedUpdat
         .error_for_status()
         .map_err(|err| AppError::sync(format!("download failed: {err}")))?;
 
-    let mut file = std::fs::File::create(&dest).map_err(|err| err.to_string())?;
+    let mut file = std::fs::File::create(&dest)?;
     while let Some(chunk) = response
         .chunk()
         .await
         .map_err(|err| AppError::sync(format!("download failed: {err}")))?
     {
-        file.write_all(&chunk).map_err(|err| err.to_string())?;
+        file.write_all(&chunk)?;
     }
     drop(file);
 
