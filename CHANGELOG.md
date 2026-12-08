@@ -4,7 +4,7 @@ All notable changes to Skribsto are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); releases follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.9.1] - 2026-12-08
 
 ### Added
 
@@ -32,6 +32,13 @@ All notable changes to Skribsto are documented here. The format follows
 
 ### Fixed
 
+- **APK updates install cleanly** — releases were signed with each CI
+  run's throwaway debug key, so a new version could never update the
+  previous install (uninstalling first would take the library with
+  it). Releases now sign with a stable project keystore held as CI
+  secrets, and the APK is built in release mode (optimized, no debug
+  flags). Note: installs of ≤0.9.0 still need one uninstall, their
+  key is gone; from 0.9.1 onward updates install normally.
 - **Android edge-to-edge** — `enableEdgeToEdge()` (mandatory at
   targetSdk 35+) painted the WebView under the status bar and gesture
   bar, and Android's WebView never reports system bars through

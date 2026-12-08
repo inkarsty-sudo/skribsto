@@ -25,6 +25,21 @@ android {
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
     }
+    // A release APK must update the previously installed one, so it is
+    // signed with the project keystore (PKCS#12) restored from CI
+    // secrets. Local builds and PR CI have no keystore: the release
+    // buildType then stays unsigned, which is fine for compile checks.
+    signingConfigs {
+        if (System.getenv("ANDROID_KEYSTORE_FILE") != null) {
+            create("release") {
+                storeType = "PKCS12"
+                storeFile = file(System.getenv("ANDROID_KEYSTORE_FILE")!!)
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = "skribsto"
+                keyPassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         getByName("debug") {
             manifestPlaceholders["usesCleartextTraffic"] = "true"
@@ -42,6 +57,7 @@ android {
             optimization {
                enable = true
             }
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             proguardFiles(
                 *fileTree(".") {
                   include("**/*.pro")
