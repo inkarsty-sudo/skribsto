@@ -7,10 +7,16 @@
  * shows the release notes straight from GitHub. Dismissal is remembered
  * per version, so the notice returns only when there is something new.
  */
-import { Fragment, useEffect } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { translate, useI18n } from "../../lib/i18n";
 import { parseReleaseNotes } from "../../lib/releaseNotes";
-import { checkForUpdate, formatTauriError, isTauri } from "../../lib/tauri";
+import {
+  checkForUpdate,
+  downloadUpdate,
+  formatTauriError,
+  isTauri,
+} from "../../lib/tauri";
+import { isMobilePlatform } from "../../lib/folderPick";
 import { useUI } from "../../stores/uiStore";
 
 const DISMISS_KEY = "skribsto:updateDismissed";
@@ -56,6 +62,7 @@ export function UpdateNotice() {
   const { t } = useI18n();
   const info = useUI((s) => s.updateInfo);
   const setUpdateInfo = useUI((s) => s.setUpdateInfo);
+  const [downloading, setDownloading] = useState(false);
 
   useEffect(() => {
     void runUpdateCheck();
@@ -82,6 +89,33 @@ export function UpdateNotice() {
   const close = () => {
     dismissVersion(info.version);
     setUpdateInfo(null);
+  };
+
+  // Issue #90: fetch this platform's bundle instead of only linking to
+  // it. Windows/macOS hand the installer to the OS; Linux and Android
+  // park the file where a file manager can reach it.
+  const download = async () => {
+    setDownloading(true);
+    try {
+      const result = await downloadUpdate();
+      const ui = useUI.getState();
+      if (result.action === "launch") {
+        ui.toast("success", t("update.launched"));
+      } else {
+        const hint = isMobilePlatform()
+          ? t("update.tapApk")
+          : t("update.runBundle");
+        ui.toast(
+          "success",
+          `${t("update.downloaded").replace("{path}", result.path)} — ${hint}`,
+        );
+      }
+      close();
+    } catch (err) {
+      useUI.getState().toast("error", formatTauriError(err));
+    } finally {
+      setDownloading(false);
+    }
   };
 
   return (
@@ -146,10 +180,25 @@ export function UpdateNotice() {
         <div className="mt-4 flex justify-end gap-2">
           <button
             type="button"
-            className="btn-primary !px-3 !py-1.5 !text-xs"
+            className="btn-ghost !px-3 !py-1.5 !text-xs disabled:opacity-50"
             onClick={close}
+            disabled={downloading}
           >
             {t("common.close")}
+          </button>
+          <button
+            type="button"
+            className="btn-primary !px-3 !py-1.5 !text-xs disabled:opacity-50"
+            onClick={() => void download()}
+            disabled={downloading}
+          >
+            {downloading ? (
+              <span
+                className="mr-1 inline-block h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent align-[-2px]"
+                aria-hidden
+              />
+            ) : null}
+            {t("update.download")}
           </button>
         </div>
       </div>

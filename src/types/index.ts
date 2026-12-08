@@ -791,8 +791,10 @@ export interface ShareStatus {
   receiverActive: boolean;
   /** listening | waitingConfirm | sending | done | error (sender). */
   phase: string | null;
-  /** "host:port" the receiver must dial. */
+  /** "host:port" the receiver must dial — the best candidate. */
   address: string | null;
+  /** Every reachable "host:port" on this device, best first. */
+  addresses: string[];
   /** Short authentication string — must match on both devices. */
   sas: string | null;
   error: string | null;

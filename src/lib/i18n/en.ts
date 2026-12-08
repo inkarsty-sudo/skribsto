@@ -26,6 +26,9 @@ export const en: Record<string, string> = {
   "picker.empty": "No subfolders",
   "picker.up": "Up",
   "picker.select": "Select",
+  "picker.browse": "Browse device…",
+  "picker.browseHint": "Opens your system file manager; the chosen folder is copied into the app so it stays writable.",
+  "picker.staging": "Copying into the app…",
 
   // ---- update machine -----------------------------------------------------
   "update.available": "A new version is available",
@@ -34,6 +37,11 @@ export const en: Record<string, string> = {
   "update.notes": "What's new",
   "update.noNotes": "This release has no written notes.",
   "update.published": "Published",
+  "update.download": "Download & install",
+  "update.downloaded": "Downloaded to {path}",
+  "update.launched": "The installer is starting",
+  "update.runBundle": "Run the file to finish installing the update.",
+  "update.tapApk": "Open your file manager, find the APK under Android › media › Skribsto, and tap it to install.",
 
   // ---- language picker ----------------------------------------------------
   "lang.label": "Language",
@@ -638,6 +646,9 @@ export const en: Record<string, string> = {
   "share.confirm": "Confirm & receive",
   "share.cancel": "Cancel",
   "share.received": "Book received",
+  "share.otherAddresses": "Other addresses on this device",
+  "share.otherAddressesHint": "If the first code doesn't connect, try one of these.",
+  "share.connectFailedHint": "check both devices are on the same Wi-Fi",
   "share.pickFolder": "Choose where to save the received copy",
 
   // ---- keyboard shortcuts (item 10) --------------------------------------
@@ -1158,6 +1169,7 @@ export const en: Record<string, string> = {
   "np.opening": "Opening…",
   "np.errorTitle": "Give the novel a title first.",
   "np.errorFolder": "Choose a folder for the novel.",
+  "np.openedExisting": "That folder already holds a novel — opened it.",
   "np.folderDialogTitle": "Choose a folder for the novel",
 
   // ---- launcher extras -----------------------------------------------------------------------------------------------------------------

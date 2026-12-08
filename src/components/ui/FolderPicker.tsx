@@ -8,7 +8,11 @@
  * so the flow is identical wherever it appears.
  */
 import { useCallback, useEffect, useState } from "react";
-import { resolveFolderPick, useFolderPick } from "../../lib/folderPick";
+import {
+  pickFolderOnDevice,
+  resolveFolderPick,
+  useFolderPick,
+} from "../../lib/folderPick";
 import { useI18n } from "../../lib/i18n";
 import {
   formatTauriError,
@@ -26,6 +30,7 @@ export function FolderPicker() {
   const [backstack, setBackstack] = useState<Array<string | null>>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [browsing, setBrowsing] = useState(false);
 
   const load = useCallback(async (target: string | null) => {
     setLoading(true);
@@ -100,6 +105,34 @@ export function FolderPicker() {
         <div className="mb-2 truncate text-[11px] text-faint" dir="ltr">
           {path ?? t("picker.roots")}
         </div>
+
+        {/* The way out of app-scoped storage: Android's own file
+            manager, via the webview directory chooser (issue #87). The
+            picked folder is staged as a copy inside the app. */}
+        <button
+          type="button"
+          className="btn-ghost mb-2 w-full !px-2.5 !py-1.5 text-xs disabled:opacity-50"
+          disabled={loading || browsing}
+          onClick={() => {
+            setBrowsing(true);
+            setError(null);
+            pickFolderOnDevice()
+              .then((staged) => {
+                if (staged) resolveFolderPick(staged.path);
+              })
+              .catch((err: unknown) => {
+                setError(
+                  typeof err === "string" ? err : (err as Error).message,
+                );
+              })
+              .finally(() => setBrowsing(false));
+          }}
+        >
+          {browsing ? t("picker.staging") : t("picker.browse")}
+        </button>
+        <p className="mb-2 text-[10px] leading-4 text-faint">
+          {t("picker.browseHint")}
+        </p>
 
         {error && (
           <div className="mb-2 rounded border border-danger px-2 py-1.5 text-xs text-danger">

@@ -137,6 +137,7 @@ pub fn run() {
             commands::project::forget_project,
             commands::project::reindex_project,
             commands::project::project_health_check,
+            commands::project::project_exists,
             commands::document::list_documents,
             commands::document::get_document,
             commands::document::create_document,
@@ -263,10 +264,12 @@ pub fn run() {
             commands::share::share_confirm_receive,
             commands::share::share_cancel,
             commands::browse::list_storage_roots,
+            commands::browse::stage_folder,
             commands::browse::list_directory,
             commands::browse::default_export_path,
             commands::browse::stage_image_bytes,
             commands::update::check_for_update,
+            commands::update::download_update,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Skribsto");

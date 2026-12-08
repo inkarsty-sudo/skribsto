@@ -25,6 +25,9 @@ export const fr: Record<string, string> = {
   "picker.empty": "Aucun sous-dossier",
   "picker.up": "Remonter",
   "picker.select": "Choisir",
+  "picker.browse": "Parcourir l\u2019appareil\u2026",
+  "picker.browseHint": "Ouvre votre gestionnaire de fichiers ; le dossier choisi est copi\u00e9 dans l\u2019application pour rester accessible en \u00e9criture.",
+  "picker.staging": "Copie dans l\u2019application\u2026",
 
   // ---- update machine -----------------------------------------------------
   "update.available": "Une nouvelle version est disponible",
@@ -33,6 +36,11 @@ export const fr: Record<string, string> = {
   "update.notes": "Nouveautés",
   "update.noNotes": "Cette version n'a pas de notes.",
   "update.published": "Publié le",
+  "update.download": "T\u00e9l\u00e9charger et installer",
+  "update.downloaded": "T\u00e9l\u00e9charg\u00e9 dans {path}",
+  "update.launched": "L\u2019installateur d\u00e9marre",
+  "update.runBundle": "Ex\u00e9cutez le fichier pour terminer l\u2019installation.",
+  "update.tapApk": "Ouvrez votre gestionnaire de fichiers, trouvez l\u2019APK sous Android \u00bb media \u00bb Skribsto, et touchez-le pour installer.",
 
   // ---- language picker ----------------------------------------------------
   "lang.label": "Langue",
@@ -636,6 +644,9 @@ export const fr: Record<string, string> = {
   "share.confirm": "Confirmer et recevoir",
   "share.cancel": "Annuler",
   "share.received": "Livre reçu",
+  "share.otherAddresses": "Autres adresses de cet appareil",
+  "share.otherAddressesHint": "Si le premier code ne se connecte pas, essayez l\u2019un de ceux-ci.",
+  "share.connectFailedHint": "v\u00e9rifiez que les deux appareils sont sur le m\u00eame Wi-Fi",
   "share.pickFolder": "Choisir où enregistrer la copie reçue",
 
   // ---- keyboard shortcuts (item 10) --------------------------------------
@@ -1155,6 +1166,7 @@ export const fr: Record<string, string> = {
   "np.opening": "Ouverture…",
   "np.errorTitle": "Donnez d'abord un titre au roman.",
   "np.errorFolder": "Choisissez un dossier pour le roman.",
+  "np.openedExisting": "Ce dossier contient d\u00e9j\u00e0 un roman \u2014 ouverture.",
   "np.folderDialogTitle": "Choisissez un dossier pour le roman",
 
   // ---- launcher extras -----------------------------------------------------------------------------------------------------------------

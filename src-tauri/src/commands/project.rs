@@ -445,6 +445,14 @@ pub fn reindex_project(root: String) -> AppResult<ReindexReport> {
     reindex_internal(&expand_tilde(&root))
 }
 
+/// Does this folder already hold a novel? Lets "New project" open an
+/// existing book the user just browsed to instead of failing with
+/// "already holds a novel".
+#[tauri::command]
+pub fn project_exists(root: String) -> bool {
+    expand_tilde(&root).join("project.json").is_file()
+}
+
 /// Per-project integrity report (item 110): compare `manuscript/*.md` on
 /// disk with what `.codex/index.db` believes, and flag FTS drift.
 /// Read-only — the fix for every finding is `reindex_project`, which

@@ -206,6 +206,91 @@ pub fn stage_image_bytes(app: tauri::AppHandle, data_base64: String) -> Result<S
     Ok(path.to_string_lossy().into_owned())
 }
 
+/// One file from the webview's directory picker.
+#[derive(serde::Deserialize)]
+pub struct StagedEntry {
+    /// Path inside the picked folder, e.g. `MyNovel/manuscript/a.md`.
+    pub relative_path: String,
+    pub data_base64: String,
+}
+
+/// Where a picked folder landed, and whether it already is a novel.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StagedFolder {
+    pub path: String,
+    pub has_project: bool,
+}
+
+/// Copy a folder the user chose in the SYSTEM file manager into the
+/// app's own storage. Android scoped storage hands the webview real
+/// bytes (via `<input webkitdirectory>`), but Rust can never read the
+/// original location — so the pick becomes a staged copy that every
+/// path-based command (open, create, receive, sync) then treats as an
+/// ordinary folder. This is the fix for "can't choose folder on
+/// Android": the user browses their real file manager, we copy in.
+#[tauri::command]
+pub fn stage_folder(
+    app: tauri::AppHandle,
+    dir_name: String,
+    entries: Vec<StagedEntry>,
+) -> Result<StagedFolder, String> {
+    const MAX_FILES: usize = 2_000;
+    const MAX_TOTAL: u64 = 64 * 1024 * 1024; // manuscripts are text; 64 MB is generous
+    if entries.is_empty() {
+        return Err("the picked folder is empty".into());
+    }
+    if entries.len() > MAX_FILES {
+        return Err(format!("folders are capped at {MAX_FILES} files"));
+    }
+
+    // A human-friendly, filesystem-safe leaf name for the staging dir.
+    let safe: String = dir_name
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+        .filter(|c| *c != '_')
+        .take(48)
+        .collect();
+    let safe = if safe.is_empty() { "import".to_string() } else { safe };
+
+    let root = app
+        .path()
+        .app_data_dir()
+        .map_err(|err| err.to_string())?
+        .join("imports")
+        .join(format!("{safe}-{}", ulid::Ulid::new()));
+    std::fs::create_dir_all(&root).map_err(|err| err.to_string())?;
+
+    let mut total: u64 = 0;
+    for entry in &entries {
+        // Reject traversal and absolute paths before touching disk.
+        let rel = std::path::Path::new(&entry.relative_path);
+        if rel.is_absolute()
+            || rel
+                .components()
+                .any(|c| matches!(c, std::path::Component::ParentDir))
+        {
+            return Err("invalid file path in the picked folder".into());
+        }
+        let bytes = crate::commands::sync::decode_base64(entry.data_base64.trim())
+            .map_err(|err| err.to_string())?;
+        total = total.saturating_add(bytes.len() as u64);
+        if total > MAX_TOTAL {
+            return Err(format!("the folder is larger than {} MB", MAX_TOTAL / 1024 / 1024));
+        }
+        let dest = root.join(rel);
+        if let Some(parent) = dest.parent() {
+            std::fs::create_dir_all(parent).map_err(|err| err.to_string())?;
+        }
+        std::fs::write(&dest, &bytes).map_err(|err| err.to_string())?;
+    }
+
+    Ok(StagedFolder {
+        path: root.to_string_lossy().into_owned(),
+        has_project: root.join("project.json").is_file(),
+    })
+}
+
 /// Magic-byte sniff so a staged file always carries an extension the
 /// image commands accept.
 fn sniff_image_ext(bytes: &[u8]) -> Option<&'static str> {
