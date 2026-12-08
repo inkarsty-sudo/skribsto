@@ -66,7 +66,7 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: "Skribsto ${{ github.ref_name }}"
-          releaseBody: "**Beta.** Every platform: Linux .deb/.rpm/.AppImage (or install.sh), Windows .msi/.nsis, macOS .dmg (universal: Apple Silicon + Intel), and an Android APK (aarch64, release build, signed with the project key so every version updates the last — if you installed \u22640.9.0, uninstall that build once first, its throwaway key is gone). All desktop bundles are unsigned — Windows SmartScreen / macOS Gatekeeper will ask for confirmation on first launch."
+          releaseBody: "**Beta.** Every platform: Linux .deb/.rpm/.AppImage (or install.sh), Windows .msi/.nsis, macOS .dmg (universal: Apple Silicon + Intel), and an Android APK (aarch64 — project-signed once the CI keystore secrets are configured, debug-signed until then; a build signed with an older key needs one uninstall before installing this one). All desktop bundles are unsigned — Windows SmartScreen / macOS Gatekeeper will ask for confirmation on first launch."
           releaseDraft: false
           prerelease: false
 
@@ -134,22 +134,34 @@ jobs:
       # The APK must update the previously installed version, so it is
       # signed with the project keystore kept as a secret — never the
       # runner's throwaway debug key, which changes every run.
+      # Project signing makes each release update the previous install.
+      # Until the keystore secrets are configured the job falls back to
+      # the old debug-signed build (installable, but not updatable over
+      # a differently-signed version) instead of failing the release.
       - name: Restore release keystore
         env:
           ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
         run: |
           set -euo pipefail
-          if [ -z "$ANDROID_KEYSTORE_B64" ]; then
-            echo "::error title=signing::ANDROID_KEYSTORE_B64 secret is missing — an unsigned APK cannot be installed"
-            exit 1
+          if [ -n "$ANDROID_KEYSTORE_B64" ]; then
+            printf '%s' "$ANDROID_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/skribsto.p12"
+            echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/skribsto.p12" >> "$GITHUB_ENV"
+            echo "APK_SIGNED=1" >> "$GITHUB_ENV"
+          else
+            echo "::warning title=signing::ANDROID_KEYSTORE_B64 not configured — shipping a debug-signed APK (installing over a differently-signed build needs one uninstall)"
+            echo "APK_SIGNED=0" >> "$GITHUB_ENV"
           fi
-          printf '%s' "$ANDROID_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/skribsto.p12"
-          echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/skribsto.p12" >> "$GITHUB_ENV"
 
-      - name: Build Android release APK (aarch64)
+      - name: Build Android APK (aarch64)
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-        run: npx tauri android build --target aarch64 --apk
+        run: |
+          set -euo pipefail
+          if [ "$APK_SIGNED" = "1" ]; then
+            npx tauri android build --target aarch64 --apk
+          else
+            npx tauri android build --debug --target aarch64 --apk
+          fi
 
       - name: Upload APK to the release
         env:
