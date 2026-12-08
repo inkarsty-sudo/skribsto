@@ -1,0 +1,293 @@
+/* ==========================================================================
+   Skribsto themes — CSS custom properties consumed by Tailwind aliases
+   (tailwind.config.ts) and by ProseMirror diagnostic decorations (Phase 5).
+
+   Themes: dark (Obsidian/Slate) · light (Warm Paper) · sepia · nord ·
+   eink (high-contrast E-Ink). Selected via `document.documentElement
+   .dataset.theme`; persisted in localStorage as `skribsto.theme`.
+   ========================================================================== */
+
+/* ---------- 1. Obsidian / Slate (default, dark) ---------- */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --surface: #101318;
+  --layer: #171b22;
+  --layer-2: #1f2530;
+  --edge: #2a3140;
+
+  --ink: #e8e6e1;
+  --ink-muted: #9aa3b2;
+  --ink-faint: #6b7382;
+
+  --accent: #c9a86a;
+  --accent-fg: #1a1408;
+  --accent-soft: #2b2617;
+
+  --success: #7fb069;
+  --warning: #e0af68;
+  --danger: #e06c75;
+
+  --editor-bg: #14171d;
+  --editor-ink: #ddd9d0;
+  --selection-bg: #3a4356;
+  --shadow-1: 0 8px 24px rgb(0 0 0 / 0.35);
+
+  /* Prose diagnostics (Phase 5) */
+  --diag-slop: #e06c75;
+  --diag-echo: #e5c07b;
+  --diag-rhythm: #61afef;
+  --diag-filter: #c678dd;
+  --diag-adverb: #56b6c2;
+  --diag-passive: #d19a66;
+  --diag-ai: #bb9af7;
+
+  --codex-character: #61afef;
+  --codex-location: #98c379;
+  --codex-item: #e5c07b;
+  --codex-faction: #c678dd;
+  --codex-subplot: #e06c9f;
+  --codex-rule: #56b6c2;
+  --codex-promise: #d19a66;
+  --codex-custom: #8b929e;
+
+  /* Sentence-length heatmap */
+  --heat-short: rgb(97 175 239 / 0.1);
+  --heat-med: rgb(152 195 121 / 0.1);
+  --heat-long: rgb(224 175 104 / 0.12);
+  --heat-vlong: rgb(224 108 117 / 0.14);
+}
+
+/* ---------- 2. Warm Paper (light) ---------- */
+[data-theme="light"] {
+  color-scheme: light;
+
+  --surface: #faf7f1;
+  --layer: #f4efe5;
+  --layer-2: #ece5d6;
+  --edge: #ddd3bf;
+
+  --ink: #2c2a25;
+  --ink-muted: #6f6a5d;
+  --ink-faint: #a29b8d;
+
+  --accent: #8c5a2b;
+  --accent-fg: #fff8ee;
+  --accent-soft: #efe0cd;
+
+  --success: #3e7d3a;
+  --warning: #b07d2a;
+  --danger: #b3403a;
+
+  --editor-bg: #fdfbf6;
+  --editor-ink: #33302a;
+  --selection-bg: #e9dcc0;
+  --shadow-1: 0 8px 24px rgb(60 50 30 / 0.1);
+
+  --diag-slop: #c0392b;
+  --diag-echo: #b07d2a;
+  --diag-rhythm: #2b6cb0;
+  --diag-filter: #7d3c98;
+  --diag-adverb: #217f8f;
+  --diag-passive: #ca6f1e;
+  --diag-ai: #6c3483;
+
+  --codex-character: #2b6cb0;
+  --codex-location: #3e7d3a;
+  --codex-item: #b07d2a;
+  --codex-faction: #7d3c98;
+  --codex-subplot: #b03a6e;
+  --codex-rule: #217f8f;
+  --codex-promise: #ca6f1e;
+  --codex-custom: #6f6a5d;
+
+  --heat-short: rgb(43 108 176 / 0.07);
+  --heat-med: rgb(62 125 58 / 0.07);
+  --heat-long: rgb(176 125 42 / 0.09);
+  --heat-vlong: rgb(192 57 43 / 0.08);
+}
+
+/* ---------- 3. Sepia ---------- */
+[data-theme="sepia"] {
+  color-scheme: light;
+
+  --surface: #f1e7d0;
+  --layer: #eadcbc;
+  --layer-2: #e2d2ae;
+  --edge: #cdb98d;
+
+  --ink: #4d3b27;
+  --ink-muted: #7a6448;
+  --ink-faint: #a08c6c;
+
+  --accent: #7a5230;
+  --accent-fg: #fdf6e3;
+  --accent-soft: #e0cba4;
+
+  --success: #4f7a34;
+  --warning: #a5762c;
+  --danger: #a83f34;
+
+  --editor-bg: #f6eeda;
+  --editor-ink: #4a3a28;
+  --selection-bg: #ddc9a0;
+  --shadow-1: 0 8px 24px rgb(90 70 40 / 0.14);
+
+  --diag-slop: #a83f34;
+  --diag-echo: #a5762c;
+  --diag-rhythm: #2f5f8f;
+  --diag-filter: #6d3a8f;
+  --diag-adverb: #1f7284;
+  --diag-passive: #b05f2a;
+  --diag-ai: #7a3a8f;
+
+  --codex-character: #2f5f8f;
+  --codex-location: #4f7a34;
+  --codex-item: #a5762c;
+  --codex-faction: #6d3a8f;
+  --codex-subplot: #9c3a5e;
+  --codex-rule: #1f7284;
+  --codex-promise: #b05f2a;
+  --codex-custom: #7a7264;
+
+  --heat-short: rgb(47 95 143 / 0.08);
+  --heat-med: rgb(79 122 52 / 0.08);
+  --heat-long: rgb(165 118 44 / 0.1);
+  --heat-vlong: rgb(168 63 52 / 0.09);
+}
+
+/* ---------- 4. Nord ---------- */
+[data-theme="nord"] {
+  color-scheme: dark;
+
+  --surface: #2e3440;
+  --layer: #3b4252;
+  --layer-2: #434c5e;
+  --edge: #4c566a;
+
+  --ink: #eceff4;
+  --ink-muted: #d8dee9;
+  --ink-faint: #8f9bb3;
+
+  --accent: #88c0d0;
+  --accent-fg: #2e3440;
+  --accent-soft: #39505c;
+
+  --success: #a3be8c;
+  --warning: #ebcb8b;
+  --danger: #bf616a;
+
+  --editor-bg: #272c37;
+  --editor-ink: #e7ebf0;
+  --selection-bg: #4c6484;
+  --shadow-1: 0 8px 24px rgb(0 0 0 / 0.4);
+
+  --diag-slop: #bf616a;
+  --diag-echo: #ebcb8b;
+  --diag-rhythm: #81a1c1;
+  --diag-filter: #b48ead;
+  --diag-adverb: #8fbcbb;
+  --diag-passive: #d08770;
+  --diag-ai: #a3be8c;
+
+  --codex-character: #81a1c1;
+  --codex-location: #a3be8c;
+  --codex-item: #ebcb8b;
+  --codex-faction: #b48ead;
+  --codex-subplot: #bf616a;
+  --codex-rule: #8fbcbb;
+  --codex-promise: #d08770;
+  --codex-custom: #8892a8;
+
+  --heat-short: rgb(129 161 193 / 0.12);
+  --heat-med: rgb(163 190 140 / 0.12);
+  --heat-long: rgb(235 203 139 / 0.12);
+  --heat-vlong: rgb(191 97 106 / 0.14);
+}
+
+/* ---------- 5. High-Contrast E-Ink ---------- */
+[data-theme="eink"] {
+  color-scheme: light;
+
+  --surface: #ffffff;
+  --layer: #f4f4f4;
+  --layer-2: #e9e9e9;
+  --edge: #3d3d3d;
+
+  --ink: #111111;
+  --ink-muted: #3d3d3d;
+  --ink-faint: #5c5c5c;
+
+  --accent: #1a1a1a;
+  --accent-fg: #ffffff;
+  --accent-soft: #dedede;
+
+  --success: #0b6e0b;
+  --warning: #8a5a00;
+  --danger: #a30000;
+
+  --editor-bg: #ffffff;
+  --editor-ink: #000000;
+  --selection-bg: #d0d0d0;
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.25);
+
+  --diag-slop: #a30000;
+  --diag-echo: #8a5a00;
+  --diag-rhythm: #00308f;
+  --diag-filter: #5b008f;
+  --diag-adverb: #005f5f;
+  --diag-passive: #7a3b00;
+  --diag-ai: #4b0082;
+
+  --codex-character: #00308f;
+  --codex-location: #0b6e0b;
+  --codex-item: #8a5a00;
+  --codex-faction: #5b008f;
+  --codex-subplot: #a3004b;
+  --codex-rule: #005f5f;
+  --codex-promise: #7a3b00;
+  --codex-custom: #3d3d3d;
+
+  --heat-short: rgb(0 0 0 / 0.04);
+  --heat-med: rgb(0 0 0 / 0.07);
+  --heat-long: rgb(0 0 0 / 0.1);
+  --heat-vlong: rgb(0 0 0 / 0.13);
+}
+
+/* ==========================================================================
+   Diagnostic decoration hooks (applied by the Phase 5 ProseMirror plugin).
+   Each category can be toggled independently by setting
+   `html[data-diag-<category>="off"]`.
+   ========================================================================== */
+.pm-diag {
+  text-decoration-line: underline;
+  text-decoration-style: wavy;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  cursor: help;
+}
+
+.pm-diag[data-cat="slop"] { text-decoration-color: var(--diag-slop); }
+.pm-diag[data-cat="echo"] { text-decoration-color: var(--diag-echo); }
+.pm-diag[data-cat="rhythm"] { text-decoration-color: var(--diag-rhythm); }
+.pm-diag[data-cat="filter"] { text-decoration-color: var(--diag-filter); }
+.pm-diag[data-cat="adverb"] { text-decoration-color: var(--diag-adverb); }
+.pm-diag[data-cat="passive"] { text-decoration-color: var(--diag-passive); }
+.pm-diag[data-cat="ai"] { text-decoration-color: var(--diag-ai); }
+
+html[data-diag-slop="off"] .pm-diag[data-cat="slop"],
+html[data-diag-echo="off"] .pm-diag[data-cat="echo"],
+html[data-diag-rhythm="off"] .pm-diag[data-cat="rhythm"],
+html[data-diag-filter="off"] .pm-diag[data-cat="filter"],
+html[data-diag-adverb="off"] .pm-diag[data-cat="adverb"],
+html[data-diag-passive="off"] .pm-diag[data-cat="passive"],
+html[data-diag-ai="off"] .pm-diag[data-cat="ai"] {
+  text-decoration: none;
+}
+
+/* Sentence-length heatmap backgrounds (optional editor mode). */
+.pm-heat-short { background-color: var(--heat-short); }
+.pm-heat-med { background-color: var(--heat-med); }
+.pm-heat-long { background-color: var(--heat-long); }
+.pm-heat-vlong { background-color: var(--heat-vlong); }

@@ -1,0 +1,61 @@
+name: Bug report
+description: Something in Skribsto misbehaved
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Your manuscripts are plain Markdown — if this
+        bug touched data, say so and we will be extra careful.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: Clear description of the bug, including what you expected.
+      placeholder: I clicked … and instead of …
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Smallest sequence that triggers it.
+      placeholder: |
+        1. Open a book …
+        2. Switch to the … view
+        3. …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: From the launcher footer (e.g. v0.4.0) or `git describe`.
+    validations:
+      required: true
+  - type: dropdown
+    id: distro
+    attributes:
+      label: Distribution
+      options:
+        - Debian / Ubuntu
+        - Fedora
+        - Arch
+        - Other (AppImage)
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / terminal output
+      description: Run from a terminal to capture output. API keys are never logged, but skim before pasting.
+      render: shell
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: This still happens with the newest release
+        - label: I did not edit `index.db` by hand
+        - label: No API keys or secrets are included in this report
